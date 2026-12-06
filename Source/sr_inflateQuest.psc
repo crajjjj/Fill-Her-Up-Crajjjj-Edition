@@ -819,7 +819,9 @@ bool Function SeparateOrgasmEventsAvailable()
 	If Game.GetModByName("SLSO.esp") != 255
 		return true
 	EndIf
-	return SKSE.GetPluginVersion("SexLabUtil") > 0 ; p+ ships this SKSE plugin; legacy SexLab does not
+	; Not SKSE.GetPluginVersion("SexLabUtil"): classic SexLab ships that DLL too, so
+	; the test was true everywhere and classic + "Separate Orgasms" never inflated.
+	return IsSexLabPPlus()
 EndFunction
 
 Event Orgasm(int thread, bool hasPlayer)
