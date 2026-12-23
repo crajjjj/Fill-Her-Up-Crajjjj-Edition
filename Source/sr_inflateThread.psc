@@ -39,6 +39,67 @@ int Property HEAL_TICKS = 6 autoreadonly hidden
 bool updateFHU = false
 int updateCumType = 0
 
+bool reserved = false ; the slot is taken, from Reserve() to the end of ResetThread()
+Actor claim ; the actor this thread holds in the quest's list of busy actors
+; A fill that finds its actor busy waits for its turn. It used to be dropped, and its
+; amount was lost: the pools are only written inside Inflate()
+bool canWait = false
+int waits = 0 ; tries so far, one per WAIT_TICK
+int fillHole = 0 ; an InflateTo job: fill this hole up to fillTarget; 0 = a plain amount
+float fillTarget = -1.0
+int jobMask = 0
+
+float Property WAIT_TICK = 1.0 autoreadonly hidden
+; After this many tries the holder may be a dead stack: have the quest check the threads,
+; which frees one HEAL_TICKS later. MAX_WAITS is the way out when something else holds her.
+int Property HEAL_WAITS = 60 autoreadonly hidden
+int Property MAX_WAITS = 180 autoreadonly hidden
+
+; Takes the slot, or returns false when it is in use. The flag is tested and set with no
+; call in between, so two jobs queued at the same moment can't get the same slot (the
+; second one overwrote the first).
+bool Function Reserve()
+	if reserved || running
+		return false
+	endif
+	reserved = true
+	if GetReference() != None ; filled before 1.0.7, when there was no flag
+		reserved = false
+		return false
+	endif
+	RegisterForSingleUpdate(TIMER_TICK) ; frees the slot if the job never gets set up
+	return true
+EndFunction
+
+; Before SetUp: whether the job may wait for a busy actor, and the InflateTo target
+Function SetWait(bool wait, int hole, float target)
+	canWait = wait
+	fillHole = hole
+	fillTarget = target
+EndFunction
+
+; Adds amount to this slot's job if it is a waiting fill of the same kind, so a mod that
+; sends fills faster than they play takes one slot, not all of them
+bool Function Merge(Actor a, int poolMask, float amount, String callback)
+	if GetActorReference() != a
+		return false
+	endif
+	; no calls from here on, so the job can't start before the amount is in
+	if running || waits == 0 || !canWait || fillHole > 0 || jobMask != poolMask || cb != callback
+		return false
+	endif
+	cumAmount += amount
+	return true
+EndFunction
+
+; Reset Actors: a fill still waiting would land on the actor who was just emptied
+Function CancelWait(Actor a)
+	if GetActorReference() == a && waits > 0 && !running
+		waits = 0 ; with no call in between, so OnUpdate can't start it now
+		ResetThread()
+	endif
+EndFunction
+
 Function SetUp(bool inflate, int poolMask, float amount, float time = 3.0, String callback = "", int DoAnimate = 0 )
 	inf = inflate
 	isAnal = false
@@ -61,6 +122,7 @@ Function SetUp(bool inflate, int poolMask, float amount, float time = 3.0, Strin
 		isOral = true
 	EndIf
 	
+	jobMask = poolMask
 	cumAmount = amount
 	tme = time
 	cb = callback
@@ -74,9 +136,28 @@ Function SetUp(bool inflate, int poolMask, float amount, float time = 3.0, Strin
 EndFunction
 
 Event StartInflation()
+	if !Starting()
+		return
+	endif
 	UnregisterForModEvent(inflater.START_INFLATION)
+	StartJob(false)
+EndEvent
+
+; Two broadcasts sent close together both reach a slot set up before the first one. The
+; second start found the actor busy with this slot's own job and reset the slot under it.
+bool Function Starting()
+	if running || waits > 0 || !reserved
+		return false
+	endif
+	running = true ; with no call in between, so only one start gets here
+	return true
+EndFunction
+
+; Runs the job this slot was set up for, or puts a fill back to wait (OnUpdate tries again)
+Function StartJob(bool absorbing)
 	running = true
 	heartbeat += 1
+	healBeat = -1
 	UnregisterForUpdate()
 	Actor t = GetActorReference()
 	if !t
@@ -84,21 +165,66 @@ Event StartInflation()
 		ResetThread()
 		return
 	endIf
-	If t.IsInFaction(inflater.inflaterAnimatingFaction)
-		log("Can't process, she is already animating.", 1)
-		ResetThread()
+	If !TakeActor(t)
+		if !canWait || waits >= MAX_WAITS
+			log("Can't process, she is already animating.", 1)
+			ResetThread()
+			return
+		endif
+		if waits == 0
+			log("Already animating, this fill waits for its turn.")
+		elseif waits == HEAL_WAITS
+			inflater.CheckThreads()
+		endif
+		waits += 1
+		running = false
+		RegisterForSingleUpdate(WAIT_TICK)
 		return
 	endIf
-	t.AddToFaction(inflater.inflaterAnimatingFaction)
-	t.SetFactionRank(inflater.inflaterAnimatingFaction, 1)
+	if waits > 0
+		log("Her turn after " + waits + " tries.")
+	endif
 	If inf
-		Inflate()
+		if fillHole > 0
+			; other fills may have landed since InflateTo measured the gap
+			cumAmount = inflater.FillGap(t, fillHole, fillTarget)
+		endif
+		if fillHole > 0 && cumAmount <= 0.0
+			log("Already filled up to the target.")
+			SendJobCallback(t, inflater.GetVaginalCum(t), inflater.GetAnalCum(t), inflater.GetOralCum(t))
+		else
+			Inflate()
+		endif
+		if waits > 0 && !t.IsInFaction(inflater.slAnimatingFaction)
+			; the scene ended while it waited, and the scene end is what resolves the overflow
+			inflater.HandleOralOverflow(t)
+		endif
+	ElseIf absorbing
+		Absorb()
 	Else
 		Deflate()
 	EndIf
 	t.RemoveFromFaction(inflater.inflaterAnimatingFaction)
 	ResetThread()
-EndEvent
+EndFunction
+
+; Makes this thread the only one working on t. The faction alone can't do that: two
+; threads started by one broadcast both saw her free, and the later write of the pools
+; dropped the other's fill. The faction still covers the manual push, which has no thread.
+bool Function TakeActor(Actor t)
+	if !inflater.ClaimActor(t)
+		return false
+	endif
+	claim = t
+	if t.IsInFaction(inflater.inflaterAnimatingFaction)
+		claim = None
+		inflater.ReleaseActor(t)
+		return false
+	endif
+	t.AddToFaction(inflater.inflaterAnimatingFaction)
+	t.SetFactionRank(inflater.inflaterAnimatingFaction, 1)
+	return true
+EndFunction
 
 Function SetUpAbsorb(bool inflate, int poolMask, float amount, float time = 6.0, String callback = "", int DoAnimate = 0 )
 	inf = inflate
@@ -135,30 +261,11 @@ Function SetUpAbsorb(bool inflate, int poolMask, float amount, float time = 6.0,
 EndFunction
 
 Event StartAbsorption()
+	if !Starting()
+		return
+	endif
 	UnregisterForModEvent(inflater.START_ABSORPTION)
-	running = true
-	heartbeat += 1
-	UnregisterForUpdate()
-	Actor t = GetActorReference()
-	if !t
-		log("Can't process, Actor Reference is None.", 1)
-		ResetThread()
-		return
-	endIf
-	If t.IsInFaction(inflater.inflaterAnimatingFaction)
-		log("Can't process, she is already animating.", 1)
-		ResetThread()
-		return
-	endIf
-	t.AddToFaction(inflater.inflaterAnimatingFaction)
-	t.SetFactionRank(inflater.inflaterAnimatingFaction, 1)
-	If inf
-		Inflate()
-	else
-		Absorb()
-	EndIf
-	t.RemoveFromFaction(inflater.inflaterAnimatingFaction)
-	ResetThread()
+	StartJob(true)
 EndEvent
 
 Function doInflation(Actor p, bool isVaginalOrAnal, float currentInf, float startVag, float startAn, float startOral)
@@ -935,6 +1042,10 @@ EndFunction
 
 Event OnUpdate()
 	If !running
+		if waits > 0
+			StartJob(false) ; only fills wait
+			return
+		endif
 		log("Thread timed out, clearing.")
 		ResetThread()
 		return
@@ -976,7 +1087,17 @@ Function ResetThread()
 	leakType = 0
 	leakAnim = 0
 	cbSent = false
+	canWait = false
+	waits = 0
+	fillHole = 0
+	fillTarget = -1.0
+	if claim
+		Actor held = claim
+		claim = None
+		inflater.ReleaseActor(held)
+	endif
 	clear()
+	reserved = false ; last: from here on the slot can be taken again
 EndFunction
 
 ; The job's callback, once: an inflation sends the actor and the three pools, a
@@ -1023,8 +1144,12 @@ EndFunction
 ; second, always beats long before the count runs out. A check already pending
 ; is left alone, so reopening the MCM never restarts it.
 Function CheckAlive()
+	if reserved && !running
+		RegisterForSingleUpdate(TIMER_TICK) ; OnUpdate goes on waiting, or frees the slot
+		return
+	endif
 	if !running || healBeat >= 0 || GetReference() == None
-		return ; idle, waiting for its start (SetUp's timeout covers that), or pending
+		return ; idle, or a check is pending
 	endif
 	healBeat = heartbeat
 	healTicks = 0

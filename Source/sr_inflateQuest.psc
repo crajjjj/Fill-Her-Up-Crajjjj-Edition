@@ -118,6 +118,7 @@ Keyword Property SLA_VaginalBeads Auto
 ;int property cumtypei auto
 
 sr_inflateThread[] Property threads auto
+Actor[] busyActors ; whom the threads are working on, see ClaimActor
 
 ;Bool TongueOut
 
@@ -476,7 +477,10 @@ Function EggCheck(Actor a)
 			type = 2
 		EndIf
 		If a.IsInFaction(EggFaction(type)) ; not drained since EggHoleCheck
-			InflateDeflate(a, true, type, room, 0.2, "")
+			; never waits for a busy actor: by then the room could be gone
+			If QueueJob(a, true, type, room, 0.2, "", 0, false, 0, -1.0) >= 0
+				InflateQueued()
+			EndIf
 		EndIf
 	EndIf
 EndFunction
@@ -1192,38 +1196,61 @@ float CreatureCumAmount = 0
 Return CreatureCumAmount
 EndFunction
 
-; Fill hole h UP TO targetLevel; the amount queued is the gap. It used to queue
-; targetLevel itself, so a "fill to max" on a belly that already held cum added a
-; whole max on top and burst. With no target (<= 0) it fills as far as the belly
-; goes without bursting: the pool max less the other two pools (the sum the burst
-; check reads), less 0.01 so float rounding can't tip it over. An explicit target
-; is honored up to the limit Inflate itself enforces, the overflow zone, since
-; quests overfill on purpose (the FTU favor retry adds 20% on a full belly).
+; Fill hole h UP TO targetLevel; the amount queued is the gap (FillGap), measured again
+; when the job starts because it may have waited behind another fill.
 ; A call that queues nothing still fires the callback: callers chain scenes on it.
 Function InflateTo(Actor akActor, int h, float targetLevel = -1.0, float time = 2.0, String callback = "")
 	if !akActor
 		return
 	endIf
-	float vagNow = GetVaginalCum(akActor)
-	float anNow = GetAnalCum(akActor)
-	float oralNow = GetOralCum(akActor)
-	float current = 0.0
-	float limit = 0.0
 	int poolMask = 0
+	float amount = 0.0
 	If h == 1
-		current = vagNow
-		limit = config.maxInflation * BURST_MULT - anNow
 		poolMask = VAGINAL
 	ElseIf h == 2
-		current = anNow
-		limit = config.maxInflation * BURST_MULT - vagNow
 		poolMask = ANAL
 	ElseIf h == 3
-		current = oralNow
-		limit = config.OralmaxInflation - 0.01 ; the overflow past it would be expelled
 		poolMask = ORAL
 	Else
 		warn("InflateTo: unknown hole " + h)
+	EndIf
+	If poolMask
+		amount = FillGap(akActor, h, targetLevel)
+	EndIf
+	if amount > 0.0 && QueueJob(akActor, true, poolMask, amount, time, callback, 0, true, h, targetLevel) >= 0
+		InflateQueued()
+		return
+	endIf
+	log("InflateTo: nothing queued for hole " + h + " of " + akActor.GetLeveledActorBase().GetName() + " (target " + targetLevel + ", gap " + amount + ")")
+	If callback != ""
+		Int eid = ModEvent.Create(callback)
+		ModEvent.PushForm(eid, akActor)
+		ModEvent.PushFloat(eid, GetVaginalCum(akActor))
+		ModEvent.PushFloat(eid, GetAnalCum(akActor))
+		ModEvent.PushFloat(eid, GetOralCum(akActor))
+		ModEvent.Send(eid)
+	EndIf
+EndFunction
+
+; How much hole h (1 vaginal, 2 anal, 3 oral) takes to reach targetLevel; <= 0 = it is
+; there already. InflateTo used to queue targetLevel itself, so a "fill to max" on a
+; belly that already held cum added a whole max on top and burst. With no target (<= 0)
+; it fills as far as the belly goes without bursting: the pool max less the other two
+; pools (the sum the burst check reads), less 0.01 so float rounding can't tip it over.
+; An explicit target is honored up to the limit Inflate itself enforces, the overflow
+; zone, since quests overfill on purpose (the FTU favor retry adds 20% on a full belly).
+float Function FillGap(Actor akActor, int h, float targetLevel)
+	float vagNow = GetVaginalCum(akActor)
+	float anNow = GetAnalCum(akActor)
+	float oralNow = GetOralCum(akActor)
+	float current = oralNow
+	float limit = config.OralmaxInflation - 0.01 ; the overflow past it would be expelled
+	If h == 1
+		current = vagNow
+		limit = config.maxInflation * BURST_MULT - anNow
+	ElseIf h == 2
+		current = anNow
+		limit = config.maxInflation * BURST_MULT - vagNow
 	EndIf
 	float full = config.maxInflation - vagNow - anNow - oralNow + current - 0.01
 	if full > limit
@@ -1238,19 +1265,7 @@ Function InflateTo(Actor akActor, int h, float targetLevel = -1.0, float time = 
 	if h == 3
 		amount /= 0.75 ; Inflate keeps three quarters of an oral fill
 	endIf
-	if poolMask && amount > 0.0 && QueueActor(akActor, true, poolMask, amount, time, callback) >= 0
-		InflateQueued()
-		return
-	endIf
-	log("InflateTo: nothing queued for hole " + h + " of " + akActor.GetLeveledActorBase().GetName() + " (at " + current + ", target " + targetLevel + ")")
-	If callback != ""
-		Int eid = ModEvent.Create(callback)
-		ModEvent.PushForm(eid, akActor)
-		ModEvent.PushFloat(eid, vagNow)
-		ModEvent.PushFloat(eid, anNow)
-		ModEvent.PushFloat(eid, oralNow)
-		ModEvent.Send(eid)
-	EndIf
+	return amount
 EndFunction
 
 Function InflateDeflate(Actor akActor, Bool Inflation, int poolMask, float targetLevel = -1.0, float time, String callback = "")
@@ -2212,44 +2227,78 @@ Function RestoreActors()
 	EndWhile
 EndFunction
 
+; A fill (inflate = true) waits while the actor is busy; a deflation is dropped then
 int Function QueueActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
-;	log("Queueing " + a.GetLeveledActorBase().GetName())
-	int m = threads.length
-	int i = 0
-	int res = -1
-	while i < m
-		if threads[i].GetActorReference() == none
-			threads[i].ForceRefTo(a)
-			threads[i].SetUp(inflate, poolmask, amount, time, callback, animate)
-			res = i
-			i = m ; break
-		endIf
-		i += 1		
-	endWhile
-	If res < 0
-		warn("Failed to slot " + a.GetLeveledActorBase().GetName() + " for processing!")
+	return QueueJob(a, inflate, poolmask, amount, time, callback, animate, inflate, 0, -1.0)
+EndFunction
+
+; QueueActor with the waiting spelled out. hole > 0 = an InflateTo job for that hole
+int Function QueueJob(Actor a, bool inflate, int poolmask, float amount, float time, String callback, int animate, bool canWait, int hole, float target)
+	If canWait && hole == 0
+		int i = threads.length
+		while i > 0
+			i -= 1
+			if threads[i].Merge(a, poolmask, amount, callback)
+				log("Added to the fill already waiting in thread " + i + ".")
+				return i
+			endif
+		endWhile
+	EndIf
+	int res = TakeThread(a)
+	If res >= 0
+		threads[res].SetWait(canWait, hole, target)
+		threads[res].SetUp(inflate, poolmask, amount, time, callback, animate)
 	EndIf
 	return res
 EndFunction
 
 int Function QueueAbsorbActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
-;	log("Queueing " + a.GetLeveledActorBase().GetName())
-	int m = threads.length
-	int i = 0
-	int res = -1
-	while i < m
-		if threads[i].GetActorReference() == none
-			threads[i].ForceRefTo(a)
-			threads[i].SetUpAbsorb(inflate, poolmask, amount, time, callback, animate)
-			res = i
-			i = m ; break
-		endIf
-		i += 1		
-	endWhile
-	If res < 0
-		warn("Failed to slot " + a.GetLeveledActorBase().GetName() + " for processing!")
+	int res = TakeThread(a)
+	If res >= 0
+		threads[res].SetUpAbsorb(inflate, poolmask, amount, time, callback, animate)
 	EndIf
 	return res
+EndFunction
+
+; Puts a into a free thread and returns its index, -1 = all in use
+int Function TakeThread(Actor a)
+	int i = 0
+	while i < threads.length
+		if threads[i].Reserve()
+			threads[i].ForceRefTo(a)
+			return i
+		endIf
+		i += 1
+	endWhile
+	warn("Failed to slot " + a.GetLeveledActorBase().GetName() + " for processing!")
+	return -1
+EndFunction
+
+; One thread at a time per actor. Nothing in here calls out of this script, so Papyrus
+; can't let a second thread in between the test and the write.
+bool Function ClaimActor(Actor a)
+	If !busyActors
+		busyActors = new Actor[32]
+	EndIf
+	If busyActors.Find(a) >= 0
+		return false
+	EndIf
+	int i = busyActors.Find(None)
+	If i < 0
+		return false
+	EndIf
+	busyActors[i] = a
+	return true
+EndFunction
+
+Function ReleaseActor(Actor a)
+	If !busyActors
+		return
+	EndIf
+	int i = busyActors.Find(a)
+	If i >= 0
+		busyActors[i] = None
+	EndIf
 EndFunction
 
 Function InflateQueued()
@@ -2271,6 +2320,16 @@ Function CheckThreads()
 		i -= 1
 		if threads[i]
 			threads[i].CheckAlive()
+		endif
+	endWhile
+EndFunction
+
+Function CancelWaitingFills(Actor a)
+	int i = threads.length
+	while i > 0
+		i -= 1
+		if threads[i]
+			threads[i].CancelWait(a)
 		endif
 	endWhile
 EndFunction
@@ -2660,6 +2719,9 @@ Function ResetActorState(Form f)
 			name = a.GetLeveledActorBase().GetName()
 		EndIf
         log("Resetting " + name + ": " + f + "...")
+		If(a)
+			CancelWaitingFills(a)
+		EndIf
         if a && config.bellyScale
 			If UseSlifNG()
 				SLIFNG.UnregisterMod(a, SLIF_MOD)
