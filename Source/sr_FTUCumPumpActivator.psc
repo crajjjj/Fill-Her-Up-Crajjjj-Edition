@@ -95,7 +95,8 @@ Function ProcessPatient()
 			If time > 0
 				float amount = inflater.GetPoolSize(p) - inflater.GetVaginalCum(p)
 				If amount > 0
-					inflater.QueueActor(p, true, inflater.VAGINAL, amount, time, "sr.ftu.pump"+pumpNum)
+					; a target, not the amount: another fill may land first
+					inflater.InflateTo(p, 1, inflater.GetPoolSize(p), time, "sr.ftu.pump"+pumpNum)
 				Else
 					ProcessPatient2()
 				EndIf
@@ -139,7 +140,7 @@ Function ProcessPatient2()
 			If time > 0
 				float amount = inflater.GetPoolSize(p) - inflater.GetAnalCum(p)
 				If amount >  0
-					inflater.QueueActor(p, true, inflater.ANAL, amount, time, "sr.ftu.pump"+pumpNum)
+					inflater.InflateTo(p, 2, inflater.GetPoolSize(p), time, "sr.ftu.pump"+pumpNum)
 				Else
 					ProcessPatient3()
 				EndIf

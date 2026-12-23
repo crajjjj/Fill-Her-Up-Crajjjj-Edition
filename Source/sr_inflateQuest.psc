@@ -118,7 +118,7 @@ Keyword Property SLA_VaginalBeads Auto
 ;int property cumtypei auto
 
 sr_inflateThread[] Property threads auto
-Actor[] busyActors ; whom the threads are working on, see ClaimActor
+Actor[] busyActors ; by thread index: whom each thread is working on, see ClaimActor
 
 ;Bool TongueOut
 
@@ -2227,14 +2227,15 @@ Function RestoreActors()
 	EndWhile
 EndFunction
 
-; A fill (inflate = true) waits while the actor is busy; a deflation is dropped then
+; A fill (inflate = true) waits while the actor is busy, and so does any job with a
+; callback; a plain deflation is dropped then
 int Function QueueActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
-	return QueueJob(a, inflate, poolmask, amount, time, callback, animate, inflate, 0, -1.0)
+	return QueueJob(a, inflate, poolmask, amount, time, callback, animate, inflate || callback != "", 0, -1.0)
 EndFunction
 
 ; QueueActor with the waiting spelled out. hole > 0 = an InflateTo job for that hole
 int Function QueueJob(Actor a, bool inflate, int poolmask, float amount, float time, String callback, int animate, bool canWait, int hole, float target)
-	If canWait && hole == 0
+	If inflate && canWait && hole == 0
 		int i = threads.length
 		while i > 0
 			i -= 1
@@ -2255,6 +2256,7 @@ EndFunction
 int Function QueueAbsorbActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
 	int res = TakeThread(a)
 	If res >= 0
+		threads[res].SetWait(callback != "", 0, -1.0)
 		threads[res].SetUpAbsorb(inflate, poolmask, amount, time, callback, animate)
 	EndIf
 	return res
@@ -2264,7 +2266,7 @@ EndFunction
 int Function TakeThread(Actor a)
 	int i = 0
 	while i < threads.length
-		if threads[i].Reserve()
+		if threads[i].Reserve(i)
 			threads[i].ForceRefTo(a)
 			return i
 		endIf
@@ -2275,29 +2277,23 @@ int Function TakeThread(Actor a)
 EndFunction
 
 ; One thread at a time per actor. Nothing in here calls out of this script, so Papyrus
-; can't let a second thread in between the test and the write.
-bool Function ClaimActor(Actor a)
+; can't let a second thread in between the test and the write. The entry belongs to the
+; thread's index, so whatever resets the thread also frees the actor.
+bool Function ClaimActor(Actor a, int slot)
 	If !busyActors
 		busyActors = new Actor[32]
 	EndIf
-	If busyActors.Find(a) >= 0
+	int holder = busyActors.Find(a)
+	If holder >= 0 && holder != slot
 		return false
 	EndIf
-	int i = busyActors.Find(None)
-	If i < 0
-		return false
-	EndIf
-	busyActors[i] = a
+	busyActors[slot] = a
 	return true
 EndFunction
 
-Function ReleaseActor(Actor a)
-	If !busyActors
-		return
-	EndIf
-	int i = busyActors.Find(a)
-	If i >= 0
-		busyActors[i] = None
+Function ReleaseActor(int slot)
+	If busyActors
+		busyActors[slot] = None
 	EndIf
 EndFunction
 
@@ -2324,7 +2320,8 @@ Function CheckThreads()
 	endWhile
 EndFunction
 
-Function CancelWaitingFills(Actor a)
+; a = None: everybody's
+Function CancelWaitingJobs(Actor a)
 	int i = threads.length
 	while i > 0
 		i -= 1
@@ -2685,6 +2682,8 @@ Function ResetActors()
 	String previousState = GetState()
 	GoToState("maintenance")
 
+	CancelWaitingJobs(None) ; also for actors who aren't in the list yet
+
 	int n = FormListCount(self, INFLATED_ACTORS)
 	bool resetPlayerState = true
 	while n > 0
@@ -2719,9 +2718,6 @@ Function ResetActorState(Form f)
 			name = a.GetLeveledActorBase().GetName()
 		EndIf
         log("Resetting " + name + ": " + f + "...")
-		If(a)
-			CancelWaitingFills(a)
-		EndIf
         if a && config.bellyScale
 			If UseSlifNG()
 				SLIFNG.UnregisterMod(a, SLIF_MOD)
@@ -2772,6 +2768,9 @@ Function ResetActorState(Form f)
 EndFunction
 
 Function ResetActor(Form f)
+        If f as Actor
+			CancelWaitingJobs(f as Actor)
+        EndIf
         ResetActorState(f)
         FormListRemove(self, INFLATED_ACTORS, f, true)
         If f == player
