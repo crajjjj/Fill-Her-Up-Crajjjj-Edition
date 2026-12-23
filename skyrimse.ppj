@@ -10,7 +10,7 @@
     Final="false">
     <Variables>
         <!-- Set the name of your mod: -->
-        <Variable Name="ModName" Value="FHU crajjj edition 1.0.7" />
+        <Variable Name="ModName" Value="FHU crajjj edition 1.1.0" />
         <!-- <Variable Name="ModName" Value="FHU baka 2.0.3 patch" /> -->
         <!-- The folder where you store all of your mods -->
         <Variable Name="ModsFolder" Value="C:\Playground\Skyrim\mods" />
@@ -75,6 +75,12 @@
             <Match In="SEQ">*</Match>
             <Match In="SKSE\Plugins\AudioUtil\config">*.toml</Match>
             <Match In="SKSE\Plugins\FillHerUp">*.json</Match>
+            <!-- FillHerUp.dll, the shipped defaults and the menu layout. FillHerUp.toml
+                 (the player's own settings) is created by the DLL and never shipped. -->
+            <Match In="SKSE\Plugins" NoRecurse="true">FillHerUp.dll</Match>
+            <Match In="SKSE\Plugins\FillHerUp">FillHerUp.defaults.toml</Match>
+            <Match In="SKSE\Plugins\FillHerUp">FillHerUp_Menu.toml</Match>
+            <Match In="SKSE\CustomConsole">FillHerUp.yaml</Match>
         </ZipFile>
     </ZipFiles>
 </PapyrusProject>

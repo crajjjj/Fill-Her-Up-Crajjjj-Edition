@@ -35,48 +35,35 @@ Globalvariable Property sr_MoanSound Auto
 Globalvariable Property sr_SexlabMoanSound Auto
 Globalvariable Property sr_SendingSpermDataChance Auto
 Globalvariable Property sr_SendingSpermDataCriterion Auto
-int MoanSoundOID
-int SexlabMoanSoundOID
 bool property MoanSound auto hidden
 bool property SexlabMoanSound auto hidden
 
 int property minInflationTime Auto hidden
 int property minInflationTimeDefault = 12 autoreadonly hidden
-int minInflationTimeOID
 
 float Property OralmaxInflation auto hidden
 float Property OralmaxInflationDefault = 2.0 autoreadonly hidden
 float Property maxInflation auto hidden
 float property maxInflationDefault = 6.0 autoreadonly hidden
-int maxInflationOID
-int OralmaxInflationOID
 float Property TullAnimatedCreampieThreshold = 0.0 auto hidden
 float Property TullAnimatedCreampieThresholdDefault = 0.0 autoreadonly hidden
-int TullAnimatedCreampieThresholdOID
 bool Property TullAnimatedCreampieEnabled = false auto hidden
 bool Property TullAnimatedCreampieEnabledDefault = false autoreadonly hidden
-int TullAnimatedCreampieEnabledOID
 float Property TullAnimatedCreampieCleanDelay = 20.0 auto hidden
 float Property TullAnimatedCreampieCleanDelayDefault = 20.0 autoreadonly hidden
-int TullAnimatedCreampieCleanDelayOID
 
 bool property logging auto hidden
 bool property loggingDefault = true autoreadonly hidden
-int loggingOID
 
 bool property animDeflate auto hidden
 bool property animDeflateDefault = true autoreadonly hidden
-int animDeflateOID
 
 float property animMult auto hidden
 float property animMultDefault = 1.0 autoreadonly hidden 
-int animMultOID
 
 bool property encumber auto hidden
 bool property encumberDefault = false autoreadonly hidden
 
-int encumberOID
-int SFU_PlacePuddlesOID
 Bool Property SFU_PlacePuddles Auto
 bool property SFU_PlacePuddlesDefault = true autoreadonly hidden
 
@@ -86,56 +73,35 @@ bool property VariousCumDefault = true autoreadonly hidden
 bool property VariousCumIngredientsDefault = true autoreadonly hidden
 bool property strip auto hidden
 bool property stripDefault = true autoreadonly hidden
-int stripOID
-int VariousCumOID
-int VariousCumIngredientsOID
-
 
 bool property statusMsg auto hidden
 bool property statusMsgDefault = true autoreadonly hidden
-int statusMsgOID
 
 float property DeflatechanceDefault = 50.0 autoreadonly hidden
 float property statusMsgChanceDefault = 50.0 autoreadonly hidden
-int statusMsgChanceOID
-int DeflatechanceOID
 float property Deflatechance = 50.0 Auto hidden
-
 
 bool property followerComments auto hidden
 bool property npcComments auto hidden
 bool property npcCommentsDefault = true autoreadonly hidden
 bool property followerCommentsDefault = true autoreadonly hidden
 bool property FHUMorphSLIFDefault = true autoreadonly hidden
-int npcCommentsOID
-int followerCommentsOID
 
 bool property bellyScale auto hidden
 bool property bellyScaleDefault = true autoreadonly hidden
-int bellyScaleOID
-
-int FertilityOID
 
 ; Settings Page
 string userSettingsFile = "FillHerUp/UserSettings.json"
-Int SaveConfigOID
-bool SaveConfigCONFIRM = false
-Int LoadConfigOID
 bool LoadConfigCONFIRM = false
 
 bool resetting = false
-int resetOID
 bool resettingquest = false
-int resetquestOID
 
 bool property enabled = true auto hidden
-int enabledOID
 
 bool property femaleEnabled = true auto hidden
-int femaleEnabledOID
 
 bool property maleEnabled = true auto hidden
-int maleEnabledOID
 
 String Property FHUMorphString = "PregnancyBelly" Auto
 String Property FHUMorphString2 = "" Auto
@@ -143,22 +109,13 @@ String Property FHUMorphString3 = "" Auto
 String Property FHUMorphString4 = "" Auto
 String RACE_LIST = "sr.inflater.race.list"
 String CREATURERACE_LIST = "sr.inflater.creaturerace.list"
-string dupemsg = "$FHU_MORPHSTRING_DUPLICATION"
 
-int[] raceOID
-int[] CreatureRaceOID
 Race[] Property defaultRaceList auto
 Race[] Property defaultCreatureRaceList auto
 
 int property defKey = -1 auto hidden
 int property defKeyDefault = 81 autoreadonly hidden
-int defKeyOID
 
-int cumMultOID
-
-int eventIntervalOID
-int eventSendeventChanceOID
-int eventSendeventCriterionOID
 float property eventIntervalDefault = 1.0 autoreadonly hidden
 int property SendeventChance Auto hidden
 int property SendeventChanceDefault = 70 autoreadonly hidden
@@ -169,59 +126,25 @@ bool events
 bool property eventsImpregnation auto hidden
 bool property eventAnimation auto hidden
 bool property eventsDefault = true autoreadonly hidden
-int eventsOID
-int eventsImpregnationOID
-int eventAnimationOID
-int[] eventOIDs
-int[] ToggleSlotID
-int[] SlotValue
-Bool[] bToggleSlot
 
 formlist property sr_InjectorFormlist auto
 
 GlobalVariable Property SRSlotMask auto
 GlobalVariable Property SRSlotMaskB auto
 
-int BeeingFemaleOID
-bool BeeingFemale
-
-int FHUSLIFOID
-int FHUSLIFNullOID
-int FHUSLIFNGInfoOID
-
 float Property debugAmount auto hidden
 bool Property debugVaginalPool auto hidden
 bool Property debugAnalPool auto hidden
 bool Property debugOralPool auto hidden
-
-int debugResetOID
-int debugAmountOID
-int debugVaginalPoolOID
-int debugAnalPoolOID
-int debugOralPoolOID
-int debugFillOID
-int debugDeflateOID
-
-int FHUMorphDisabledOID
-int FHUMorphStringOID
-int FHUMorphString2OID
-int FHUMorphString3OID
-int FHUMorphString4OID
-int FHUMorphSLIFOID
-int FHUMorphSLIF2OID
-int FHUMorphSLIF3OID
-int FHUMorphSLIF4OID
 
 bool property FHUMorphSLIF auto hidden
 bool property FHUMorphSLIF2 auto hidden
 bool property FHUMorphSLIF3 auto hidden
 bool property FHUMorphSLIF4 auto hidden
 
-int BodyMorphApplyPeriodOID
 float property BodyMorphApplyPeriod auto hidden
 float property BodyMorphApplyPeriodDefault = 1.0 autoreadonly hidden
 
-int BodyMorphOID
 bool property BodyMorph = true Auto hidden
 bool property BodyMorphdefault = true Auto hidden
 
@@ -240,7 +163,6 @@ bool property cumEffects hidden
 	EndFunction
 EndProperty
 bool property cumEffectsDefault = true autoreadonly hidden
-int cumEffectsOID
 
 GlobalVariable Property sr_messageConsolePrint auto
 bool property consolePrint hidden
@@ -257,29 +179,12 @@ bool property consolePrint hidden
 	EndFunction
 EndProperty
 bool property consolePrintDefault = true autoreadonly hidden
-int consolePrintOID
-
-int TongueOID
-int autodeflationOID
-int absorbspermOID
-int absorbspermoralOID
-int OnEventSpermPlayerOID
-int OnEventSpermNPCOID
-
-int removespermamountvagOID
-int removespermamountanalOID
-int removespermamountoralOID
-
-int digestionRatioOID
-int allowFFCumOID
 
 GlobalVariable Property sr_TongueEffect Auto
 GlobalVariable Property sr_OnEventSpermPlayer Auto
 GlobalVariable Property sr_OnEventSpermNPC Auto
 
-int addRaceKey = -1
 int property addRaceKeyDefault = 83 autoreadonly hidden ; num.
-int addRaceKeyOID
 ReferenceAlias Property targetedRace Auto
 Message Property AddConfirmationMsg Auto
 Message Property AddErrorMsg Auto
@@ -308,8 +213,34 @@ Keyword property ActorTypeNPC Auto
 
 Bool IsConfigOpened = false
 
+; =====================================================================================
+; 1.1.0: the settings live in SKSE\Plugins\FillHerUp\FillHerUp.toml, owned by
+; FillHerUp.dll, and are changed in SKSE Menu Framework > Fill Her Up (or by hand in
+; the file). The properties above are only this save's copy of them, which the other
+; scripts and other mods keep reading: SyncFromNative fills them on every game load
+; and whenever the DLL reports a change. This MCM is left with the status, the actor
+; list and the maintenance buttons.
+; =====================================================================================
+
+bool syncing = false
+bool syncAgain = false
+bool migratePending = false ; a save from before 1.1.0 still has to hand its settings over
+
+int resetOID
+int resetquestOID
+Int LoadConfigOID
+int settingsInfoOID
+int slifInfoOID
+int debugResetOID
+int debugAmountOID
+int debugVaginalPoolOID
+int debugAnalPoolOID
+int debugOralPoolOID
+int debugFillOID
+int debugDeflateOID
+
 int Function GetVersion()
-	return (200+4) ;(VersionNumFloatTruncatedToTenth*10)^2+SubversionNum
+	return FHUNative.GetVersion()
 EndFunction
 
 Function VerifyMods()
@@ -383,7 +314,6 @@ Function SetDefaults()
 	TullAnimatedCreampieEnabled = TullAnimatedCreampieEnabledDefault
 	TullAnimatedCreampieCleanDelay = TullAnimatedCreampieCleanDelayDefault
 	logging = loggingDefault
-	addRaceKey = addRaceKeyDefault
 	animDeflate = animDeflateDefault
 	animMult = animMultDefault
 	BodyMorphApplyPeriod = BodyMorphApplyPeriodDefault
@@ -443,35 +373,378 @@ Function ApplyConfig()
 	inflater.InflateMorph2 = FHUMorphString2
 	inflater.InflateMorph3 = FHUMorphString3
 	inflater.InflateMorph4 = FHUMorphString4
-	;inflater.cumMult - directly
-	
+
 	If bellyScale && enabled
 		StorageUtil.SetIntValue(Game.GetPlayer(), "CI_CumInflation_ON", 1)
 	Else
 		StorageUtil.UnsetIntValue(Game.GetPlayer(), "CI_CumInflation_ON")
 	EndIf
-
-	RegisterKeys()
 EndFunction
 
 Event OnGameReload()
 	parent.OnGameReload()
-	RegisterKeys()
+	UnregisterForAllKeys() ; the add-race hotkey of older versions: races need no registering now
 	VerifyMods()
 	If runCount < 2
 		Utility.Wait(1.0)
 		eventManager.RegisterAllEvents()
 		runCount += 1
 	EndIf
+	RegisterForModEvent("FHU_SettingsChanged", "OnFHUSettingsChanged")
+	syncing = false ; a sync the save was made in the middle of
+	If migratePending
+		MigrateToNative()
+	EndIf
 	inflater.maintenance()
+	SyncFromNative()
 	PageReset()
 EndEvent
 
-Function RegisterKeys()
-	UnregisterForAllKeys()
-	If addRaceKey >= 0
-		RegisterForKey(addRaceKey)
+; FillHerUp.dll: the menu wrote a setting, or the file was re-read after a hand edit
+Event OnFHUSettingsChanged(string eventName, string strArg, float numArg, Form sender)
+	SyncFromNative()
+EndEvent
+
+; Read every setting from FillHerUp.toml into this script's properties and globals,
+; and do what a change asks for (empty everyone when the mod is switched off, re-shape
+; the bellies when the belly method changed, ...). Without FillHerUp.dll nothing is
+; read: an unbound native answers 0, which would switch everything off.
+Function SyncFromNative()
+	If !FHUNative.IsLoaded()
+		return
 	EndIf
+	If syncing
+		syncAgain = true ; the pass that is running reads once more when it is done
+		return
+	EndIf
+	syncing = true
+	; the inflater's own upkeep (game load, quest restart) finishes first
+	int waited = 0
+	while inflater.GetState() == "maintenance" && waited < 50
+		Utility.WaitMenuMode(0.1)
+		waited += 1
+	endWhile
+	int passes = 0
+	bool again = true
+	while again && passes < 4
+		syncAgain = false
+		passes += 1
+		ReadSettings()
+		again = syncAgain
+	endWhile
+	syncing = false
+EndFunction
+
+Function ReadSettings()
+	; ---- belly --------------------------------------------------------------------
+	; Read first and compared with what is in force: when the method changes, the old
+	; shape is taken off everyone BEFORE the settings that made it are replaced, and
+	; the new one put on after. That is why nobody has to be reset first any more.
+	bool newScale = FHUNative.GetBool("belly.scale", true)
+	bool newSlif = FHUNative.GetBool("belly.use_slif", true) && SLIF_Installed
+	bool newBodyMorph = FHUNative.GetBool("belly.body_morph", true)
+	float newPeriod = FHUNative.GetFloat("belly.apply_period", 1.0)
+	String m1 = FHUNative.GetString("belly.morph1", "PregnancyBelly")
+	String m2 = FHUNative.GetString("belly.morph2", "")
+	String m3 = FHUNative.GetString("belly.morph3", "")
+	String m4 = FHUNative.GetString("belly.morph_oral", "")
+	; a repeated name is ignored (the menu says so); only the oral slider may repeat
+	; slider 1, which adds swallowed cum to the same belly
+	If m2 != "" && m2 == m1
+		m2 = ""
+	EndIf
+	If m3 != "" && (m3 == m1 || m3 == m2)
+		m3 = ""
+	EndIf
+	If m4 != "" && (m4 == m2 || m4 == m3)
+		m4 = ""
+	EndIf
+	bool s1 = FHUNative.GetBool("belly.morph1_slif", true)
+	bool s2 = FHUNative.GetBool("belly.morph2_slif", true)
+	bool s3 = FHUNative.GetBool("belly.morph3_slif", true)
+	bool s4 = FHUNative.GetBool("belly.morph_oral_slif", true)
+
+	bool bellyChanged = newScale != bellyScale || newSlif != FHUSLIF || newBodyMorph != BodyMorph
+	If !bellyChanged
+		bellyChanged = m1 != inflater.InflateMorph || m2 != inflater.InflateMorph2 || m3 != inflater.InflateMorph3 || m4 != inflater.InflateMorph4
+	EndIf
+	If !bellyChanged
+		bellyChanged = s1 != FHUMorphSLIF || s2 != FHUMorphSLIF2 || s3 != FHUMorphSLIF3 || s4 != FHUMorphSLIF4
+	EndIf
+	If bellyChanged
+		inflater.ClearAllBellies()
+	EndIf
+	bellyScale = newScale
+	FHUSLIF = newSlif
+	BodyMorph = newBodyMorph
+	BodyMorphApplyPeriod = newPeriod
+	FHUMorphString = m1
+	FHUMorphString2 = m2
+	FHUMorphString3 = m3
+	FHUMorphString4 = m4
+	FHUMorphSLIF = s1
+	FHUMorphSLIF2 = s2
+	FHUMorphSLIF3 = s3
+	FHUMorphSLIF4 = s4
+
+	; ---- general ------------------------------------------------------------------
+	bool wasEnabled = enabled
+	bool wasEncumber = encumber
+	int oldKey = defKey
+	enabled = FHUNative.GetBool("general.enabled", true)
+	femaleEnabled = FHUNative.GetBool("general.female", true)
+	maleEnabled = FHUNative.GetBool("general.male", true)
+	allowFFCum = FHUNative.GetBool("general.allow_ff_cum", false)
+	cumEffects = FHUNative.GetBool("general.cum_effects", true)
+	strip = FHUNative.GetBool("general.strip", false)
+	encumber = FHUNative.GetBool("general.encumber", false)
+	SFU_PlacePuddles = FHUNative.GetBool("general.puddles", false)
+	defKey = FHUNative.GetInt("general.expel_key", -1)
+	logging = FHUNative.GetBool("general.logging", true)
+	consolePrint = FHUNative.GetBool("general.console_print", true)
+
+	; ---- cum and capacity ---------------------------------------------------------
+	inflater.cumMult = FHUNative.GetFloat("inflation.cum_mult", 1.0)
+	maxInflation = FHUNative.GetFloat("inflation.max_inflation", maxInflationDefault)
+	OralmaxInflation = FHUNative.GetFloat("inflation.max_oral", OralmaxInflationDefault)
+	minInflationTime = FHUNative.GetInt("inflation.min_time", minInflationTimeDefault)
+	VariousCum = FHUNative.GetBool("inflation.various_cum", false)
+	sr_Cumvariation.SetValueInt(VariousCum as int)
+	VariousCumIngredients = FHUNative.GetBool("inflation.cum_ingredients", false)
+	sr_Cumvariationingredients.SetValueInt(VariousCumIngredients as int)
+
+	; ---- expelling ----------------------------------------------------------------
+	animDeflate = FHUNative.GetBool("deflation.animate", true)
+	animMult = FHUNative.GetFloat("deflation.anim_mult", 1.0)
+	Deflatechance = FHUNative.GetInt("deflation.fail_chance", 50) as float
+	sr_ExpelFaliure.SetValue(Deflatechance)
+	sr_TongueEffect.SetValueInt(FHUNative.GetInt("deflation.tongue", 0))
+	sr_OnEventNoDeflation.SetValueInt(FHUNative.GetInt("deflation.no_auto", 0))
+	sr_OnEventAbsorbSperm.SetValueInt(FHUNative.GetInt("deflation.absorb", 0))
+	sr_OnEventAbsorbSpermOral.SetValueInt(FHUNative.GetInt("deflation.digest", 0))
+	digestionRatio = FHUNative.GetInt("deflation.digestion_ratio", 50) / 100.0
+	SpermRemovalAmountVag = FHUNative.GetFloat("deflation.removal_vaginal", SpermRemovalAmountVagDefault)
+	SpermRemovalAmountAnal = FHUNative.GetFloat("deflation.removal_anal", SpermRemovalAmountAnalDefault)
+	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
+	TullAnimatedCreampieEnabled = FHUNative.GetBool("deflation.creampie_items", false)
+	TullAnimatedCreampieThreshold = FHUNative.GetInt("deflation.creampie_threshold", 0) as float
+	TullAnimatedCreampieCleanDelay = FHUNative.GetInt("deflation.creampie_clean_delay", 20) as float
+
+	; armor slots left on while expelling: bit n of the mask is slot 30 + n, kept in
+	; two globals (24 bits, then the top 8) because a global is a float
+	int maskA = 0
+	int maskB = 0
+	int slot = 0
+	while slot < 32
+		If FHUNative.GetInt("strip_slots.slot" + (slot + 30), 0) != 0
+			If slot < 24
+				maskA = Math.LogicalOr(maskA, Math.LeftShift(1, slot))
+			Else
+				maskB = Math.LogicalOr(maskB, Math.LeftShift(1, slot - 24))
+			EndIf
+		EndIf
+		slot += 1
+	endWhile
+	SRSlotMask.SetValue(maskA)
+	SRSlotMaskB.SetValue(maskB)
+
+	; ---- events -------------------------------------------------------------------
+	bool wasEvents = events
+	events = FHUNative.GetBool("events.enabled", true)
+	eventManager.interval = FHUNative.GetFloat("events.interval", eventIntervalDefault)
+	eventAnimation = FHUNative.GetBool("events.animations", false)
+	eventsImpregnation = FHUNative.GetBool("events.impregnation", false)
+	sr_OnEventSpermPlayer.SetValueInt(FHUNative.GetInt("events.sperm_player", 0))
+	sr_OnEventSpermNPC.SetValueInt(FHUNative.GetInt("events.sperm_npc", 0))
+	SendeventChance = FHUNative.GetInt("events.send_chance", SendeventChanceDefault)
+	sr_SendingSpermDataChance.SetValue(SendeventChance)
+	SendeventCriterion = FHUNative.GetInt("events.send_criterion", SendeventCriterionDefault)
+	sr_SendingSpermDataCriterion.SetValue(SendeventCriterion)
+	; one line per registered event; an event the file has not met is added at its default
+	int i = 0
+	while i < 128 && eventManager.events[i] != none
+		eventManager.events[i].chance = FHUNative.GetEventChance(eventManager.events[i].eventName, eventManager.events[i].chanceDefault)
+		i += 1
+	endWhile
+
+	; ---- messages and sound -------------------------------------------------------
+	bool wasStatus = statusMsg
+	statusMsg = FHUNative.GetBool("messages.status", true)
+	dialogue.msgChance = FHUNative.GetInt("messages.status_chance", 50) as float
+	npcComments = FHUNative.GetBool("messages.npc_comments", true)
+	If npcComments
+		sr_inflatedCommentChance.SetValueInt(26)
+	Else
+		sr_inflatedCommentChance.SetValueInt(0)
+	EndIf
+	followerComments = FHUNative.GetBool("messages.follower_comments", true)
+	If followerComments
+		sr_followerCommentChance.SetValueInt(26)
+	Else
+		sr_followerCommentChance.SetValueInt(0)
+	EndIf
+	MoanSound = FHUNative.GetBool("messages.moan", true)
+	sr_MoanSound.SetValueInt(MoanSound as int)
+	SexlabMoanSound = FHUNative.GetBool("messages.sexlab_moan", true)
+	sr_SexlabMoanSound.SetValueInt(SexlabMoanSound as int)
+
+	; ---- what a change asks for ---------------------------------------------------
+	ApplyConfig() ; the inflater's copies: morph names, event animations, the SLIF switch
+	If bellyChanged
+		inflater.ApplyAllBellies()
+	EndIf
+	If enabled != wasEnabled
+		If !enabled
+			inflater.ResetActors() ; switched off: nobody stays inflated
+		EndIf
+		inflater.RegisterSexLabEvents() ; it listens to SexLab only while the mod is enabled
+	EndIf
+	If encumber != wasEncumber
+		If encumber
+			inflater.EncumberAllActors()
+		Else
+			inflater.UnencumberAllActors()
+		EndIf
+	EndIf
+	If defKey != oldKey
+		inflater.defAlias.Maintenance() ; registers the new expel key
+	EndIf
+	If events != wasEvents
+		If events
+			eventManager.StartEvents()
+		Else
+			eventManager.StopEvents()
+		EndIf
+	EndIf
+	If statusMsg != wasStatus
+		If statusMsg
+			dialogue.DoRegister()
+		Else
+			dialogue.StopMessages()
+		EndIf
+	EndIf
+EndFunction
+
+; Write this save's settings to FillHerUp.toml: the hand-over of a save from before
+; 1.1.0, and the import of an old UserSettings.json.
+Function PushToNative()
+	FHUNative.SetBool("general.enabled", enabled)
+	FHUNative.SetBool("general.female", femaleEnabled)
+	FHUNative.SetBool("general.male", maleEnabled)
+	FHUNative.SetBool("general.allow_ff_cum", allowFFCum)
+	FHUNative.SetBool("general.cum_effects", cumEffects)
+	FHUNative.SetBool("general.strip", strip)
+	FHUNative.SetBool("general.encumber", encumber)
+	FHUNative.SetBool("general.puddles", SFU_PlacePuddles)
+	FHUNative.SetInt("general.expel_key", defKey)
+	FHUNative.SetBool("general.logging", logging)
+	FHUNative.SetBool("general.console_print", consolePrint)
+
+	FHUNative.SetFloat("inflation.cum_mult", inflater.cumMult)
+	FHUNative.SetFloat("inflation.max_inflation", maxInflation)
+	FHUNative.SetFloat("inflation.max_oral", OralmaxInflation)
+	FHUNative.SetInt("inflation.min_time", minInflationTime)
+	FHUNative.SetBool("inflation.various_cum", sr_Cumvariation.GetValueInt() != 0)
+	FHUNative.SetBool("inflation.cum_ingredients", sr_Cumvariationingredients.GetValueInt() != 0)
+
+	FHUNative.SetBool("belly.scale", bellyScale)
+	If SLIF_Installed
+		; without SLIF the switch was forced off: that is not the player's choice
+		FHUNative.SetBool("belly.use_slif", FHUSLIF)
+	EndIf
+	FHUNative.SetBool("belly.body_morph", BodyMorph)
+	FHUNative.SetFloat("belly.apply_period", BodyMorphApplyPeriod)
+	FHUNative.SetString("belly.morph1", FHUMorphString)
+	FHUNative.SetString("belly.morph2", FHUMorphString2)
+	FHUNative.SetString("belly.morph3", FHUMorphString3)
+	FHUNative.SetString("belly.morph_oral", FHUMorphString4)
+	FHUNative.SetBool("belly.morph1_slif", FHUMorphSLIF)
+	FHUNative.SetBool("belly.morph2_slif", FHUMorphSLIF2)
+	FHUNative.SetBool("belly.morph3_slif", FHUMorphSLIF3)
+	FHUNative.SetBool("belly.morph_oral_slif", FHUMorphSLIF4)
+
+	FHUNative.SetBool("deflation.animate", animDeflate)
+	FHUNative.SetFloat("deflation.anim_mult", animMult)
+	FHUNative.SetInt("deflation.fail_chance", (Deflatechance + 0.5) as int)
+	FHUNative.SetBool("deflation.tongue", sr_TongueEffect.GetValueInt() != 0)
+	FHUNative.SetBool("deflation.no_auto", sr_OnEventNoDeflation.GetValueInt() != 0)
+	FHUNative.SetBool("deflation.absorb", sr_OnEventAbsorbSperm.GetValueInt() != 0)
+	FHUNative.SetBool("deflation.digest", sr_OnEventAbsorbSpermOral.GetValueInt() != 0)
+	FHUNative.SetInt("deflation.digestion_ratio", (digestionRatio * 100.0 + 0.5) as int)
+	FHUNative.SetFloat("deflation.removal_vaginal", SpermRemovalAmountVag)
+	FHUNative.SetFloat("deflation.removal_anal", SpermRemovalAmountAnal)
+	FHUNative.SetFloat("deflation.removal_oral", SpermRemovalAmountOral)
+	FHUNative.SetBool("deflation.creampie_items", TullAnimatedCreampieEnabled)
+	FHUNative.SetInt("deflation.creampie_threshold", (TullAnimatedCreampieThreshold + 0.5) as int)
+	FHUNative.SetInt("deflation.creampie_clean_delay", (TullAnimatedCreampieCleanDelay + 0.5) as int)
+
+	int mask = Math.LogicalOr(SRSlotMask.GetValue() as int, Math.LeftShift(SRSlotMaskB.GetValue() as int, 24))
+	int slot = 0
+	while slot < 32
+		FHUNative.SetBool("strip_slots.slot" + (slot + 30), Math.LogicalAnd(mask, Math.LeftShift(1, slot)) != 0)
+		slot += 1
+	endWhile
+
+	FHUNative.SetBool("events.enabled", events)
+	FHUNative.SetFloat("events.interval", eventManager.interval)
+	FHUNative.SetBool("events.animations", eventAnimation)
+	FHUNative.SetBool("events.impregnation", eventsImpregnation)
+	FHUNative.SetBool("events.sperm_player", sr_OnEventSpermPlayer.GetValueInt() != 0)
+	FHUNative.SetBool("events.sperm_npc", sr_OnEventSpermNPC.GetValueInt() != 0)
+	FHUNative.SetInt("events.send_chance", SendeventChance)
+	FHUNative.SetInt("events.send_criterion", SendeventCriterion)
+	int i = 0
+	while i < 128 && eventManager.events[i] != none
+		FHUNative.SetEventChance(eventManager.events[i].eventName, eventManager.events[i].chance)
+		i += 1
+	endWhile
+
+	FHUNative.SetBool("messages.status", statusMsg)
+	FHUNative.SetInt("messages.status_chance", (dialogue.msgChance + 0.5) as int)
+	FHUNative.SetBool("messages.npc_comments", npcComments)
+	FHUNative.SetBool("messages.follower_comments", followerComments)
+	FHUNative.SetBool("messages.moan", MoanSound)
+	FHUNative.SetBool("messages.sexlab_moan", SexlabMoanSound)
+EndFunction
+
+; The race amounts of the old system: a list of registered races on this quest and
+; an amount stored on each race form. Written to [races] and [creatures].
+Function PushRaceAmounts()
+	Race r
+	int n = StorageUtil.FormListCount(self, RACE_LIST)
+	while n > 0
+		n -= 1
+		r = StorageUtil.FormListGet(self, RACE_LIST, n) as Race
+		If r && StorageUtil.HasFloatValue(r, inflater.RACE_CUM_AMOUNT)
+			FHUNative.SetRaceAmount(r, StorageUtil.GetFloatValue(r, inflater.RACE_CUM_AMOUNT, 0.75))
+		EndIf
+	endWhile
+	int i = 0
+	while i < 48
+		r = inflater.sr_CreatureRaceList.GetAt(i) as Race
+		If r && StorageUtil.HasFloatValue(r, inflater.CREATURERACE_CUM_AMOUNT)
+			FHUNative.SetLegacyCreatureAmount(i, StorageUtil.GetFloatValue(r, inflater.CREATURERACE_CUM_AMOUNT, 0.75))
+		EndIf
+		i += 1
+	endWhile
+EndFunction
+
+; A save from before 1.1.0 hands its settings to FillHerUp.toml, once, and only while
+; nobody has changed a setting there yet: the file is shared by every save, so a save
+; that comes later takes the file's settings over instead.
+Function MigrateToNative()
+	If !FHUNative.IsLoaded() || !FHUNative.IsReady()
+		return ; stays pending: tried again on the next load
+	EndIf
+	migratePending = false
+	If !FHUNative.IsPristine()
+		inflater.log("1.1.0: FillHerUp.toml already holds changed settings, this save takes them over")
+		return
+	EndIf
+	PushToNative()
+	PushRaceAmounts()
+	inflater.log("1.1.0: this save's settings and race amounts were written to FillHerUp.toml")
+	Debug.Notification("Fill Her Up: your settings moved to the SKSE menu")
 EndFunction
 
 ;https://forums.nexusmods.com/index.php?/topic/4795300-starting-quests-from-mcm-quest-script-best-method/
@@ -487,18 +760,9 @@ Event OnConfigInit()
 EndEvent
 
 Function PageReset()
-	pages = new String[5]
-	pages[0] = "$FHU_SETTINGS"
-	pages[1] = "$FHU_EVENTS_HEADER"
-	pages[2] = "$FHU_ACTOR_LIST"
-	pages[3] = "$FHU_RACE_AMOUNT"
-	pages[4] = "$FHU_CREATURERACE_AMOUNT"
-	;pages[5] = "$FHU_CUM_EFFECTS"
-	;pages[6] = "$FHU_INTEGRATIONS"
-	eventOIDs = new int[128]
-    ToggleSlotID = new int[32]
-    SlotValue = new int[32]
-	bToggleSlot = new Bool[32]
+	pages = new String[2]
+	pages[0] = "Status"
+	pages[1] = "$FHU_ACTOR_LIST"
 EndFunction
 
 Function resetConfig(bool restartQuest = false, bool resetCumAmounts = false)
@@ -519,7 +783,7 @@ Function resetConfig(bool restartQuest = false, bool resetCumAmounts = false)
 			eventManager.start()
 			inflater.start()
 		EndIf
-		
+
 		int tick = 0
 		while (inflater.IsStarting() || dialogue.IsStarting() || eventManager.IsStarting()) && tick < 20
 			Utility.wait(0.1)
@@ -537,243 +801,92 @@ Function resetConfig(bool restartQuest = false, bool resetCumAmounts = false)
 			inflater.maintenance()
 		EndIf
 
-		raceOID = new int[128] ; sized to the MCM page capacity so a full RACE_LIST (capped at 100) never overflows
-		CreatureRaceOID = new int[48]
-
-		If resetCumAmounts
-			SetDefaultCumAmounts()
-		EndIf
 		InitCumMagicEffects()
 		If addedEvents
 			runCount = 0
 		EndIf
 
 		ApplyConfig()
-		Debug.Notification("Fill Her Up " + inflater.GetVersionString() + " initialized.")
+		; SetDefaults only filled this save's copies: the settings themselves are in
+		; FillHerUp.toml and are read back here
+		SyncFromNative()
+		Debug.Notification("Fill Her Up " + FHUNative.GetVersionString() + " initialized.")
 EndFunction
 
-Event OnVersionUpdate(int newVersion)
-	If newVersion != currentVersion
-		If currentVersion == 0
-			resetConfig(restartQuest = false, resetCumAmounts = true)
-		Else
-			resetConfig(restartQuest = true, resetCumAmounts = false)
-		EndIf
-		
-		inflater.log("Updated to " + inflater.GetVersion() + " (" + newVersion +")")
+Event OnVersionUpdate(int a_version)
+	; a_version is the new version, CurrentVersion is the old version
+	If CurrentVersion == 0
+		; a new game
+		resetConfig(restartQuest = false, resetCumAmounts = true)
+	ElseIf CurrentVersion < 204
+		; a save from before this fork: those versions restarted the quests on every update
+		resetConfig(restartQuest = true, resetCumAmounts = false)
 	EndIf
-	;debug.Notification("Fill Her Up Update from " + CurrentVersion + " to " + newVersion)
+	If (a_version >= 10100 && CurrentVersion < 10100)
+		Debug.Trace(self + ": Updating script to version 10100")
+		; 1.1.0: the settings moved from the save to FillHerUp.toml. A save of this
+		; fork hands its own over, once. OnGameReload does it: the hand-over calls
+		; other scripts, which this event must not.
+		If CurrentVersion >= 204
+			migratePending = true
+		EndIf
+	EndIf
 EndEvent
 
 Event OnPageReset(String page)
 	if(inflater.GetState() == "maintenance")
 		currentActorinfo = None ; reset selected actor
-        setCursorFillMode(LEFT_TO_RIGHT)
-        AddHeaderOption("FHU in maintenance, please wait...")
-        AddEmptyOption()
+		setCursorFillMode(LEFT_TO_RIGHT)
+		AddHeaderOption("FHU in maintenance, please wait...")
+		AddEmptyOption()
 		return
 	EndIf
-	if sr_InfReInit.GetValueInt() > 0
-		SetDefaultCumAmounts()
-		InitCumMagicEffects()
-		inflater.VersionUpdate()
-		sr_InfReInit.SetValueInt(0)
-	EndIf
 	SetCursorFillMode(TOP_TO_BOTTOM)
-	If page == "" || page == pages[0] ; Settings
+	If page == "" || page == pages[0] ; Status
 		GoToState("settings")
 		currentActorinfo = None ; reset selected actor
 		resetting = false
 		resettingquest = false
-		SaveConfigCONFIRM = false
 		LoadConfigCONFIRM = false
 
-		AddHeaderOption("$FHU_USER_CONFIG_HEADER")
-		SaveConfigOID = AddTextOption("$FHU_USER_CONFIG_SAVE", "$FHU_SAVE")
-		LoadConfigOID = AddTextOption("$FHU_USER_CONFIG_LOAD", "$FHU_LOAD")
-		
-		AddEmptyOption()
-		enabledOID = AddToggleOption("$FHU_ENABLED", enabled)
-		
-		AddEmptyOption()
-		femaleEnabledOID = AddToggleOption("$FHU_FEMALE_ENABLED", femaleEnabled)
-		maleEnabledOID = AddToggleOption("$FHU_MALE_ENABLED", maleEnabled)
-		bellyScaleOID = AddToggleOption("$FHU_VISUAL_BELLY", bellyScale)
-		minInflationTimeOID = AddSliderOption("$FHU_MIN_TIME", minInflationTime, "$FHU_HOURS")
-		maxInflationOID = AddSliderOption("$FHU_MAX_AMOUNT", maxInflation, "{2}")
-		OralmaxInflationOID = AddSliderOption("$FHU_ORALMAX_AMOUNT", OralmaxInflation, "{2}")
-		if Game.GetModByName("TullAnimatedCreampie.esp") != 255
-			TullAnimatedCreampieEnabledOID = AddToggleOption("$FHU_TULL_CREAMPIE_ITEMS", TullAnimatedCreampieEnabled)
-			TullAnimatedCreampieCleanDelayOID = AddSliderOption("$FHU_TULL_CREAMPIE_CLEAN_DELAY", TullAnimatedCreampieCleanDelay, "{0} sec")
-			TullAnimatedCreampieThresholdOID = AddSliderOption("$FHU_TULL_CREAMPIE_THRESHOLD", TullAnimatedCreampieThreshold, "{0}%")
-		else
-			TullAnimatedCreampieEnabledOID = AddToggleOption("$FHU_TULL_CREAMPIE_ITEMS", false, OPTION_FLAG_DISABLED)
-			TullAnimatedCreampieCleanDelayOID = AddSliderOption("$FHU_TULL_CREAMPIE_CLEAN_DELAY", TullAnimatedCreampieCleanDelay, "{0} sec", OPTION_FLAG_DISABLED)
-			TullAnimatedCreampieThresholdOID = AddSliderOption("$FHU_TULL_CREAMPIE_THRESHOLD", TullAnimatedCreampieThreshold, "{0}%", OPTION_FLAG_DISABLED)
-		endif
-		stripOID = AddToggleOption("$FHU_STRIP", strip)
-		VariousCumOID = AddToggleOption("$FHU_VARIOUSCUM", sr_Cumvariation.getvalue())
-		VariousCumIngredientsOID = AddToggleOption("$FHU_VARIOUSCUMINGREDIENTS", sr_Cumvariationingredients.getvalue())
-		DeflatechanceOID = AddSliderOption("$FHU_DEFLATE_CHANCE", Deflatechance, "{0}%")
-		animDeflateOID = AddToggleOption("$FHU_ANIM_DEFLATE", animDeflate)
-		animMultOID = AddSliderOption("$FHU_ANIM_MULT", animMult, "{1}")
-		cumMultOID = AddSliderOption("$FHU_CUM_MULT", inflater.cumMult, "{2}")
-		encumberOID = AddToggleOption("$FHU_ENCUMBER", encumber)
-		SFU_PlacePuddlesOID = AddToggleOption("$FHU_PlacePuddles", SFU_PlacePuddles)
-		cumEffectsOID = AddToggleOption("$FHU_CUM_EFFECTS", cumEffects)
-		defKeyOID = AddKeyMapOption("$FHU_DEF_ABILITY", defKey, OPTION_FLAG_WITH_UNMAP)
-		MoanSoundOID = AddToggleOption("$FHU_STATUS_MOANING", MoanSound)
-		SexlabMoanSoundOID = AddToggleOption("$FHU_SEXLAB_MOANING", SexlabMoanSound)
-		statusMsgOID = AddToggleOption("$FHU_STATUS_MESSAGES", statusMsg)
-		statusMsgChanceOID = AddSliderOption("$FHU_STATUS_MESSAGES_CHANCE", dialogue.msgChance, "{0}%")
-		npcCommentsOID = AddToggleOption("$FHU_NPC_COMMENTS", npcComments)
-		followerCommentsOID = AddToggleOption("$FHU_FOLLOWER_COMMENTS", followerComments)
-		SetCursorPosition(1)
-		int inflatedActors = StorageUtil.FormListCount(inflater, inflater.INFLATED_ACTORS)
-		if inflatedActors > 0
-			FHUMorphDisabledOID = AddTextOption("$FHU_MORPH_DISABLED", "")
-			FHUMorphStringOID = AddInputOption("$FHU_MORPHSTRING", FHUMorphString, OPTION_FLAG_DISABLED)
-			FHUMorphSLIFOID = AddToggleOption("$FHU_MORPHSLIF", FHUMorphSLIF, OPTION_FLAG_DISABLED)
-			FHUMorphString2OID = AddInputOption("$FHU_MORPHSTRING2", FHUMorphString2, OPTION_FLAG_DISABLED)
-			FHUMorphSLIF2OID = AddToggleOption("$FHU_MORPHSLIF2", FHUMorphSLIF2, OPTION_FLAG_DISABLED)
-			FHUMorphString3OID = AddInputOption("$FHU_MORPHSTRING3", FHUMorphString3, OPTION_FLAG_DISABLED)
-			FHUMorphSLIF3OID = AddToggleOption("$FHU_MORPHSLIF3", FHUMorphSLIF3, OPTION_FLAG_DISABLED)
-			FHUMorphString4OID = AddInputOption("$FHU_MORPHSTRING4", FHUMorphString4, OPTION_FLAG_DISABLED)
-			FHUMorphSLIF4OID = AddToggleOption("$FHU_MORPHSLIF4", FHUMorphSLIF4, OPTION_FLAG_DISABLED)
-			BodyMorphOID = AddToggleOption("$FHU_BodyMorph", BodyMorph, OPTION_FLAG_DISABLED)
-		else
-			FHUMorphStringOID = AddInputOption("$FHU_MORPHSTRING", FHUMorphString)
-			if SLIF_Installed && !inflater.HasSlifNG()
-				FHUMorphSLIFOID = AddToggleOption("$FHU_MORPHSLIF", FHUMorphSLIF)
-			else
-				FHUMorphSLIFOID = AddToggleOption("$FHU_MORPHSLIF", false, OPTION_FLAG_DISABLED)
-			endif
-			FHUMorphString2OID = AddInputOption("$FHU_MORPHSTRING2", FHUMorphString2)
-			if SLIF_Installed && !inflater.HasSlifNG()
-				FHUMorphSLIF2OID = AddToggleOption("$FHU_MORPHSLIF2", FHUMorphSLIF2)
-			else
-				FHUMorphSLIF2OID = AddToggleOption("$FHU_MORPHSLIF2", false, OPTION_FLAG_DISABLED)
-			endif
-			FHUMorphString3OID = AddInputOption("$FHU_MORPHSTRING3", FHUMorphString3)
-			if SLIF_Installed && !inflater.HasSlifNG()
-				FHUMorphSLIF3OID = AddToggleOption("$FHU_MORPHSLIF3", FHUMorphSLIF3)
-			else
-				FHUMorphSLIF3OID = AddToggleOption("$FHU_MORPHSLIF3", false, OPTION_FLAG_DISABLED)
-			endif
-			FHUMorphString4OID = AddInputOption("$FHU_MORPHSTRING4", FHUMorphString4)
-			if SLIF_Installed && !inflater.HasSlifNG()
-				FHUMorphSLIF4OID = AddToggleOption("$FHU_MORPHSLIF4", FHUMorphSLIF4)
-			else
-				FHUMorphSLIF4OID = AddToggleOption("$FHU_MORPHSLIF4", false, OPTION_FLAG_DISABLED)
-			endif
-			BodyMorphOID = AddToggleOption("$FHU_BodyMorph", BodyMorph)
-		endif
-		if SLIF_Installed
-			if inflatedActors > 0
-				FHUSLIFOID = AddToggleOption("$FHU_SLIF", FHUSLIF, OPTION_FLAG_DISABLED)
-			Else
-				FHUSLIFOID = AddToggleOption("$FHU_SLIF", FHUSLIF)
-			EndIf
-		else
-			FHUSLIFOID = AddToggleOption("$FHU_SLIF", FHUSLIF, OPTION_FLAG_DISABLED)
-		endif
-		if inflater.HasSlifNG()
-			FHUSLIFNGInfoOID = AddTextOption("$FHU_SLIFNG", "$FHU_SLIFNG_ON")
-		endif
-		BodyMorphApplyPeriodOID = AddSliderOption("$FHU_BODYMORPH_APPLY_PERIOD", BodyMorphApplyPeriod, "{1}")
-		addRaceKeyOID = AddKeyMapOption("$FHU_ADD_RACE", addRaceKey, OPTION_FLAG_WITH_UNMAP)
-		consolePrintOID = AddToggleOption("$FHU_CONSOLE_PRINT", consolePrint)
-		loggingOID = AddToggleOption("$FHU_LOGGING", logging)
+		AddHeaderOption("Fill Her Up " + FHUNative.GetVersionString())
+		If !FHUNative.IsLoaded()
+			settingsInfoOID = AddTextOption("FillHerUp.dll", "NOT LOADED")
+		ElseIf FHUNative.HasMenu()
+			settingsInfoOID = AddTextOption("Settings", "in the SKSE menu")
+		Else
+			settingsInfoOID = AddTextOption("Settings", "in FillHerUp.toml")
+		EndIf
 
 		AddEmptyOption()
+		AddHeaderOption("$FHU_Compatibility")
+		If inflater.HasSlifNG()
+			slifInfoOID = AddTextOption("$FHU_SLIFNG", "$Installed")
+		ElseIf SLIF_Installed
+			slifInfoOID = AddTextOption("$FHU_SLIF", "$Installed")
+		Else
+			slifInfoOID = AddTextOption("$FHU_SLIFNG", "$NotInstalled")
+		EndIf
+		If BeeingFemale_Installed
+			AddTextOption("$FHU_BeeingFemale", "$Installed")
+		Else
+			AddTextOption("$FHU_BeeingFemale", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
+		If Fertility_Installed
+			AddTextOption("$FHU_Fertility", "$Installed")
+		Else
+			AddTextOption("$FHU_Fertility", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
+
+		SetCursorPosition(1)
+		AddHeaderOption("Maintenance")
 		resetOID = AddTextOption("$FHU_RESET_ACTORS", "$FHU_RESET")
 		resetquestOID = AddTextOption("$FHU_RESET_QUEST", "$FHU_RESETQUEST")
-
-	ElseIf page == pages[1]; Events
-		GoToState("events")
-		currentActorinfo = None ; reset selected actor
-		SetCursorPosition(1)
-		eventsOID = AddToggleOption("$FHU_EVENTS", events)
-		eventIntervalOID = AddSliderOption("$FHU_EVENT_INTERVAL", eventManager.interval, "{2} hours")
-		eventsImpregnationOID = AddToggleOption("$FHU_EVENT_IMPREGNATION", eventsImpregnation)
-		eventAnimationOID = AddToggleOption("$FHU_EVENT_ANIMATION", eventAnimation)
-		eventSendeventChanceOID = AddSliderOption("$FHU_SENDEVENT_CHANCE", SendeventChance, "{0}%")
-		eventSendeventCriterionOID = AddSliderOption("$FHU_SENDEVENT_CRITERION", SendeventCriterion, "{0}%")
-		
-		autodeflationOID = AddToggleOption("$FHU_AUTO_DEFLATE", sr_OnEventNoDeflation.getvalue())
-		allowFFCumOID = AddToggleOption("$FHU_ALLOW_FF_CUM", allowFFCum)
-		absorbspermOID = AddToggleOption("$FHU_ABSORB_SPERM", sr_OnEventAbsorbSperm.getvalue())
-		removespermamountvagOID = AddSliderOption("$FHU_REMOVESPERMVAG_AMOUNT", SpermRemovalAmountVag, "{1}")
-		removespermamountanalOID = AddSliderOption("$FHU_REMOVESPERMANAL_AMOUNT", SpermRemovalAmountAnal, "{1}")
-		absorbspermoralOID = AddToggleOption("$FHU_ABSORB_SPERMORAL", sr_OnEventAbsorbSpermOral.getvalue())
-		If sr_OnEventAbsorbSpermOral.getvalue() == 1
-			digestionRatioOID = AddSliderOption("$FHU_DIGESTION_RATIO", digestionRatio * 100.0, "{0}%")
-		Else
-			digestionRatioOID = AddSliderOption("$FHU_DIGESTION_RATIO", digestionRatio * 100.0, "{0}%", OPTION_FLAG_DISABLED)
+		LoadConfigOID = -1
+		If FHUNative.IsLoaded() && JsonUtil.JsonExists(userSettingsFile)
+			LoadConfigOID = AddTextOption("Import settings saved by an older version", "$FHU_LOAD")
 		EndIf
-		removespermamountoralOID = AddSliderOption("$FHU_REMOVESPERMORAL_AMOUNT", SpermRemovalAmountOral, "{1}")
-
-		TongueOID = AddToggleOption("$FHU_Tongue_EFFECT", sr_TongueEffect.getvalue())
-		
-		AddHeaderOption("$FHU_Compatibility")
-		
-		If BeeingFemale_Installed
-			BeeingFemaleOID = Addtextoption("$FHU_BeeingFemale", "$Installed")
-		Else
-			BeeingFemaleOID = Addtextoption("$FHU_BeeingFemale", "$NotInstalled")
-		EndIf
-		
-		If Fertility_Installed
-			FertilityOID = Addtextoption("$FHU_Fertility", "$Installed")
-		Else
-			FertilityOID = Addtextoption("$FHU_Fertility", "$NotInstalled")
-		EndIf
-
-		OnEventSpermPlayerOID = AddToggleOption("$FHU_OnEventSpermPC_EFFECT", sr_OnEventSpermPlayer.getvalue())
-		OnEventSpermNPCOID = AddToggleOption("$FHU_OnEventSpermNPC_EFFECT", sr_OnEventSpermNPC.getvalue())
-
-		SetCursorPosition(0)
-		int i = 0
-		while i < 128 && eventManager.events[i] != none
-			eventOIDs[i] = AddSliderOption(eventManager.events[i].eventName, eventManager.events[i].chance, "{0}%")
-			i += 1
-		endWhile 	
-
-		AddHeaderOption("$FHU_ARMOR_SLOTS")
-		bToggleSlot = GetUnignoredArmorSlots(SRSlotMask, SRSlotMaskB)
-		ToggleSlotID[0] = AddToggleOption("30 - Head", bToggleSlot[0])
-		ToggleSlotID[1] = AddToggleOption("31 - Hair", bToggleSlot[1])
-		ToggleSlotID[2] = AddToggleOption("32 - Body", bToggleSlot[2])
-		ToggleSlotID[3] = AddToggleOption("33 - Hands", bToggleSlot[3])
-		ToggleSlotID[4] = AddToggleOption("34 - Forearms", bToggleSlot[4])
-		ToggleSlotID[5] = AddToggleOption("35 - Amulet", bToggleSlot[5])
-		ToggleSlotID[6] = AddToggleOption("36 - Ring", bToggleSlot[6])
-		ToggleSlotID[7] = AddToggleOption("37 - Feet", bToggleSlot[7])
-		ToggleSlotID[8] = AddToggleOption("38 - Calves", bToggleSlot[8])
-		ToggleSlotID[9] = AddToggleOption("39 - Shield", bToggleSlot[9])
-		ToggleSlotID[10] = AddToggleOption("40 - Tail", bToggleSlot[10])
-		ToggleSlotID[11] = AddToggleOption("41 - Long Hair", bToggleSlot[11])
-		ToggleSlotID[12] = AddToggleOption("42 - Circlet", bToggleSlot[12])
-		ToggleSlotID[13] = AddToggleOption("43 - Ears", bToggleSlot[13])
-		ToggleSlotID[14] = AddToggleOption("44 - Unnamed", bToggleSlot[14])
-		ToggleSlotID[15] = AddToggleOption("45 - Unnamed", bToggleSlot[15])
-		ToggleSlotID[16] = AddToggleOption("46 - Unnamed", bToggleSlot[16])
-		ToggleSlotID[17] = AddToggleOption("47 - Unnamed", bToggleSlot[17])
-		ToggleSlotID[18] = AddToggleOption("48 - Unnamed", bToggleSlot[18])
-		ToggleSlotID[19] = AddToggleOption("49 - Unnamed", bToggleSlot[19])
-		ToggleSlotID[20] = AddToggleOption("50 - Beheaded", bToggleSlot[20])
-		ToggleSlotID[21] = AddToggleOption("51 - Beheaded", bToggleSlot[21])
-		ToggleSlotID[22] = AddToggleOption("52 - Underwear", bToggleSlot[22])
-		ToggleSlotID[23] = AddToggleOption("53 - Unnamed", bToggleSlot[23])
-		ToggleSlotID[24] = AddToggleOption("54 - Unnamed", bToggleSlot[24])
-		ToggleSlotID[25] = AddToggleOption("55 - Unnamed", bToggleSlot[25])
-		ToggleSlotID[26] = AddToggleOption("56 - Unnamed", bToggleSlot[26])
-		ToggleSlotID[27] = AddToggleOption("57 - Unnamed", bToggleSlot[27])
-		ToggleSlotID[28] = AddToggleOption("58 - Unnamed", bToggleSlot[28])
-		ToggleSlotID[29] = AddToggleOption("59 - Unnamed", bToggleSlot[29])
-		ToggleSlotID[30] = AddToggleOption("60 - Unnamed", bToggleSlot[30])
-		ToggleSlotID[31] = AddToggleOption("61 - FX01", bToggleSlot[31])
-	ElseIf page == pages[2]
+	ElseIf page == pages[1]
 		GoToState("actors")
 		If !currentActorinfo
 			currentActorinfo = inflater.player
@@ -818,65 +931,7 @@ Event OnPageReset(String page)
 			endif
 			i += 1
 		endWhile
-
-	ElseIf page == pages[3] ; Human Cum Amounts
-		currentActorinfo = None ; reset selected actor
-		int n
-		int i
-		Race raze
-		int inflatedActors = StorageUtil.FormListCount(inflater, inflater.INFLATED_ACTORS)
-		if inflatedActors > 0
-			GoToState("Locked_humancumamount")
-			AddHeaderOption("$FHU_RACE_AMOUNTS_LOCKED")
-			n = StorageUtil.FormListCount(self, RACE_LIST)
-			i = 0
-			while i < n
-				raze = StorageUtil.FormListGet(self, RACE_LIST, i) as Race
-				raceOID[i] = AddTextOption(MiscUtil.GetRaceEditorID(raze), StorageUtil.GetFloatValue(raze, inflater.RACE_CUM_AMOUNT, 0.75))
-				i += 1
-			endWhile
-		else
-			GoToState("humancumamount")
-			AddHeaderOption("$FHU_RACE_AMOUNTS")
-			n = StorageUtil.FormListCount(self, RACE_LIST)
-			i = 0
-			while i < n
-				raze = StorageUtil.FormListGet(self, RACE_LIST, i) as Race
-				raceOID[i] = AddSliderOption(MiscUtil.GetRaceEditorID(raze), StorageUtil.GetFloatValue(raze, inflater.RACE_CUM_AMOUNT, 0.75), "{2}")
-				i += 1
-			endWhile
-		endif
-	ElseIf page == pages[4] ; Creature Cum Amounts
-		currentActorinfo = None ; reset selected actor
-		int nc = 48
-		int ic = 0
-		Race Creatureraze
-		int inflatedActors = StorageUtil.FormListCount(inflater, inflater.INFLATED_ACTORS)
-		if inflatedActors > 0
-			GoToState("Locked_creaturecumamount")
-			AddHeaderOption("$FHU_CREATURERACE_AMOUNTS_LOCKED")
-			while ic < nc
-				Creatureraze = StorageUtil.FormListGet(self, CREATURERACE_LIST, ic) as Race
-				bool r = MiscUtil.GetRaceEditorID(Creatureraze) == sslCreatureAnimationSlots.GetRaceKey(Creatureraze)
-				CreatureRaceOID[ic] = AddTextOption(MiscUtil.GetRaceEditorID(Creatureraze) + ":" + sslCreatureAnimationSlots.GetRaceKey(Creatureraze) + "("+r+ ")", StorageUtil.GetFloatValue(Creatureraze, inflater.CREATURERACE_CUM_AMOUNT, 0.75))
-				ic += 1
-			endWhile
-		else	
-			GoToState("creaturecumamount")
-			AddHeaderOption("$FHU_CREATURERACE_AMOUNTS")
-			while ic < nc
-				Creatureraze = StorageUtil.FormListGet(self, CREATURERACE_LIST, ic) as Race
-				CreatureRaceOID[ic] = AddSliderOption(MiscUtil.GetRaceEditorID(Creatureraze), StorageUtil.GetFloatValue(Creatureraze, inflater.CREATURERACE_CUM_AMOUNT, 0.75), "{2}")
-				ic += 1
-			endWhile
-		endif
-	ElseIf page == pages[5] ; CUM_EFFECTS
-		currentActorinfo = None ; reset selected actor
-		GoToState("cum_effects")
-	ElseIf page == pages[6] ; INTEGRATIONS
-		currentActorinfo = None ; reset selected actor
-		GoToState("integrations")
-	EndIf	
+	EndIf
 EndEvent
 
 Int[] Actor_OIDs
@@ -972,192 +1027,8 @@ int isex = akactor.GetLeveledActorBase().Getsex()
 EndFunction
 
 State settings
-	Event OnOptionSliderOpen(int opt)
-		If opt == minInflationTimeOID
-			SetSliderDialogStartValue(minInflationTime)
-			SetSliderDialogDefaultValue(minInflationTimeDefault)
-			SetSliderDialogRange(1, 250)
-			SetSliderDialogInterval(1)
-		ElseIf opt == maxInflationOID
-			SetSliderDialogStartValue(maxInflation)
-			SetSliderDialogDefaultValue(maxInflationDefault)
-			SetSliderDialogRange(0.1, 20.0)
-			SetSliderDialogInterval(0.05)
-		ElseIf opt == OralmaxInflationOID
-			SetSliderDialogStartValue(OralmaxInflation)
-			SetSliderDialogDefaultValue(OralmaxInflationDefault)
-			SetSliderDialogRange(0.1, 5.0)
-			SetSliderDialogInterval(0.05)
-		ElseIf opt == TullAnimatedCreampieThresholdOID
-			SetSliderDialogStartValue(TullAnimatedCreampieThreshold)
-			SetSliderDialogDefaultValue(TullAnimatedCreampieThresholdDefault)
-			SetSliderDialogRange(0, 100)
-			SetSliderDialogInterval(1.0)
-		ElseIf opt == TullAnimatedCreampieCleanDelayOID
-			SetSliderDialogStartValue(TullAnimatedCreampieCleanDelay)
-			SetSliderDialogDefaultValue(TullAnimatedCreampieCleanDelayDefault)
-			SetSliderDialogRange(5.0, 120.0)
-			SetSliderDialogInterval(1.0)
-		ElseIf opt == animMultOID
-			SetSliderDialogStartValue(animMult)
-			SetSliderDialogDefaultValue(animMultDefault)
-			SetSliderDialogRange(0.1, 20.0)
-			SetSliderDialogInterval(0.1)
-		ElseIf opt == BodyMorphApplyPeriodOID
-			SetSliderDialogStartValue(BodyMorphApplyPeriod)
-			SetSliderDialogDefaultValue(BodyMorphApplyPeriodDefault)
-			SetSliderDialogRange(0.2, 2.0)
-			SetSliderDialogInterval(0.2)
-		ElseIf opt == cumMultOID
-			SetSliderDialogStartValue(inflater.cumMult)
-			SetSliderDialogDefaultValue(1.00)
-			SetSliderDialogRange(0.1, 3.0)
-			SetSliderDialogInterval(0.02)
-		ElseIf opt == statusMsgChanceOID
-			SetSliderDialogStartValue(dialogue.msgChance)
-			SetSliderDialogDefaultValue(statusMsgChanceDefault)
-			SetSliderDialogRange(10.0,100.0)
-			SetSliderDialogInterval(1.0)
-		ElseIf opt == DeflatechanceOID
-			SetSliderDialogStartValue(Deflatechance)
-			SetSliderDialogDefaultValue(DeflatechanceDefault)
-			SetSliderDialogRange(0, 100)
-			SetSliderDialogInterval(1.0)
-		EndIf
-	EndEvent
-
-	Event OnOptionSliderAccept(int opt, float val)
-		If opt == minInflationTimeOID
-			minInflationTime = val as int
-			SetSliderOptionValue(opt, minInflationTime, "{0} hours")
-			inflater.log("Minimum inflation time set to: " + minInflationTime)
-		ElseIf opt == maxInflationOID
-			maxInflation = val
-			SetSliderOptionValue(opt, maxInflation, "{2}")
-			inflater.log("Maximum inflation amount set to: " + maxInflation)
-		ElseIf opt == OralmaxInflationOID
-			OralmaxInflation = val
-			SetSliderOptionValue(opt, OralmaxInflation, "{2}")
-			inflater.log("Maximum oral inflation amount set to: " + OralmaxInflation)
-		ElseIf opt == TullAnimatedCreampieThresholdOID
-			TullAnimatedCreampieThreshold = val
-			SetSliderOptionValue(opt, TullAnimatedCreampieThreshold, "{0}%")
-			inflater.log("Animated creampie threshold set to: " + TullAnimatedCreampieThreshold + "%")
-		ElseIf opt == TullAnimatedCreampieCleanDelayOID
-			TullAnimatedCreampieCleanDelay = val
-			SetSliderOptionValue(opt, TullAnimatedCreampieCleanDelay, "{0} sec")
-			inflater.log("Animated creampie clean delay set to: " + TullAnimatedCreampieCleanDelay + " sec")
-		ElseIf opt == animMultOID
-			animMult = val
-			SetSliderOptionValue(opt, animMult, "{1}")
-			inflater.log("Animation duration multiplier set to: " + animMult)
-		ElseIf opt == BodyMorphApplyPeriodOID
-			BodyMorphApplyPeriod = val
-			SetSliderOptionValue(opt, BodyMorphApplyPeriod, "{1}")
-			inflater.log("BodyMorph Apply Period set to: " + BodyMorphApplyPeriod)
-		ElseIf opt == cumMultOID
-			inflater.cumMult = val
-			SetSliderOptionValue(opt, val, "{2}")
-			inflater.log("Cum amount multiplier set to: " + val)
-		ElseIf opt == statusMsgChanceOID
-			dialogue.msgChance = val
-			SetSliderOptionValue(opt, val, "{0}%")
-			inflater.log("Status message chance set to: " + val + "%")
-		ElseIf opt == DeflatechanceOID
-			Deflatechance = val
-			sr_ExpelFaliure.setvalue(Deflatechance)
-			SetSliderOptionValue(opt, Deflatechance as int, "{0}%")
-		EndIf
-	EndEvent
-	
-	Event OnOptionInputOpen(int option)
-		if (option == FHUMorphStringOID)
-			SetInputDialogStartText(FHUMorphString)
-		elseif (option == FHUMorphString2OID)
-			SetInputDialogStartText(FHUMorphString2)
-		elseif (option == FHUMorphString3OID)
-			SetInputDialogStartText(FHUMorphString3)
-		elseif (option == FHUMorphString4OID)
-			SetInputDialogStartText(FHUMorphString4)
-		endIf
-	EndEvent
-
-	Event OnOptionInputAccept(int option, string Stringinput)
-		if (option == FHUMorphStringOID)
-			FHUMorphString = Stringinput
-			if (FHUMorphString != "") && (FHUMorphString == FHUMorphString2 || FHUMorphString == FHUMorphString3 || FHUMorphString == FHUMorphString4)
-				FHUMorphString = ""
-				ShowMessage(dupemsg, false)
-			endif
-				SetInputOptionValue(FHUMorphStringOID, FHUMorphString)
-		elseif (option == FHUMorphString2OID)
-			FHUMorphString2 = Stringinput
-			if (FHUMorphString2 != "") && (FHUMorphString2 == FHUMorphString || FHUMorphString2 == FHUMorphString3 || FHUMorphString2 == FHUMorphString4)
-				FHUMorphString2 = ""
-				ShowMessage(dupemsg, false)
-			endif
-			SetInputOptionValue(FHUMorphString2OID, FHUMorphString2)
-		elseif (option == FHUMorphString3OID)
-			FHUMorphString3 = Stringinput
-			if (FHUMorphString3 != "") && (FHUMorphString3 == FHUMorphString || FHUMorphString3 == FHUMorphString2 || FHUMorphString3 == FHUMorphString4)
-				FHUMorphString3 = ""
-				ShowMessage(dupemsg, false)
-			endif
-			SetInputOptionValue(FHUMorphString3OID, FHUMorphString3)
-		elseif (option == FHUMorphString4OID)
-			FHUMorphString4 = Stringinput
-			if (FHUMorphString4 != "") && (FHUMorphString4 == FHUMorphString || FHUMorphString4 == FHUMorphString2 || FHUMorphString4 == FHUMorphString3)
-				FHUMorphString4 = ""
-				ShowMessage(dupemsg, false)
-			endif
-			SetInputOptionValue(FHUMorphString4OID, FHUMorphString4)
-		endIf
-	EndEvent
-
-	Event OnOptionKeyMapChange(int option, int keyCode, string conflictControl, string conflictName)
-		if option == addRaceKeyOID
-			addRaceKey = keyCode
-			SetKeyMapOptionValue(option, keyCode)
-		ElseIf option == defKeyOID
-			defKey = keyCode
-			SetKeyMapOptionValue(option, keyCode)
-		endIf
-	EndEvent
-
 	Event OnOptionSelect(int opt)
-		If opt == loggingOID
-			inflater.log("Logging set to: " + !logging)
-			logging = !logging
-			SetToggleOptionValue(loggingOID, logging)
-			inflater.log("Logging set to: " + logging)
-		ElseIf opt == SaveConfigOID
-			if !SaveConfigCONFIRM
-				SetTextOptionValue(SaveConfigOID, "$FHU_SURE")
-			Else
-				SetTextOptionValue(SaveConfigOID, "...")
-				If SaveUserConfig()
-					SetTextOptionValue(SaveConfigOID, "$FHU_DONE")
-				Else
-					SetTextOptionValue(SaveConfigOID, "$FHU_ERR")
-				EndIf
-			EndIf
-			SaveConfigCONFIRM = !SaveConfigCONFIRM
-		ElseIf opt == LoadConfigOID
-			if !LoadConfigCONFIRM
-				SetTextOptionValue(LoadConfigOID, "$FHU_SURE")
-			Else
-				SetTextOptionValue(LoadConfigOID, "...")
-				If LoadUserConfig()
-					SetTextOptionValue(LoadConfigOID, "$FHU_DONE")
-				Else
-					SetTextOptionValue(LoadConfigOID, "$FHU_ERR")
-				EndIf
-			EndIf
-			LoadConfigCONFIRM = !LoadConfigCONFIRM
-		ElseIf opt == FHUSLIFOID
-			FHUSLIF = !FHUSLIF
-			SetToggleOptionValue(FHUSLIFOID, FHUSLIF)
-		ElseIf opt == resetOID
+		If opt == resetOID
 			if !resetting
 				SetTextOptionValue(resetOID, "$FHU_SURE")
 			Else
@@ -1171,518 +1042,91 @@ State settings
 				SetTextOptionValue(resetquestOID, "$FHU_SURE")
 			Else
 				SetTextOptionValue(resetquestOID, "...")
-				resetConfig(restartQuest = true, resetCumAmounts = true)
+				resetConfig(restartQuest = true, resetCumAmounts = false)
 				SetTextOptionValue(resetquestOID, "$FHU_DONE")
 			EndIf
 			resettingquest = !resettingquest
-		ElseIf opt == enabledOID
-			enabled = !enabled
-			SetToggleOptionValue(enabledOID, enabled)
-			If enabled
-				SetOptionFlags(femaleEnabledOID, OPTION_FLAG_NONE)
-				SetOptionFlags(maleEnabledOID, OPTION_FLAG_NONE)
+		ElseIf opt == LoadConfigOID
+			if !LoadConfigCONFIRM
+				SetTextOptionValue(LoadConfigOID, "$FHU_SURE")
 			Else
-				inflater.ResetActors() ; Eh, same thing couple of lines lower with a confirmation...
-				SetOptionFlags(femaleEnabledOID, OPTION_FLAG_DISABLED)
-				SetOptionFlags(maleEnabledOID, OPTION_FLAG_DISABLED)
+				SetTextOptionValue(LoadConfigOID, "...")
+				If ImportUserConfig()
+					SetTextOptionValue(LoadConfigOID, "$FHU_DONE")
+				Else
+					SetTextOptionValue(LoadConfigOID, "$FHU_ERR")
+				EndIf
 			EndIf
-			inflater.log("Enabled status changed to: " + enabled)
-		ElseIf opt == femaleEnabledOID
-			femaleEnabled = !femaleEnabled
-			SetToggleOptionValue(femaleEnabledOID, femaleEnabled)
-		ElseIf opt == maleEnabledOID
-			maleEnabled = !maleEnabled
-			SetToggleOptionValue(maleEnabledOID, maleEnabled)
-		ElseIf opt == bellyScaleOID
-			bellyScale = !bellyScale
-			SetToggleOptionValue(bellyScaleOID, bellyScale)
-		ElseIf opt == BodyMorphOID
-			BodyMorph = !BodyMorph
-			SetToggleOptionValue(BodyMorphOID, BodyMorph)
-		ElseIf opt == encumberOID
-			encumber = !encumber
-			SetToggleOptionValue(encumberOID, encumber)
-			If encumber
-				inflater.EncumberAllActors()
-			Else
-				inflater.UnencumberAllActors()
-			EndIf
-		ElseIf opt == TullAnimatedCreampieEnabledOID
-			TullAnimatedCreampieEnabled = !TullAnimatedCreampieEnabled
-			SetToggleOptionValue(TullAnimatedCreampieEnabledOID, TullAnimatedCreampieEnabled)
-			if TullAnimatedCreampieEnabled && inflater.IsTullAnimatedCreampieReady()
-				SetOptionFlags(TullAnimatedCreampieThresholdOID, OPTION_FLAG_NONE)
-			else
-				SetOptionFlags(TullAnimatedCreampieThresholdOID, OPTION_FLAG_DISABLED)
-			endif
-		ElseIf opt == SFU_PlacePuddlesOID
-			SFU_PlacePuddles = !SFU_PlacePuddles
-			SetToggleOptionValue(SFU_PlacePuddlesOID, SFU_PlacePuddles)
-		ElseIf opt == cumEffectsOID
-			cumEffects = !cumEffects
-			SetToggleOptionValue(cumEffectsOID, cumEffects)
-		ElseIf opt == npcCommentsOID
-			npcComments = !npcComments
-			SetToggleOptionValue(npcCommentsOID, npcComments)
-			If npcComments
-				sr_inflatedCommentChance.SetValueInt(26)
-			Else
-				sr_inflatedCommentChance.SetValueInt(0)
-			EndIf
-		ElseIf opt == followerCommentsOID
-			followerComments = !followerComments
-			SetToggleOptionValue(followerCommentsOID, followerComments)
-			If followerComments
-				sr_followerCommentChance.SetValueInt(26)
-			Else
-				sr_followerCommentChance.SetValueInt(0)
-			EndIf
-		ElseIf opt == FHUMorphSLIFOID
-			FHUMorphSLIF = !FHUMorphSLIF
-			SetToggleOptionValue(FHUMorphSLIFOID, FHUMorphSLIF)
-		ElseIf opt == FHUMorphSLIF2OID
-			FHUMorphSLIF2 = !FHUMorphSLIF2
-			SetToggleOptionValue(FHUMorphSLIF2OID, FHUMorphSLIF2)
-		ElseIf opt == FHUMorphSLIF3OID
-			FHUMorphSLIF3 = !FHUMorphSLIF3
-			SetToggleOptionValue(FHUMorphSLIF3OID, FHUMorphSLIF3)
-		ElseIf opt == FHUMorphSLIF4OID
-			FHUMorphSLIF4 = !FHUMorphSLIF4
-			SetToggleOptionValue(FHUMorphSLIF4OID, FHUMorphSLIF4)
-		ElseIf opt == statusMsgOID
-			statusMsg = !statusMsg
-			SetToggleOptionValue(statusMsgOID, statusMsg)
-			If statusMsg
-				dialogue.DoRegister()
-			Else
-				dialogue.StopMessages()
-			EndIf
-		ElseIf opt == MoanSoundOID
-			MoanSound = !MoanSound
-			SetToggleOptionValue(MoanSoundOID, MoanSound)
-			If MoanSound
-				sr_MoanSound.setvalue(1)
-			Else
-				sr_MoanSound.setvalue(0)
-			EndIf
-		ElseIf opt == SexlabMoanSoundOID
-			SexlabMoanSound = !SexlabMoanSound
-			SetToggleOptionValue(SexlabMoanSoundOID, SexlabMoanSound)
-			If SexlabMoanSound
-				sr_SexlabMoanSound.setvalue(1)
-			Else
-				sr_SexlabMoanSound.setvalue(0)
-			EndIf
-		ElseIf opt == stripOID
-			strip = !strip
-			SetToggleOptionValue(stripOID, strip)
-		ElseIf opt == VariousCumOID
-			if VariousCum == true
-				VariousCum = False
-				sr_Cumvariation.setvalue(0)
-			else
-				VariousCum = true
-				sr_Cumvariation.setvalue(1)
-			endif
-			SetToggleOptionValue(VariousCumOID, VariousCum)
-		ElseIf opt == VariousCumIngredientsOID
-			if VariousCumIngredients == true
-				VariousCumIngredients = False
-				sr_Cumvariationingredients.setvalue(0)
-			else
-				VariousCumIngredients = true
-				sr_Cumvariationingredients.setvalue(1)
-			endif
-			SetToggleOptionValue(VariousCumIngredientsOID, VariousCumIngredients)
-		ElseIf opt == animDeflateOID
-			animDeflate = !animDeflate
-			SetToggleOptionValue(animDeflateOID, animDeflate)
-		ElseIf opt == consolePrintOID
-			consolePrint = !consolePrint
-			SetToggleOptionValue(consolePrintOID, consolePrint)
-		Endif
+			LoadConfigCONFIRM = !LoadConfigCONFIRM
+		EndIf
 	EndEvent
 
 	Event OnOptionHighlight(int opt)
-		If opt == minInflationTimeOID
-			SetInfoText("$FHU_MIN_TIME_HELP")
-		ElseIf opt == maxInflationOID
-			SetInfoText("$FHU_MAX_AMOUNT_HELP")
-		ElseIf opt == OralmaxInflationOID
-			SetInfoText("$FHU_ORALMAX_AMOUNT_HELP")
-		ElseIf opt == TullAnimatedCreampieThresholdOID
-			SetInfoText("$FHU_TULL_CREAMPIE_THRESHOLD_HELP")
-		ElseIf opt == TullAnimatedCreampieEnabledOID
-			SetInfoText("$FHU_TULL_CREAMPIE_ITEMS_HELP")
-		ElseIf opt == TullAnimatedCreampieCleanDelayOID
-			SetInfoText("$FHU_TULL_CREAMPIE_CLEAN_DELAY_HELP")
-		ElseIf opt == femaleEnabledOID
-			SetInfoText("$FHU_FEMALE_ENABLED_HELP")
-		ElseIf opt == maleEnabledOID
-			SetInfoText("$FHU_MALE_ENABLED_HELP")
-		ElseIf opt == stripOID
-			SetInfoText("$FHU_STRIP_HELP")
-		ElseIf opt == VariousCumOID
-			SetInfoText("$FHU_VARIOUSCUM_HELP")
-		ElseIf opt == VariousCumIngredientsOID
-			SetInfoText("$FHU_VARIOUSCUMINGREDIENTS_HELP")
-		ElseIf opt == DeflatechanceOID
-			SetInfoText("$FHU_DEFLATE_CHANCE_HELP")
-		ElseIf opt == animDeflateOID
-			SetInfoText("$FHU_ANIM_DEFLATE_HELP")
-		ElseIf opt == defKeyOID
-			SetInfoText("$FHU_DEF_ABILITY_HELP")
-		ElseIf opt == npcCommentsOID
-			SetInfoText("$FHU_NPC_COMMENTS_HELP")
-		ElseIf opt == followerCommentsOID
-			SetInfoText("$FHU_FOLLOWER_COMMENTS_HELP")
-		ElseIf opt == FHUMorphSLIFOID
-			SetInfoText("$FHU_MORPH_SLIF_HELP")
-		ElseIf opt == FHUMorphSLIF2OID
-			SetInfoText("$FHU_MORPH_SLIF_HELP")
-		ElseIf opt == FHUMorphSLIF3OID
-			SetInfoText("$FHU_MORPH_SLIF_HELP")
-		ElseIf opt == FHUMorphSLIF4OID
-			SetInfoText("$FHU_MORPH_SLIF_HELP")
-		ElseIf opt == MoanSoundOID
-			SetInfoText("$FHU_STATUS_MOANING_HELP")
-		ElseIf opt == SexlabMoanSoundOID
-			SetInfoText("$FHU_SEXLAB_MOANING_HELP")
-		ElseIf opt == statusMsgOID
-			SetInfoText("$FHU_STATUS_MESSAGES_HELP")
-		ElseIf opt == statusMsgChanceOID
-			SetInfoText("$FHU_STATUS_MESSAGES_CHANCE_HELP")
-		ElseIf opt == animMultOID
-			SetInfoText("$FHU_ANIM_MULT_HELP")
-		ElseIf opt == BodyMorphApplyPeriodOID
-			SetInfoText("$FHU_BODYMORPH_APPLY_PERIOD_HELP")
-		ElseIf opt == bellyScaleOID
-			SetInfoText("$FHU_VISUAL_BELLY_HELP")
-		ElseIf opt == BodyMorphOID
-			SetInfoText("$FHU_BodyMorph_Help")
-		ElseIf opt == FHUMorphStringOID
-			SetInfoText("$FHU_MORPHSTRING_HELP")
-		ElseIf opt == FHUMorphString2OID
-			SetInfoText("$FHU_MORPHSTRING2_HELP")
-		ElseIf opt == FHUMorphString3OID
-			SetInfoText("$FHU_MORPHSTRING3_HELP")
-		ElseIf opt == FHUMorphString4OID
-			SetInfoText("$FHU_MORPHSTRING4_HELP")
-		ElseIf opt == loggingOID
-			SetInfoText("$FHU_LOGGING_HELP")
-		ElseIf opt == resetOID
+		If opt == resetOID
 			SetInfoText("$FHU_RESET_HELP")
 		ElseIf opt == resetquestOID
-			SetInfoText("$FHU_RESETQUEST_HELP")
-		ElseIf opt == addRaceKeyOID
-			SetInfoText("$FHU_ADD_RACE_HELP")
-		ElseIf opt == cumMultOID
-			SetInfoText("$FHU_CUM_MULT_HELP")
-		ElseIf opt == encumberOID
-			SetInfoText("$FHU_ENCUMBER_HELP")
-		ElseIf opt == SFU_PlacePuddlesOID
-			SetInfoText("$FHU_SFU_PlacePuddles_HELP")
-		ElseIf opt == enabledOID
-			SetInfoText("$FHU_ENABLED_HELP")
-		ElseIf opt == consolePrintOID
-			SetInfoText("$FHU_CONSOLE_PRINT_HELP")
-		ElseIf opt == cumEffectsOID
-			SetInfoText("$FHU_CUM_EFFECTS_HELP")
-		ElseIf opt == FHUSLIFOID
-			SetInfoText("$FHU_SLIF_HELP")
-		ElseIf inflater.HasSlifNG() && opt == FHUSLIFNGInfoOID
-			SetInfoText("$FHU_SLIFNG_HELP")
-		ElseIf opt == SaveConfigOID
-			SetInfoText("Save Config to file")
+			SetInfoText("Restarts the Fill Her Up quests. Your settings are kept: they live in FillHerUp.toml.")
 		ElseIf opt == LoadConfigOID
-			SetInfoText("Load Config from file")
-		Else
-			SetInfoText("")
-		endif
+			SetInfoText("Reads FillHerUp/UserSettings.json, the file the Save Settings button of older versions wrote, and writes its settings and race amounts to FillHerUp.toml. This replaces the settings you have now.")
+		ElseIf opt == settingsInfoOID
+			If !FHUNative.IsLoaded()
+				SetInfoText("FillHerUp.dll is missing or is not the build these scripts belong to. Fill Her Up runs on the settings this save last had and none can be changed. Reinstall the mod and check the SKSE log.")
+			ElseIf FHUNative.HasMenu()
+				SetInfoText("The settings, the race amounts and the belly options are in the SKSE Menu Framework menu, under Fill Her Up. They are stored in SKSE\\Plugins\\FillHerUp\\FillHerUp.toml and shared by all your saves.")
+			Else
+				SetInfoText("Install SKSE Menu Framework to change the settings in game. Without it, edit SKSE\\Plugins\\FillHerUp\\FillHerUp.toml in a text editor; the file explains every setting and is read again on each game load.")
+			EndIf
+		ElseIf opt == slifInfoOID
+			If inflater.HasSlifNG()
+				SetInfoText("$FHU_SLIFNG_HELP")
+			Else
+				SetInfoText("$FHU_SLIF_HELP")
+			EndIf
+		EndIf
 	EndEvent
 EndState
 
+; The pages of older versions switched to these states, and a save keeps the state the
+; MCM was last in: they stay declared, empty.
 State humancumamount
-	Event OnOptionSliderOpen(int opt)
-		int i = StorageUtil.FormListCount(self, RACE_LIST)
-			While i > 0
-				i -= 1
-				If opt == raceOID[i]
-					SetSliderDialogStartValue(StorageUtil.GetFloatValue(StorageUtil.FormListGet(self, RACE_LIST, i), inflater.RACE_CUM_AMOUNT))
-					SetSliderDialogRange(0.1, 5.0)
-					SetSliderDialogInterval(0.05)
-					i = 0 ; break
-				EndIf
-			endWhile
-	EndEvent
-
-	Event OnOptionSliderAccept(int opt, float val)
-		int i = StorageUtil.FormListCount(self, RACE_LIST)
-			While i > 0
-				i -= 1
-				If opt == raceOID[i]
-					StorageUtil.SetFloatValue(StorageUtil.FormListGet(self, RACE_LIST, i), inflater.RACE_CUM_AMOUNT, val)
-					SetSliderOptionValue(opt, val, "{2}")				
-					i = 0 ; break
-				EndIf
-			endWhile
-	EndEvent
 EndState
-
-state Locked_humancumamount
-
-endstate
 
 State creaturecumamount
-	Event OnOptionSliderOpen(int opt)
-		int i = 48
-			While i > 0
-				i -= 1
-				If opt == CreatureraceOID[i]
-					SetSliderDialogStartValue(StorageUtil.GetFloatValue(StorageUtil.FormListGet(self, CREATURERACE_LIST, i), inflater.CREATURERACE_CUM_AMOUNT))
-					SetSliderDialogRange(0.1, 5.0)
-					SetSliderDialogInterval(0.05)
-					i = 0 ; break
-				EndIf
-			endWhile
-	EndEvent
+EndState
 
-	Event OnOptionSliderAccept(int opt, float val)
-		int i = 48
-			While i > 0
-				i -= 1
-				If opt == CreatureraceOID[i]
-					StorageUtil.SetFloatValue(StorageUtil.FormListGet(self, CREATURERACE_LIST, i), inflater.CREATURERACE_CUM_AMOUNT, val)
-					SetSliderOptionValue(opt, val, "{2}")				
-					i = 0 ; break
-				EndIf
-			endWhile
-	EndEvent
+State Locked_humancumamount
 EndState
 
 State Locked_creaturecumamount
 EndState
 
 State events
-
-	Event OnOptionSliderOpen(int opt)
-		If opt == eventIntervalOID
-			SetSliderDialogStartValue(eventManager.interval)
-			SetSliderDialogRange(0.25, 12.00)
-			SetSliderDialogInterval(0.05)
-			SetSliderDialogDefaultValue(eventIntervalDefault)
-		ElseIf opt == eventSendeventChanceOID
-			SetSliderDialogStartValue(SendeventChance)
-			SetSliderDialogRange(0, 100)
-			SetSliderDialogInterval(1)
-			SetSliderDialogDefaultValue(SendeventChanceDefault)
-		ElseIf opt == eventSendeventCriterionOID
-			SetSliderDialogStartValue(SendeventCriterion)
-			SetSliderDialogRange(1, 100)
-			SetSliderDialogInterval(1)
-			SetSliderDialogDefaultValue(SendeventCriterionDefault)
-		ElseIf opt == removespermamountvagOID
-			SetSliderDialogStartValue(SpermRemovalAmountVag)
-			SetSliderDialogRange(0.1, 10.0)
-			SetSliderDialogInterval(0.1)
-			SetSliderDialogDefaultValue(SpermRemovalAmountVagDefault)
-		ElseIf opt == removespermamountanalOID
-			SetSliderDialogStartValue(SpermRemovalAmountAnal)
-			SetSliderDialogRange(0.1, 10.0)
-			SetSliderDialogInterval(0.1)
-			SetSliderDialogDefaultValue(SpermRemovalAmountAnalDefault)
-		ElseIf opt == removespermamountoralOID
-			SetSliderDialogStartValue(SpermRemovalAmountOral)
-			SetSliderDialogRange(0.1, 10.0)
-			SetSliderDialogInterval(0.1)
-			SetSliderDialogDefaultValue(SpermRemovalAmountOralDefault)
-		ElseIf opt == digestionRatioOID
-			SetSliderDialogStartValue(digestionRatio * 100.0)
-			SetSliderDialogRange(0, 100)
-			SetSliderDialogInterval(5)
-			SetSliderDialogDefaultValue(digestionRatioDefault * 100.0)
-		Else
-			int i = 0
-			while i < 128 && eventManager.events[i] != none
-				if opt == eventOIDs[i]
-					SetSliderDialogStartValue(eventManager.events[i].chance)
-					SetSliderDialogRange(0, 100)
-					SetSliderDialogInterval(1)
-					SetSliderDialogDefaultValue(eventManager.events[i].chanceDefault)
-					i = 128 ; break
-				endIf
-				i += 1
-			endWhile
-		EndIf
-	EndEvent
-	
-	Event OnOptionSelect(int opt)
-		If opt == autodeflationOID
-			if sr_OnEventNoDeflation.getvalue() == 0
-				sr_OnEventNoDeflation.setvalue(1)
-			else
-				sr_OnEventNoDeflation.setvalue(0)
-			endif
-			SetToggleOptionValue(autodeflationOID, sr_OnEventNoDeflation.getvalue())
-		ElseIf opt == allowFFCumOID
-			allowFFCum = !allowFFCum
-			SetToggleOptionValue(allowFFCumOID, allowFFCum)
-		ElseIf opt == absorbspermOID
-			if sr_OnEventAbsorbSperm.getvalue() == 0
-				sr_OnEventAbsorbSperm.setvalue(1)
-			else
-				sr_OnEventAbsorbSperm.setvalue(0)
-			endif
-			SetToggleOptionValue(absorbspermOID, sr_OnEventAbsorbSperm.getvalue())
-		ElseIf opt == absorbspermoralOID
-			if sr_OnEventAbsorbSpermOral.getvalue() == 0
-				sr_OnEventAbsorbSpermOral.setvalue(1)
-			else
-				sr_OnEventAbsorbSpermOral.setvalue(0)
-			endif
-			SetToggleOptionValue(absorbspermoralOID, sr_OnEventAbsorbSpermOral.getvalue())
-			; the digestion transfer ratio only applies while Digest Sperm is on
-			If sr_OnEventAbsorbSpermOral.getvalue() == 1
-				SetOptionFlags(digestionRatioOID, OPTION_FLAG_NONE)
-			Else
-				SetOptionFlags(digestionRatioOID, OPTION_FLAG_DISABLED)
-			EndIf
-		ElseIf opt == TongueOID
-			if sr_TongueEffect.getvalue() == 0
-				sr_TongueEffect.setvalue(1)
-			else
-				sr_TongueEffect.setvalue(0)
-			endif
-			SetToggleOptionValue(TongueOID, sr_TongueEffect.getvalue())
-		ElseIf opt == OnEventSpermPlayerOID
-			if sr_OnEventSpermPlayer.getvalue() == 0
-				sr_OnEventSpermPlayer.setvalue(1)
-			else
-				sr_OnEventSpermPlayer.setvalue(0)
-			endif
-			SetToggleOptionValue(OnEventSpermPlayerOID, sr_OnEventSpermPlayer.getvalue())
-		ElseIf opt == OnEventSpermNPCOID
-			if sr_OnEventSpermNPC.getvalue() == 0
-				sr_OnEventSpermNPC.setvalue(1)
-			else
-				sr_OnEventSpermNPC.setvalue(0)
-			endif
-			SetToggleOptionValue(OnEventSpermNPCOID, sr_OnEventSpermNPC.getvalue())
-		elseIf opt == eventsOID
-			events = !events
-			SetToggleOptionValue(eventsOID, events)
-			If events
-				eventManager.StartEvents()
-			Else
-				eventManager.StopEvents()
-			EndIf
-		elseIf opt == eventsImpregnationOID
-			eventsImpregnation = !eventsImpregnation
-			SetToggleOptionValue(eventsImpregnationOID, eventsImpregnation)
-		elseIf opt == eventAnimationOID
-			eventAnimation = !eventAnimation
-			SetToggleOptionValue(eventAnimationOID, eventAnimation)
-		Else
-			int idx = ToggleSlotID.Find(opt)
-			if (idx >= 0)
-				bToggleSlot[idx] = !bToggleSlot[idx]
-				IgnoreArmorSlot(SRSlotMask, SRSlotMaskB, idx + 30, bToggleSlot[idx])
-				SetToggleOptionValue(opt, bToggleSlot[idx])
-			endif
-		EndIf
-	EndEvent
-	
-	Event OnOptionSliderAccept(int opt, float val)
-		If opt == eventIntervalOID
-			eventManager.interval = val
-			SetSliderOptionValue(opt, val, "{2} hours")
-		ElseIf opt == eventSendeventChanceOID
-			SendeventChance = val as int
-			sr_SendingSpermDataChance.setvalue(SendeventChance)
-			SetSliderOptionValue(opt, val, "{0}%")
-		ElseIf opt == eventSendeventCriterionOID
-			SendeventCriterion = val as int
-			sr_SendingSpermDataCriterion.setvalue(SendeventCriterion)
-			SetSliderOptionValue(opt, val, "{0}%")
-		ElseIf opt == removespermamountvagOID
-			SpermRemovalAmountvag = val
-			SetSliderOptionValue(opt, val, "{1}")
-		ElseIf opt == removespermamountanalOID
-			SpermRemovalAmountanal = val
-			SetSliderOptionValue(opt, val, "{1}")
-		ElseIf opt == removespermamountoralOID
-			SpermRemovalAmountOral = val
-			SetSliderOptionValue(opt, val, "{1}")
-		ElseIf opt == digestionRatioOID
-			digestionRatio = val / 100.0
-			SetSliderOptionValue(opt, val, "{0}%")
-		Else
-			int i = 0
-			while i < 128 && eventManager.events[i] != none
-				if opt == eventOIDs[i]
-					eventManager.events[i].chance = val as int
-					SetSliderOptionValue(opt, val, "{0}%")
-					i = 128 ; break
-				endIf
-				i += 1
-			endWhile 	
-		EndIf 
-	EndEvent
-
-	Event OnOptionHighlight(int opt)
-		If opt == eventsOID
-			SetInfoText("$FHU_EVENTS_HELP")
-		ElseIf opt == eventIntervalOID
-			SetInfoText("$FHU_EVENT_INTERVAL_HELP")
-		ElseIf opt == eventSendeventChanceOID
-			SetInfoText("$FHU_SENDEVENT_CHANCE_HELP")
-		ElseIf opt == eventSendeventCriterionOID
-			SetInfoText("$FHU_SENDEVENT_CRITERION_HELP")
-		ElseIf opt == removespermamountvagOID
-			SetInfoText("$FHU_REMOVESPERMVAG_AMOUNT")
-		ElseIf opt == removespermamountanalOID
-			SetInfoText("$FHU_REMOVESPERMANAL_AMOUNT")
-		ElseIf opt == removespermamountoralOID
-			SetInfoText("$FHU_REMOVESPERMORAL_AMOUNT")
-		ElseIf opt == BeeingFemaleOID
-			SetInfoText("$FHU_BeeingFemaleInfo")
-		ElseIf opt == FertilityOID
-			SetInfoText("$FHU_FertilityInfo")
-		ElseIf opt == autodeflationOID
-			SetInfoText("$FHU_AUTO_DEFLATE_HELP")
-		ElseIf opt == allowFFCumOID
-			SetInfoText("$FHU_ALLOW_FF_CUM_HELP")
-		ElseIf opt == absorbspermOID
-			SetInfoText("$FHU_ABSORB_SPERM_HELP")
-		ElseIf opt == absorbspermoralOID
-			SetInfoText("$FHU_ABSORB_SPERMORAL_HELP")
-		ElseIf opt == digestionRatioOID
-			SetInfoText("$FHU_DIGESTION_RATIO_HELP")
-		ElseIf opt == TongueOID
-			SetInfoText("$FHU_Tongue_EFFECT_HELP")
-		ElseIf opt == OnEventSpermPlayerOID
-			SetInfoText("$FHU_OnEventSpermPC_EFFECT_HELP")
-		ElseIf opt == OnEventSpermNPCOID
-			SetInfoText("$FHU_OnEventSpermNPC_EFFECT_HELP")
-		ElseIf opt == eventsImpregnationOID
-			SetInfoText("$FHU_EVENT_IMPREGNATION_HELP")	
-		ElseIf opt == eventAnimationOID
-			SetInfoText("$FHU_EVENT_ANIMATION_HELP")
-		elseif opt >= ToggleSlotID[0] && opt <= ToggleSlotID[31]
-			SetInfoText("$FHU_TOGGLESLOT_HELP")
-		Else
-			int i = 0
-			while i < 128 && eventManager.events[i] != none
-				if opt == eventOIDs[i]
-					SetInfoText(eventManager.events[i].helpText)
-					i = 128 ; break
-				endIf
-				i += 1
-			endWhile 	
-		EndIf
-	EndEvent
-
 EndState
+
+State cum_effects
+EndState
+
+State integrations
+EndState
+
+Event OnOptionSelect(int opt)
+EndEvent
+
+Event OnOptionDefault(int opt)
+EndEvent
+
+Event OnOptionHighlight(int opt)
+EndEvent
+
+Event OnConfigOpen()
+	IsConfigOpened = true
+	currentActorinfo = None
+EndEvent
+
+Event OnConfigClose()
+	currentActorinfo = None
+	IsConfigOpened = false
+EndEvent
 
 State actors
 	Event OnOptionSliderOpen(int opt)
@@ -1774,181 +1218,6 @@ State actors
 	EndEvent
 
 EndState
-
-State cum_effects
-
-EndState
-
-State integrations
-	
-EndState
-
-Event OnOptionSelect(int opt)
-
-
-EndEvent
-
-Event OnOptionDefault(int opt)
-    If opt == minInflationTimeOID
-        minInflationTime = minInflationTimeDefault
-        SetSliderOptionValue(opt, minInflationTime, "$FHU_HOURS")
-	ElseIf opt == maxInflationOID
-        maxInflation = maxInflationDefault
-        SetSliderOptionValue(opt, maxInflation, "{2}")
-	ElseIf opt == OralmaxInflationOID
-        OralmaxInflation = OralmaxInflationDefault
-        SetSliderOptionValue(opt, OralmaxInflation, "{2}")
-	ElseIf opt == TullAnimatedCreampieThresholdOID
-		TullAnimatedCreampieThreshold = TullAnimatedCreampieThresholdDefault
-		SetSliderOptionValue(opt, TullAnimatedCreampieThreshold, "{0}%")
-	ElseIf opt == TullAnimatedCreampieEnabledOID
-		TullAnimatedCreampieEnabled = TullAnimatedCreampieEnabledDefault
-		SetToggleOptionValue(TullAnimatedCreampieEnabledOID, TullAnimatedCreampieEnabled)
-		if TullAnimatedCreampieEnabled && inflater.IsTullAnimatedCreampieReady()
-			SetOptionFlags(TullAnimatedCreampieThresholdOID, OPTION_FLAG_NONE)
-		else
-			SetOptionFlags(TullAnimatedCreampieThresholdOID, OPTION_FLAG_DISABLED)
-		endif
-	ElseIf opt == TullAnimatedCreampieCleanDelayOID
-		TullAnimatedCreampieCleanDelay = TullAnimatedCreampieCleanDelayDefault
-		SetSliderOptionValue(opt, TullAnimatedCreampieCleanDelay, "{0} sec")
-	ElseIf opt == loggingOID
-		logging = loggingDefault
-		SetToggleOptionValue(loggingOID, logging)
-	ElseIf opt == animMultOID
-		animMult = animMultDefault
-		SetSliderOptionValue(opt, animMult, "{1}")
-	ElseIf opt == BodyMorphApplyPeriodOID
-		BodyMorphApplyPeriod = BodyMorphApplyPeriodDefault
-		SetSliderOptionValue(opt, BodyMorphApplyPeriod, "{1}")
-	ElseIf opt == encumberOID
-		encumber = encumberDefault
-		SetToggleOptionValue(encumberOID, encumber)
-	ElseIf opt == SFU_PlacePuddlesOID
-		SFU_PlacePuddles = SFU_PlacePuddlesDefault
-		SetToggleOptionValue(SFU_PlacePuddlesOID, SFU_PlacePuddles)
-	ElseIf opt == defKeyOID
-		defKey = defKeyDefault
-		SetKeyMapOptionValue(defKeyOID, defKey)
-	ElseIf opt == npcCommentsOID
-		npcComments = npcCommentsDefault
-		SetToggleOptionValue(npcCommentsOID, npcComments)
-		sr_inflatedCommentChance.SetValueInt(26)
-	ElseIf opt == followerCommentsOID
-		followerComments = followerCommentsDefault
-		SetToggleOptionValue(followerCommentsOID, followerComments)
-		sr_followerCommentChance.SetValueInt(26)
-	ElseIf opt == FHUMorphSLIFOID
-		FHUMorphSLIF = FHUMorphSLIFDefault
-		SetToggleOptionValue(FHUMorphSLIFOID, FHUMorphSLIF)
-	ElseIf opt == FHUMorphSLIF2OID
-		FHUMorphSLIF2 = FHUMorphSLIFDefault
-		SetToggleOptionValue(FHUMorphSLIF2OID, FHUMorphSLIF2)
-	ElseIf opt == FHUMorphSLIF3OID
-		FHUMorphSLIF3 = FHUMorphSLIFDefault
-		SetToggleOptionValue(FHUMorphSLIF3OID, FHUMorphSLIF3)
-	ElseIf opt == FHUMorphSLIF4OID
-		FHUMorphSLIF4 = FHUMorphSLIFDefault
-		SetToggleOptionValue(FHUMorphSLIF4OID, FHUMorphSLIF4)
-	ElseIf opt == VariousCumOID
-		VariousCum = true
-		sr_Cumvariation.setvalue(1)
-		SetToggleOptionValue(VariousCumOID, VariousCum)
-	ElseIf opt == VariousCumIngredientsOID
-		VariousCumIngredients = true
-		sr_Cumvariationingredients.setvalue(1)
-		SetToggleOptionValue(VariousCumIngredientsOID, VariousCumIngredients)
-	ElseIf opt == animDeflateOID
-		animDeflate = animDeflateDefault
-		SetToggleOptionValue(animDeflateOID, animDeflate)
-	ElseIf opt == cumEffectsOID
-		cumEffects = cumEffectsDefault
-		SetToggleOptionValue(cumEffectsOID,cumEffects)
-	ElseIf opt == TongueOID
-		sr_TongueEffect.setvalue(0)
-		SetToggleOptionValue(TongueOID,sr_TongueEffect.getvalue())
-	ElseIf opt == FHUSLIFOID
-		if SLIF_Installed
-			FHUSLIF = true
-		else
-			FHUSLIF = false
-		endif
-		SetToggleOptionValue(FHUSLIFOID, FHUSLIF)
-	ElseIf opt == autodeflationOID
-		sr_OnEventNoDeflation.setvalue(0)
-		SetToggleOptionValue(autodeflationOID,sr_OnEventNoDeflation.getvalue())
-	ElseIf opt == allowFFCumOID
-		allowFFCum = false
-		SetToggleOptionValue(allowFFCumOID, allowFFCum)
-	ElseIf opt == absorbspermOID
-		sr_OnEventAbsorbSperm.setvalue(0)
-		SetToggleOptionValue(absorbspermOID,sr_OnEventAbsorbSperm.getvalue())
-	ElseIf opt == absorbspermoralOID
-		sr_OnEventAbsorbSpermOral.setvalue(0)
-		SetToggleOptionValue(absorbspermoralOID,sr_OnEventAbsorbSpermOral.getvalue())		
-	ElseIf opt == OnEventSpermPlayerOID
-		sr_OnEventSpermPlayer.setvalue(0)
-		SetToggleOptionValue(OnEventSpermPlayerOID,sr_OnEventSpermPlayer.getvalue())
-	ElseIf opt == OnEventSpermNPCOID
-		sr_OnEventSpermNPC.setvalue(0)
-		SetToggleOptionValue(OnEventSpermNPCOID,sr_OnEventSpermNPC.getvalue())
-	ElseIf opt == consolePrintOID
-		consolePrint = consolePrintDefault
-		SetToggleOptionValue(consolePrintOID, consolePrint)
-	ElseIf opt == bellyScaleOID
-		bellyScale = bellyScaleDefault
-		SetToggleOptionValue(bellyScaleOID, bellyScale)
-	ElseIf opt == BodyMorphOID
-		BodyMorph = true
-		SetToggleOptionValue(BodyMorphOID, BodyMorph)
-	else
-		int idx = ToggleSlotID.Find(opt)
-		if (idx >= 0)
-			if ( idx <= 13 ) ;slot 30-43
-				IgnoreArmorSlot(SRSlotMask, SRSlotMaskB, idx + 30, True)
-				SetToggleOptionValue(opt, True)
-			else
-				IgnoreArmorSlot(SRSlotMask, SRSlotMaskB, idx + 30, False)
-				SetToggleOptionValue(opt, False)
-			endif
-		endif
-	EndIf
-EndEvent
-
-Event OnOptionKeyMapChange(int option, int keyCode, string conflictControl, string conflictName)
-
-EndEvent
-
-Event OnOptionHighlight(int opt)
-
-EndEvent
-
-Event OnKeyUp(int kc, float time)
-	If kc == addRaceKey
-		Actor a = none
-		if time > 0.7
-			a = inflater.player
-		Else
-			a = Game.GetCurrentCrossHairRef() as Actor
-		EndIf
-		If a
-			targetedRace.ForceRefTo(a)
-			If AddConfirmationMsg.show() == 0 
-				If StorageUtil.FormListCount(self, RACE_LIST) >= 100
-					AddErrorMsg.show()
-				Else 
-					if a.haskeyword(ActorTypeNPC)
-						StorageUtil.FormListAdd(self, RACE_LIST, a.GetLeveledActorBase().GetRace(), false)
-						StorageUtil.SetFloatValue(a.GetLeveledActorBase().GetRace(), inflater.RACE_CUM_AMOUNT, 0.75)
-					else
-						sr_AddCreatureRaceError.show()
-					endif
-				EndIf
-			EndIf
-			targetedRace.Clear()
-		EndIf
-	EndIf
-EndEvent
 
 Function InitCumMagicEffects()
 	
@@ -2058,106 +1327,6 @@ Function InitCumMagicEffects()
 	StorageUtil.FormListAdd(defaultCreatureRaceList[1], inflater.CREATURERACE_CUM_EFFECTS, Game.GetFormFromFile(0x0001510B, "sr_FillHerUp.esp"), false)	
 EndFunction
 
-Function SetDefaultCumAmounts()
-
-	StorageUtil.FormListClear(self, RACE_LIST)
-
-	int n = defaultRaceList.length
-	int i = 0
-	while i < n
-		StorageUtil.FormListAdd(self, RACE_LIST, defaultRaceList[i], false)
-		i += 1
-	endWhile 
-	StorageUtil.SetFloatValue(defaultRaceList[0], inflater.RACE_CUM_AMOUNT, 0.3)	; Argonian
-	StorageUtil.SetFloatValue(defaultRaceList[1], inflater.RACE_CUM_AMOUNT, 0.3)	; Argonian vampire
-	StorageUtil.SetFloatValue(defaultRaceList[2], inflater.RACE_CUM_AMOUNT, 0.2)	; Breton
-	StorageUtil.SetFloatValue(defaultRaceList[3], inflater.RACE_CUM_AMOUNT, 0.2)	; Breton vampire
-	StorageUtil.SetFloatValue(defaultRaceList[4], inflater.RACE_CUM_AMOUNT, 0.2)	; Dark Elf
-	StorageUtil.SetFloatValue(defaultRaceList[5], inflater.RACE_CUM_AMOUNT, 0.2)	; Dark Elf vampire
-	StorageUtil.SetFloatValue(defaultRaceList[6], inflater.RACE_CUM_AMOUNT, 0.8)		; Dremora
-	StorageUtil.SetFloatValue(defaultRaceList[7], inflater.RACE_CUM_AMOUNT, 0.2)	; High Elf
-	StorageUtil.SetFloatValue(defaultRaceList[8], inflater.RACE_CUM_AMOUNT, 0.2)	; High Elf vampire
-	StorageUtil.SetFloatValue(defaultRaceList[9], inflater.RACE_CUM_AMOUNT, 0.2)	; Imperial
-	StorageUtil.SetFloatValue(defaultRaceList[10], inflater.RACE_CUM_AMOUNT, 0.2)	; Imperial Vampire
-	StorageUtil.SetFloatValue(defaultRaceList[11], inflater.RACE_CUM_AMOUNT, 0.3)	; Khajiit
-	StorageUtil.SetFloatValue(defaultRaceList[12], inflater.RACE_CUM_AMOUNT, 0.3)	; Khajiit vampire
-	StorageUtil.SetFloatValue(defaultRaceList[13], inflater.RACE_CUM_AMOUNT, 0.3)	; Nord
-	StorageUtil.SetFloatValue(defaultRaceList[14], inflater.RACE_CUM_AMOUNT, 0.3)	; Nord Vampire
-	StorageUtil.SetFloatValue(defaultRaceList[15], inflater.RACE_CUM_AMOUNT, 0.4)	; Orc
-	StorageUtil.SetFloatValue(defaultRaceList[16], inflater.RACE_CUM_AMOUNT, 0.4)	; Orc vampire
-	StorageUtil.SetFloatValue(defaultRaceList[17], inflater.RACE_CUM_AMOUNT, 0.2)	; Redguard
-	StorageUtil.SetFloatValue(defaultRaceList[18], inflater.RACE_CUM_AMOUNT, 0.2)	; Redguard vampire
-	StorageUtil.SetFloatValue(defaultRaceList[19], inflater.RACE_CUM_AMOUNT, 0.2)	; Wood Elf
-	StorageUtil.SetFloatValue(defaultRaceList[20], inflater.RACE_CUM_AMOUNT, 0.2)	; Wood Elf vampire
-
-	int ic = 0
-	while ic < 48
-		StorageUtil.FormListAdd(self, CREATURERACE_LIST, defaultCreatureRaceList[ic], false)
-		ic += 1
-	endWhile 
-
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[0], inflater.CREATURERACE_CUM_AMOUNT, 0.5)	; Ashhopper
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[1], inflater.CREATURERACE_CUM_AMOUNT, 1.2)	; Bear
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[2], inflater.CREATURERACE_CUM_AMOUNT, 1.0)	; Boar
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[3], inflater.CREATURERACE_CUM_AMOUNT, 0.3)	; Wolf
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[4], inflater.CREATURERACE_CUM_AMOUNT, 1.2)	; Chaurus
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[5], inflater.CREATURERACE_CUM_AMOUNT, 2.0)	; ChaurusHunter
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[6], inflater.CREATURERACE_CUM_AMOUNT, 1.8)	; ChaurusReaper
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[7], inflater.CREATURERACE_CUM_AMOUNT, 0.1)	; Chicken
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[8], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Cow
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[9], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Deer
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[10], inflater.CREATURERACE_CUM_AMOUNT, 0.3)	; Dog
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[11], inflater.CREATURERACE_CUM_AMOUNT, 0.5)	; DragonPriest
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[12], inflater.CREATURERACE_CUM_AMOUNT, 4.0)	; Dragon
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[13], inflater.CREATURERACE_CUM_AMOUNT, 0.5)	; Draugr
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[14], inflater.CREATURERACE_CUM_AMOUNT, 1.0)	; DwarvenBalist
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[15], inflater.CREATURERACE_CUM_AMOUNT, 3.0)	; DwarvenCenturion
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[16], inflater.CREATURERACE_CUM_AMOUNT, 1.2)	; DwarvenSphere
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[17], inflater.CREATURERACE_CUM_AMOUNT, 1.0)	; DwarvenSpider
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[18], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Falmer
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[19], inflater.CREATURERACE_CUM_AMOUNT, 0.2)	; FlameAtronach
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[20], inflater.CREATURERACE_CUM_AMOUNT, 0.2)	; Fox
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[21], inflater.CREATURERACE_CUM_AMOUNT, 1.4)	; FrostAtronach
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[22], inflater.CREATURERACE_CUM_AMOUNT, 0.9)	; Gargoyle
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[23], inflater.CREATURERACE_CUM_AMOUNT, 1.5)	; Giant
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[24], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Goat
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[25], inflater.CREATURERACE_CUM_AMOUNT, 0.3)	; Hagraven
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[26], inflater.CREATURERACE_CUM_AMOUNT, 0.3)	; Horker
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[27], inflater.CREATURERACE_CUM_AMOUNT, 1.1)	; Horse
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[28], inflater.CREATURERACE_CUM_AMOUNT, 0.3)	; IceWraith
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[29], inflater.CREATURERACE_CUM_AMOUNT, 2.4)	; Lurker
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[30], inflater.CREATURERACE_CUM_AMOUNT, 1.8)	; Mammoth
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[31], inflater.CREATURERACE_CUM_AMOUNT, 0.2)	; Mudcrab
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[32], inflater.CREATURERACE_CUM_AMOUNT, 2.2)	; Netch
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[33], inflater.CREATURERACE_CUM_AMOUNT, 0.1)	; Rabbit
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[34], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Riekling
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[35], inflater.CREATURERACE_CUM_AMOUNT, 0.7)	; Sabre
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[36], inflater.CREATURERACE_CUM_AMOUNT, 1.8)	; Seeker
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[37], inflater.CREATURERACE_CUM_AMOUNT, 0.2)	; Skeever
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[38], inflater.CREATURERACE_CUM_AMOUNT, 0.2)	; Slaughterfish
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[39], inflater.CREATURERACE_CUM_AMOUNT, 1.4)	; StormAtronach
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[40], inflater.CREATURERACE_CUM_AMOUNT, 0.8)	; FrostbiteSpider
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[41], inflater.CREATURERACE_CUM_AMOUNT, 1.4)	; FrostbiteSpiderLarge
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[42], inflater.CREATURERACE_CUM_AMOUNT, 2.0)	; FrostbiteSpiderGiant
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[43], inflater.CREATURERACE_CUM_AMOUNT, 0.5)	; Spriggan
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[44], inflater.CREATURERACE_CUM_AMOUNT, 1.4)	; Troll
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[45], inflater.CREATURERACE_CUM_AMOUNT, 1.0)	; VampireLord
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[46], inflater.CREATURERACE_CUM_AMOUNT, 1.0)	; Werewolf
-	StorageUtil.SetFloatValue(defaultCreatureRaceList[47], inflater.CREATURERACE_CUM_AMOUNT, 0.4)	; Wisp
-EndFunction
-
-Event OnConfigOpen()
-	IsConfigOpened = true
-	currentActorinfo = None
-EndEvent
-
-Event OnConfigClose()
-	currentActorinfo = None
-	ApplyConfig()
-	inflater.maintenance()
-	IsConfigOpened = false
-EndEvent
-
 Function DebugDeflate(Actor akActor)
 	float amount = debugAmount
 	int pool = 0
@@ -2219,161 +1388,12 @@ Function DebugReset(Actor akActor)
 	EndIf
 EndFunction
 
-Bool[] Function GetUnignoredArmorSlots(GlobalVariable IgnoredArmorSlotsMask, GlobalVariable IgnoredArmorSlotsMaskB)
-	Bool[] ArmorSlots = new Bool[32]
-
-    Int CurrentArmorSlotsMaskB = Math.LeftShift(IgnoredArmorSlotsMaskB.GetValue() As Int, 24)
-	Int CurrentArmorSlotsMaskA = IgnoredArmorSlotsMask.GetValue() As Int
-	Int CurrentIgnoredArmorSlotsMask = Math.LogicalOr(CurrentArmorSlotsMaskA, CurrentArmorSlotsMaskB)
-	
-	Int Index = ArmorSlots.Length
-	While Index
-		Index -= 1
-		Int ArmorSlotMask = Armor.GetMaskForSlot(Index + 30)
-		If Math.LogicalAnd(ArmorSlotMask, CurrentIgnoredArmorSlotsMask) == ArmorSlotMask
-			ArmorSlots[Index] = True
-		Else
-			ArmorSlots[Index] = False
-		EndIf
-	EndWhile
-	
-	Return ArmorSlots
-EndFunction
-
-Function IgnoreArmorSlot(GlobalVariable IgnoredArmorSlotsMask, GlobalVariable IgnoredArmorSlotsMaskB, Int ArmorSlot, Bool Ignore)
-	Int ArmorSlotMask = Armor.GetMaskForSlot(ArmorSlot)
-    Int CurrentArmorSlotsMaskB = Math.LeftShift(IgnoredArmorSlotsMaskB.GetValue() As Int, 24)
-	Int CurrentArmorSlotsMaskA = IgnoredArmorSlotsMask.GetValue() As Int
-	Int CurrentIgnoredArmorSlotsMask = Math.LogicalOr(CurrentArmorSlotsMaskA, CurrentArmorSlotsMaskB)
-	
-	Int NewIgnoredArmorSlotsMask = CurrentIgnoredArmorSlotsMask
-	If Ignore
-		NewIgnoredArmorSlotsMask = Math.LogicalOr(ArmorSlotMask, CurrentIgnoredArmorSlotsMask)
-	ElseIf Math.LogicalAnd(ArmorSlotMask, CurrentIgnoredArmorSlotsMask) != 0
-		NewIgnoredArmorSlotsMask = Math.LogicalXor(ArmorSlotMask, CurrentIgnoredArmorSlotsMask)
-	EndIf
-	
-	IgnoredArmorSlotsMask.SetValue(Math.LogicalAnd(NewIgnoredArmorSlotsMask, 0x00ffffff))
-	IgnoredArmorSlotsMaskB.SetValue(Math.RightShift(NewIgnoredArmorSlotsMask, 24))
-EndFunction
-
-bool Function SaveUserConfig()
-	if JsonUtil.JsonExists(userSettingsFile)
-		if JsonUtil.IsPendingSave(userSettingsFile)
-			ShowMessage("$FHU_USER_CONFIG_FILE_STILL_SAVING")
-			return false
-		endIf
-	endIf
-
-	int i = 0
-	int n = 0
-	Race raze
-	
-	JsonUtil.ClearAll(userSettingsFile)
-
-	; Settings
-	JsonUtil.SetIntValue(userSettingsFile, "enabled", enabled as int)
-	JsonUtil.SetIntValue(userSettingsFile, "femaleEnabled", femaleEnabled as int)
-	JsonUtil.SetIntValue(userSettingsFile, "maleEnabled", maleEnabled as int)
-	JsonUtil.SetIntValue(userSettingsFile, "bellyScale", bellyScale as int)
-	JsonUtil.SetIntValue(userSettingsFile, "minInflationTime", minInflationTime)
-	JsonUtil.SetFloatValue(userSettingsFile, "maxInflation", maxInflation)
-	JsonUtil.SetFloatValue(userSettingsFile, "OralmaxInflation", OralmaxInflation)
-	JsonUtil.SetIntValue(userSettingsFile, "strip", strip as int)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_Cumvariation", sr_Cumvariation.getvalue() as int)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_Cumvariationingredients", sr_Cumvariationingredients.getvalue() as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "Deflatechance", Deflatechance)
-	JsonUtil.SetIntValue(userSettingsFile, "animDeflate", animDeflate as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "animMult", animMult)
-	JsonUtil.SetFloatValue(userSettingsFile, "inflater_cumMult", inflater.cumMult)
-	JsonUtil.SetIntValue(userSettingsFile, "encumber", encumber as int)
-	JsonUtil.SetIntValue(userSettingsFile, "SFU_PlacePuddles", SFU_PlacePuddles as int)
-	JsonUtil.SetIntValue(userSettingsFile, "cumEffects", cumEffects as int)
-	JsonUtil.SetIntValue(userSettingsFile, "defKey", defKey)
-	JsonUtil.SetIntValue(userSettingsFile, "MoanSound", MoanSound as int)
-	JsonUtil.SetIntValue(userSettingsFile, "statusMsg", statusMsg as int)
-	JsonUtil.SetIntValue(userSettingsFile, "SexlabMoanSound", SexlabMoanSound as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "dialogue_msgChance", dialogue.msgChance)
-	JsonUtil.SetIntValue(userSettingsFile, "npcComments", npcComments as int)
-	JsonUtil.SetIntValue(userSettingsFile, "followerComments", followerComments as int)
-
-	JsonUtil.SetStringValue(userSettingsFile, "FHUMorphString", FHUMorphString)
-	JsonUtil.SetIntValue(userSettingsFile, "FHUMorphSLIF", FHUMorphSLIF as int)
-	JsonUtil.SetStringValue(userSettingsFile, "FHUMorphString2", FHUMorphString2)
-	JsonUtil.SetIntValue(userSettingsFile, "FHUMorphSLIF2", FHUMorphSLIF2 as int)
-	JsonUtil.SetStringValue(userSettingsFile, "FHUMorphString3", FHUMorphString3)
-	JsonUtil.SetIntValue(userSettingsFile, "FHUMorphSLIF3", FHUMorphSLIF3 as int)
-	JsonUtil.SetStringValue(userSettingsFile, "FHUMorphString4", FHUMorphString4)
-	JsonUtil.SetIntValue(userSettingsFile, "FHUMorphSLIF4", FHUMorphSLIF4 as int)
-	JsonUtil.SetIntValue(userSettingsFile, "BodyMorph", BodyMorph as int)
-	JsonUtil.SetIntValue(userSettingsFile, "FHUSLIF", FHUSLIF as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "BodyMorphApplyPeriod", BodyMorphApplyPeriod)
-	JsonUtil.SetIntValue(userSettingsFile, "addRaceKey", addRaceKey)
-	JsonUtil.SetIntValue(userSettingsFile, "consolePrint", consolePrint as int)
-	JsonUtil.SetIntValue(userSettingsFile, "logging", logging as int)
-
-	;Events
-	JsonUtil.SetIntValue(userSettingsFile, "events", events as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "eventManager_interval", eventManager.interval)
-	JsonUtil.SetIntValue(userSettingsFile, "eventsImpregnation", eventsImpregnation as int)
-	JsonUtil.SetIntValue(userSettingsFile, "eventAnimation", eventAnimation as int)
-	JsonUtil.SetIntValue(userSettingsFile, "SendeventChance", SendeventChance)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_OnEventNoDeflation", sr_OnEventNoDeflation.getvalue() as int)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_OnEventAbsorbSperm", sr_OnEventAbsorbSperm.getvalue() as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "SpermRemovalAmountVag", SpermRemovalAmountVag)
-	JsonUtil.SetFloatValue(userSettingsFile, "SpermRemovalAmountAnal", SpermRemovalAmountAnal)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_OnEventAbsorbSpermOral", sr_OnEventAbsorbSpermOral.getvalue() as int)
-	JsonUtil.SetFloatValue(userSettingsFile, "SpermRemovalAmountOral", SpermRemovalAmountOral)
-	JsonUtil.SetFloatValue(userSettingsFile, "digestionRatio", digestionRatio)
-	JsonUtil.SetIntValue(userSettingsFile, "allowFFCum", allowFFCum as int)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_TongueEffect", sr_TongueEffect.getvalue() as int)
-
-	JsonUtil.SetIntValue(userSettingsFile, "sr_OnEventSpermPlayer", sr_OnEventSpermPlayer.getvalue() as int)
-	JsonUtil.SetIntValue(userSettingsFile, "sr_OnEventSpermNPC", sr_OnEventSpermNPC.getvalue() as int)
-
-	i = 0
-	while i < 128 && eventManager.events[i] != none
-		JsonUtil.SetIntValue(userSettingsFile, "eventManager_event_" + eventManager.events[i].eventName, eventManager.events[i].chance)
-		i += 1
-	endWhile
-
-	JsonUtil.SetIntValue(userSettingsFile, "SRSlotMaskA", SRSlotMask.GetValue() As Int)
-	JsonUtil.SetIntValue(userSettingsFile, "SRSlotMaskB", SRSlotMaskB.GetValue() As Int)
-
-	; actors
-
-	; Human Cum Amounts
-	n = StorageUtil.FormListCount(self, RACE_LIST)
-	JsonUtil.FormListClear(userSettingsFile, "RACE_LIST")
-	i = 0
-	while i < n
-		raze = StorageUtil.FormListGet(self, RACE_LIST, i) as Race
-		If raze
-			JsonUtil.FormListAdd(userSettingsFile, "RACE_LIST", raze, false)
-			JsonUtil.SetFloatValue(userSettingsFile, "RACE_CUM_AMOUNT_" + raze.GetFormID(), StorageUtil.GetFloatValue(raze, inflater.RACE_CUM_AMOUNT, 0.75))
-		EndIf
-		i += 1
-	endWhile
-
-	; Creature Cum Amounts
-	n = 48
-	i = 0
-	while i < n
-		raze = StorageUtil.FormListGet(self, CREATURERACE_LIST, i) as Race
-		If raze
-			JsonUtil.SetFloatValue(userSettingsFile, "CREATURE_RACE_CUM_AMOUNT_" + raze.GetFormID(), StorageUtil.GetFloatValue(raze, inflater.CREATURERACE_CUM_AMOUNT, 0.75))
-		EndIf
-		i += 1
-	endWhile
-	If JsonUtil.Save(userSettingsFile)
-		return true
-	Else
-		ShowMessage("$FHU_USER_CONFIG_FILE_SAVE_ERROR", false)
+; One way: the UserSettings.json that the Save Settings button of older versions
+; wrote, read into this save's copies and from there into FillHerUp.toml.
+bool Function ImportUserConfig()
+	if !FHUNative.IsLoaded() || !FHUNative.IsReady()
 		return false
-	Endif
-EndFunction
-
-bool Function LoadUserConfig()
+	EndIf
 	if !JsonUtil.JsonExists(userSettingsFile)
 		ShowMessage("$FHU_USER_CONFIG_FILE_NOT_EXIST", false)
 		return false
@@ -2385,11 +1405,9 @@ bool Function LoadUserConfig()
 	int i = 0
 	int n = 0
 	Race raze
-
-	; pre
-	inflater.UnencumberAllActors()
-	inflater.ResetActors()
-	
+	; the belly comes off the way the settings still in force put it on, and goes
+	; back on below with the imported ones
+	inflater.ClearAllBellies()
 	; Settings
 	enabled = JsonUtil.GetIntValue(userSettingsFile, "enabled", enabled as int) as bool
 	femaleEnabled = JsonUtil.GetIntValue(userSettingsFile, "femaleEnabled", femaleEnabled as int) as bool
@@ -2427,7 +1445,6 @@ bool Function LoadUserConfig()
 	BodyMorph = JsonUtil.GetIntValue(userSettingsFile, "BodyMorph", BodyMorph as int) as bool
 	FHUSLIF = JsonUtil.GetIntValue(userSettingsFile, "FHUSLIF", FHUSLIF as int) as bool
 	BodyMorphApplyPeriod = JsonUtil.GetFloatValue(userSettingsFile, "BodyMorphApplyPeriod", BodyMorphApplyPeriod)
-	addRaceKey = JsonUtil.GetIntValue(userSettingsFile, "addRaceKey", addRaceKey)
 	consolePrint = JsonUtil.GetIntValue(userSettingsFile, "consolePrint", consolePrint as int) as bool
 	logging = JsonUtil.GetIntValue(userSettingsFile, "logging", logging as int) as bool
 
@@ -2478,10 +1495,10 @@ bool Function LoadUserConfig()
 	endWhile
 
 	; Creature Cum Amounts
-	n = 48
+	n = defaultCreatureRaceList.Length
 	i = 0
 	while i < n
-		raze = StorageUtil.FormListGet(self, CREATURERACE_LIST, i) as Race
+		raze = defaultCreatureRaceList[i]
 		If raze
 			amount = JsonUtil.GetFloatValue(userSettingsFile, "CREATURE_RACE_CUM_AMOUNT_" + raze.GetFormID(), -1)
 			if amount >= 0
@@ -2490,9 +1507,11 @@ bool Function LoadUserConfig()
 		EndIf
 		i += 1
 	endWhile
-
 	JsonUtil.Unload(userSettingsFile, false)
-	ApplyConfig()
-	ForcePageReset()
+
+	PushToNative()
+	PushRaceAmounts()
+	SyncFromNative()
+	inflater.ApplyAllBellies()
 	return true
 EndFunction

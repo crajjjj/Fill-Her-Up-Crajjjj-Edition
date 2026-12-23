@@ -173,6 +173,7 @@ float Property SLIF_UNIT = 0.75 autoreadonly hidden
 String Property SLIFNG_MIGRATED = "sr.inflater.slifng.migrated" autoreadonly hidden
 bool hasSlif ; SexLab Inflation Framework.esp is present (old SLIF or SLIF NG); set in maintenance
 bool hasSlifNG ; the SLIF NG engine (SKSE plugin "SLIFNG") is loaded; set in maintenance
+bool hasNative ; FillHerUp.dll is loaded and matches these scripts; set in maintenance
 String Property ANIMATING = "sr.inflater.animating" autoreadonly hidden
 String Property ANIMATE_NUM = "sr.inflater.animate.num" autoreadonly hidden
 String Property ANIMATING_SPERMTYPE = "sr.inflater.animating.spermtype" autoreadonly hidden
@@ -560,19 +561,12 @@ Function maintenance()
 	dhlpSuspend = false
 	hasSlif = Game.GetModByName("SexLab Inflation Framework.esp") != 255
 	hasSlifNG = SKSE.GetPluginVersion("SLIFNG") != -1
+	hasNative = FHUNative.IsLoaded()
 	If hasSlifNG
 		SlifMigrate()
 	EndIf
 
-	if config.enabled
-		RegisterForModEvent("HookOrgasmStart", "Orgasm")
-		RegisterForModEvent("HookAnimationEnd", "FHUSexlabEnd")
-		RegisterForModEvent("SexLabOrgasmSeparate", "OrgasmSeparate")
-	else
-		UnregisterForModEvent("HookOrgasmStart")
-		UnregisterForModEvent("HookAnimationEnd")
-		UnregisterForModEvent("SexLabOrgasmSeparate")
-	endif
+	RegisterSexLabEvents()
 	BaboAnimsSet()
 	eventManager.Maintenance()
 	(sr_inflateExternalEventManager as sr_inflateExternalEventController).RegisterModEvent()
@@ -585,6 +579,20 @@ Function maintenance()
 	Else
 		GoToState("")
 	EndIf
+EndFunction
+
+; FHU listens to SexLab only while it is enabled. Called on every load and when the
+; Enabled setting changes, so switching the mod on takes effect at once.
+Function RegisterSexLabEvents()
+	if config.enabled
+		RegisterForModEvent("HookOrgasmStart", "Orgasm")
+		RegisterForModEvent("HookAnimationEnd", "FHUSexlabEnd")
+		RegisterForModEvent("SexLabOrgasmSeparate", "OrgasmSeparate")
+	else
+		UnregisterForModEvent("HookOrgasmStart")
+		UnregisterForModEvent("HookAnimationEnd")
+		UnregisterForModEvent("SexLabOrgasmSeparate")
+	endif
 EndFunction
 
 ;dhlp event handlers - pause our background auto-deflation while another mod
@@ -1055,7 +1063,7 @@ float Function GetCumAmountForActor(Actor a, Actor[] all)
 		i -= 1
 		current = all[i]
 		If current != a && current.haskeyword(ActortypeNPC) && ( sexlab.GetGender(current) != 1 || IsFFCumAllowed() )
-			tot += (GetFloatValue(current.GetLeveledActorBase().GetRace(), RACE_CUM_AMOUNT, 0.75) * cumMult)
+			tot += (RaceAmount(current.GetLeveledActorBase().GetRace()) * cumMult)
 		Elseif current != a && !current.haskeyword(ActortypeNPC) && ( sexlab.GetGender(current) != 1 || IsFFCumAllowed() )
 			tot += VerifyRace(current)
 		EndIf
@@ -1188,12 +1196,37 @@ EndFunction
 
 Float Function VerifyRace(Actor CreatureActor)
 String RaceName = GetCreatureRaceKey(CreatureActor)
+	If hasNative
+		; every SexLab creature type has an amount under [creatures] of FillHerUp.toml;
+		; one that is met for the first time is added there at the unlisted amount
+		return FHUNative.GetCreatureAmount(RaceName) * cumMult
+	EndIf
 float CreatureCumAmount = 0
         int idx = GetRaceIndex(RaceName)
         if idx >= 0
                 CreatureCumAmount = GetFloatValue(sr_CreatureRaceList.getat(idx) as race, CREATURERACE_CUM_AMOUNT, 0.75) * cumMult
         endif
 Return CreatureCumAmount
+EndFunction
+
+; ---- race amounts ----------------------------------------------------------------
+; How much one orgasm of a partner adds, before cumMult. Since 1.1.0 the amounts are
+; in FillHerUp.toml ([races] by editor ID, [creatures] by SexLab race key) and no race
+; has to be registered; the amounts stored on the race forms are only read when
+; FillHerUp.dll is missing.
+float Function RaceAmount(Race r)
+	If hasNative
+		return FHUNative.GetRaceAmount(r)
+	EndIf
+	return GetFloatValue(r, RACE_CUM_AMOUNT, 0.75)
+EndFunction
+
+; idx: one of the 48 creatures of the old race list (GetRaceIndex)
+float Function CreatureAmountAt(int idx)
+	If hasNative
+		return FHUNative.GetLegacyCreatureAmount(idx)
+	EndIf
+	return GetFloatValue(sr_CreatureRaceList.getat(idx) as race, CREATURERACE_CUM_AMOUNT, 0.75)
 EndFunction
 
 ; Fill hole h UP TO targetLevel; the amount queued is the gap (FillGap), measured again
@@ -1382,29 +1415,29 @@ Int Function GetSpermLastActor(actor akactor, int type = 1)
             if actori == -1
 				humannum += 0.5
 			elseif actori == 0
-				ashHoppernum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				ashHoppernum += CreatureAmountAt(actori)
 			elseif actori == 4
-				chaurusnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				chaurusnum += CreatureAmountAt(actori)
 			elseif actori == 5
-				chaurusnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				chaurusnum += CreatureAmountAt(actori)
 			elseif actori == 6
-				chaurusnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				chaurusnum += CreatureAmountAt(actori)
 			elseif actori == 13
-				Draugrnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				Draugrnum += CreatureAmountAt(actori)
 			elseif actori == 19
-				FlameAtronachnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				FlameAtronachnum += CreatureAmountAt(actori)
 			elseif actori == 21
-				FrostAtronachnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				FrostAtronachnum += CreatureAmountAt(actori)
 			elseif actori == 39
-				StoneAtronachnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				StoneAtronachnum += CreatureAmountAt(actori)
 			elseif actori == 40
-				spidernum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				spidernum += CreatureAmountAt(actori)
 			elseif actori == 41
-				spidernum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				spidernum += CreatureAmountAt(actori)
 			elseif actori == 42
-				spidernum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				spidernum += CreatureAmountAt(actori)
 			elseif actori == 43
-				Spriggannum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75)
+				Spriggannum += CreatureAmountAt(actori)
 			;elseif actori == 48
 			;	sr_Deathwormnum += GetFloatValue(sr_CreatureRaceList.getat(actori) as race, CREATURERACE_CUM_AMOUNT, 0.75);WIP
 			;elseif actori == 49
@@ -3271,6 +3304,54 @@ EndFunction
 
 float Function GetOralPercentage(Actor a)
 	return GetOralCum(a) / GetOralPoolSize(a)
+EndFunction
+
+; ---- a belly setting changed while actors are inflated ---------------------------
+; Take FHU's belly off one actor the way the settings that are still in force put it
+; on; the pools are not touched. sr_inflateConfig calls ClearAllBellies BEFORE it
+; replaces a belly setting and ApplyAllBellies after, so nothing of the old method is
+; left behind and nobody has to be reset first.
+Function ClearBelly(Actor a)
+	If !a || !config.bellyScale
+		return
+	EndIf
+	If UseSlifNG()
+		SLIFNG.UnregisterMod(a, SLIF_MOD)
+	ElseIf config.Bodymorph
+		SetBellyMorphValue(a, 0.0, InflateMorph)
+		SetBellyMorphValue(a, 0.0, InflateMorph2)
+		SetBellyMorphValue(a, 0.0, InflateMorph3)
+		SetBellyMorphValue(a, 0.0, InflateMorph4)
+		FinishBellyMorphs(a)
+	Else
+		RemoveNodeScale(a, BELLY_NODE)
+	EndIf
+EndFunction
+
+Function ClearAllBellies()
+	int n = FormListCount(self, INFLATED_ACTORS)
+	while n > 0
+		n -= 1
+		ClearBelly(FormListGet(self, INFLATED_ACTORS, n) as Actor)
+	endWhile
+	If FormListFind(self, INFLATED_ACTORS, player) < 0
+		ClearBelly(player)
+	EndIf
+EndFunction
+
+Function ApplyAllBellies()
+	Actor a
+	int n = FormListCount(self, INFLATED_ACTORS)
+	while n > 0
+		n -= 1
+		a = FormListGet(self, INFLATED_ACTORS, n) as Actor
+		If a
+			ApplyBellyMorphs(a)
+		EndIf
+	endWhile
+	If FormListFind(self, INFLATED_ACTORS, player) < 0
+		ApplyBellyMorphs(player)
+	EndIf
 EndFunction
 
 ; Refresh an actor's belly morphs / node scale from their currently stored pools.

@@ -1,0 +1,5 @@
+build/
+.xmake/
+# the root .gitignore of this repo ignores these two by name
+!xmake.lua
+!xmake-requires.lock

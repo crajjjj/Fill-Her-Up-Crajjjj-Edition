@@ -1,0 +1,687 @@
+# How the in-game menu (SKSE Menu Framework > Fill Her Up) presents each setting
+# of FillHerUp.toml. Presentation only: no values and no defaults live here.
+#
+# [[page]]     section = a [table] of FillHerUp.toml, title = the page's name,
+#              parent  = draw this section on another section's page instead
+#              control = how to draw keys of the section that are not listed here
+# [[setting]]  key, group, label, tip, control (flag / int / percent / float /
+#              text / key), min, max, step, unit, requires
+# requires:    slif      - needs SLIF NG or the old SL Inflation Framework
+#              own_belly - only read while SLIF NG is not shaping the belly
+#              old_slif  - only read with the old SL Inflation Framework
+#              creampie  - needs TullAnimatedCreampie.esp
+
+[[page]]
+section = "general"
+title = "General"
+
+[[page]]
+section = "inflation"
+title = "Cum and capacity"
+note = "How much goes in and how much fits. The amount per race is on the Races page."
+
+[[page]]
+section = "belly"
+title = "Belly"
+
+[[page]]
+section = "deflation"
+title = "Expelling"
+
+[[page]]
+section = "strip_slots"
+title = "Armor left on while expelling"
+parent = "deflation"
+
+[[page]]
+section = "events"
+title = "Events"
+
+[[page]]
+section = "event_chances"
+title = "Chance of each event, per pass"
+parent = "events"
+control = "percent"
+
+[[page]]
+section = "messages"
+title = "Messages and sound"
+
+# ---- General ----------------------------------------------------------------
+
+[[setting]]
+key = "general.enabled"
+group = "Who is inflated"
+label = "Fill Her Up enabled"
+control = "flag"
+tip = "The master switch. Turning it off also empties every inflated actor, which is the safe state for uninstalling."
+
+[[setting]]
+key = "general.female"
+group = "Who is inflated"
+label = "Inflate females"
+control = "flag"
+tip = "Off stops new fills on female actors. Actors already inflated keep what they hold."
+
+[[setting]]
+key = "general.male"
+group = "Who is inflated"
+label = "Inflate males"
+control = "flag"
+tip = "Off stops new fills on male actors. Actors already inflated keep what they hold."
+
+[[setting]]
+key = "general.allow_ff_cum"
+group = "Who is inflated"
+label = "Female and futa partners count"
+control = "flag"
+tip = "On: female and futa partners are cum sources too, so female-on-female scenes inflate the receiver. Also counts a female partner without a strap-on."
+
+[[setting]]
+key = "general.cum_effects"
+group = "Effects"
+label = "Cum effects"
+control = "flag"
+tip = "Buffs and debuffs on the player that depend on the race of the partner. They end when the cum is gone."
+
+[[setting]]
+key = "general.encumber"
+group = "Effects"
+label = "Fullness slows actors down"
+control = "flag"
+
+[[setting]]
+key = "general.strip"
+group = "Effects"
+label = "Strip chest armor while expelling"
+control = "flag"
+
+[[setting]]
+key = "general.puddles"
+group = "Effects"
+label = "Leave puddles"
+control = "flag"
+tip = "A puddle appears where an actor expels."
+
+[[setting]]
+key = "general.expel_key"
+group = "Controls"
+label = "Expel key"
+control = "key"
+tip = "Hold it to push the cum out. It costs stamina and stops when you let go, run out of stamina or are empty."
+
+[[setting]]
+key = "general.logging"
+group = "Troubleshooting"
+label = "Write to the Papyrus log"
+control = "flag"
+tip = "Include the log when you report a problem."
+
+[[setting]]
+key = "general.console_print"
+group = "Troubleshooting"
+label = "Status messages also in the console"
+control = "flag"
+
+# ---- Cum and capacity -------------------------------------------------------
+
+[[setting]]
+key = "inflation.cum_mult"
+group = "Amount"
+label = "Cum amount multiplier"
+control = "float"
+min = 0.1
+max = 3.0
+tip = "Every race amount is multiplied by this, so one slider makes all fills bigger or smaller."
+
+[[setting]]
+key = "inflation.unlisted_race"
+group = "Amount"
+label = "Amount for a humanoid race you have not set"
+control = "float"
+min = 0.0
+max = 20.0
+tip = "What one orgasm adds when the partner's race has no amount of its own on the Races page."
+
+[[setting]]
+key = "inflation.unlisted_creature"
+group = "Amount"
+label = "Amount for a creature you have not set"
+control = "float"
+min = 0.0
+max = 20.0
+tip = "What one orgasm adds when the creature has no amount of its own on the Races page."
+
+[[setting]]
+key = "inflation.max_inflation"
+group = "Capacity"
+label = "Most one hole holds"
+control = "float"
+min = 0.1
+max = 20.0
+tip = "The limit for vaginal or anal cum. With both holes filled the total limit is 1.2 times this. Past the limit the actor bursts."
+
+[[setting]]
+key = "inflation.max_oral"
+group = "Capacity"
+label = "Most the stomach holds"
+control = "float"
+min = 0.1
+max = 5.0
+
+[[setting]]
+key = "inflation.min_time"
+group = "Capacity"
+label = "Hours before cum starts to leave"
+control = "int"
+min = 1
+max = 250
+unit = "game hours"
+tip = "Time from the last fill until the actor starts leaking. Vaginal and anal run separate timers. Absorbing does not wait for it."
+
+[[setting]]
+key = "inflation.various_cum"
+group = "Variety"
+label = "Cum effect follows the last partner"
+control = "flag"
+
+[[setting]]
+key = "inflation.cum_ingredients"
+group = "Variety"
+label = "Expelling yields cum ingredients"
+control = "flag"
+
+# ---- Belly ------------------------------------------------------------------
+
+[[setting]]
+key = "belly.scale"
+group = "Belly"
+label = "Grow the belly"
+control = "flag"
+tip = "Off: Fill Her Up tracks the cum but never touches the body."
+
+[[setting]]
+key = "belly.use_slif"
+group = "Belly"
+label = "Let the inflation framework shape it"
+control = "flag"
+requires = "slif"
+tip = "With SLIF NG installed Fill Her Up sends one belly size and SLIF NG picks the right sliders for each actor's body. Nothing else on this page is needed then."
+
+[[setting]]
+key = "belly.body_morph"
+group = "Without SLIF NG"
+label = "Use body morph sliders"
+control = "flag"
+requires = "own_belly"
+tip = "On: the sliders named below grow. Off: the belly bone is scaled instead, which needs no sliders but looks rougher."
+
+[[setting]]
+key = "belly.morph1"
+group = "Without SLIF NG"
+label = "Belly slider 1"
+control = "text"
+requires = "own_belly"
+tip = "A BodySlide slider that grows with vaginal and anal cum."
+
+[[setting]]
+key = "belly.morph2"
+group = "Without SLIF NG"
+label = "Belly slider 2"
+control = "text"
+requires = "own_belly"
+tip = "A second slider that grows with it. Leave empty for none."
+
+[[setting]]
+key = "belly.morph3"
+group = "Without SLIF NG"
+label = "Belly slider 3"
+control = "text"
+requires = "own_belly"
+tip = "A third slider that grows with it. Leave empty for none."
+
+[[setting]]
+key = "belly.morph_oral"
+group = "Without SLIF NG"
+label = "Slider for swallowed cum"
+control = "text"
+requires = "own_belly"
+tip = "Grows with oral cum. Leave empty for none, or repeat the name of slider 1 to have swallowed cum add to the same belly."
+
+[[setting]]
+key = "belly.apply_period"
+group = "Without SLIF NG"
+label = "Seconds between belly steps"
+control = "float"
+min = 0.2
+max = 2.0
+tip = "How often the belly is updated while it grows or shrinks. Shorter is smoother and costs more frame time."
+
+[[setting]]
+key = "belly.morph1_slif"
+group = "Old SL Inflation Framework"
+label = "Send slider 1 through it"
+control = "flag"
+requires = "old_slif"
+tip = "On when another mod uses the same slider, so the framework can add the two together."
+
+[[setting]]
+key = "belly.morph2_slif"
+group = "Old SL Inflation Framework"
+label = "Send slider 2 through it"
+control = "flag"
+requires = "old_slif"
+
+[[setting]]
+key = "belly.morph3_slif"
+group = "Old SL Inflation Framework"
+label = "Send slider 3 through it"
+control = "flag"
+requires = "old_slif"
+
+[[setting]]
+key = "belly.morph_oral_slif"
+group = "Old SL Inflation Framework"
+label = "Send the oral slider through it"
+control = "flag"
+requires = "old_slif"
+
+# ---- Expelling --------------------------------------------------------------
+
+[[setting]]
+key = "deflation.animate"
+group = "Animation"
+label = "Play expel animations"
+control = "flag"
+tip = "The animation, the fluids and the stripping, for every actor."
+
+[[setting]]
+key = "deflation.anim_mult"
+group = "Animation"
+label = "Animation length"
+control = "float"
+min = 0.1
+max = 20.0
+tip = "At 1.0 an expel animation lasts 4 to 8 seconds; 10.0 makes that 40 to 80."
+
+[[setting]]
+key = "deflation.tongue"
+group = "Animation"
+label = "Tongue out while expelling"
+control = "flag"
+
+[[setting]]
+key = "deflation.fail_chance"
+group = "Pushing it out"
+label = "Chance that pushing fails"
+control = "percent"
+
+[[setting]]
+key = "deflation.no_auto"
+group = "Over time"
+label = "No leaking over time"
+control = "flag"
+tip = "Nobody loses cum by themselves. It stays until it is pushed out or absorbed."
+
+[[setting]]
+key = "deflation.absorb"
+group = "Over time"
+label = "Absorb cum"
+control = "flag"
+tip = "Only with No leaking over time. Every game hour one hole absorbs its amount below and arousal rises. Plugs prevent it."
+
+[[setting]]
+key = "deflation.digest"
+group = "Over time"
+label = "Digest swallowed cum"
+control = "flag"
+tip = "Swallowed cum moves on into the anal pool, starting after the hours set under Cum and capacity."
+
+[[setting]]
+key = "deflation.digestion_ratio"
+group = "Over time"
+label = "Share of digested cum that reaches the anal pool"
+control = "percent"
+tip = "The rest is absorbed."
+
+[[setting]]
+key = "deflation.removal_vaginal"
+group = "Amount leaving per pass"
+label = "Vaginal"
+control = "float"
+min = 0.1
+max = 10.0
+
+[[setting]]
+key = "deflation.removal_anal"
+group = "Amount leaving per pass"
+label = "Anal"
+control = "float"
+min = 0.1
+max = 10.0
+
+[[setting]]
+key = "deflation.removal_oral"
+group = "Amount leaving per pass"
+label = "Oral"
+control = "float"
+min = 0.1
+max = 10.0
+
+[[setting]]
+key = "deflation.creampie_items"
+group = "Animated Creampie"
+label = "Equip Animated Creampie items"
+control = "flag"
+requires = "creampie"
+
+[[setting]]
+key = "deflation.creampie_threshold"
+group = "Animated Creampie"
+label = "How full before they appear"
+control = "percent"
+requires = "creampie"
+
+[[setting]]
+key = "deflation.creampie_clean_delay"
+group = "Animated Creampie"
+label = "Seconds before they are removed"
+control = "int"
+min = 5
+max = 120
+requires = "creampie"
+
+# ---- Armor left on ----------------------------------------------------------
+
+[[setting]]
+key = "strip_slots.slot30"
+group = "Armor left on while expelling"
+label = "30 Head"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot31"
+group = "Armor left on while expelling"
+label = "31 Hair"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot32"
+group = "Armor left on while expelling"
+label = "32 Body"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot33"
+group = "Armor left on while expelling"
+label = "33 Hands"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot34"
+group = "Armor left on while expelling"
+label = "34 Forearms"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot35"
+group = "Armor left on while expelling"
+label = "35 Amulet"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot36"
+group = "Armor left on while expelling"
+label = "36 Ring"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot37"
+group = "Armor left on while expelling"
+label = "37 Feet"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot38"
+group = "Armor left on while expelling"
+label = "38 Calves"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot39"
+group = "Armor left on while expelling"
+label = "39 Shield"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot40"
+group = "Armor left on while expelling"
+label = "40 Tail"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot41"
+group = "Armor left on while expelling"
+label = "41 Long hair"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot42"
+group = "Armor left on while expelling"
+label = "42 Circlet"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot43"
+group = "Armor left on while expelling"
+label = "43 Ears"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot44"
+group = "Armor left on while expelling"
+label = "44 Face"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot45"
+group = "Armor left on while expelling"
+label = "45 Neck"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot46"
+group = "Armor left on while expelling"
+label = "46 Chest, outer"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot47"
+group = "Armor left on while expelling"
+label = "47 Back"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot48"
+group = "Armor left on while expelling"
+label = "48 Misc"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot49"
+group = "Armor left on while expelling"
+label = "49 Pelvis, outer"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot50"
+group = "Armor left on while expelling"
+label = "50"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot51"
+group = "Armor left on while expelling"
+label = "51"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot52"
+group = "Armor left on while expelling"
+label = "52 Pelvis, under"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot53"
+group = "Armor left on while expelling"
+label = "53 Leg, right"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot54"
+group = "Armor left on while expelling"
+label = "54 Leg, left"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot55"
+group = "Armor left on while expelling"
+label = "55 Face, jewelry"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot56"
+group = "Armor left on while expelling"
+label = "56 Chest, under"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot57"
+group = "Armor left on while expelling"
+label = "57 Shoulder"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot58"
+group = "Armor left on while expelling"
+label = "58 Arm, left"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot59"
+group = "Armor left on while expelling"
+label = "59 Arm, right"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot60"
+group = "Armor left on while expelling"
+label = "60 Misc"
+control = "flag"
+
+[[setting]]
+key = "strip_slots.slot61"
+group = "Armor left on while expelling"
+label = "61 Misc"
+control = "flag"
+
+# ---- Events -----------------------------------------------------------------
+
+[[setting]]
+key = "events.enabled"
+group = "Events"
+label = "Events enabled"
+control = "flag"
+tip = "Periodic events such as status lines and plug effects. Each event has its own chance below."
+
+[[setting]]
+key = "events.interval"
+group = "Events"
+label = "Hours between event passes"
+control = "float"
+min = 0.25
+max = 12.0
+unit = "game hours"
+
+[[setting]]
+key = "events.animations"
+group = "Events"
+label = "Events may play animations"
+control = "flag"
+
+[[setting]]
+key = "events.impregnation"
+group = "Events"
+label = "Events that can impregnate"
+control = "flag"
+
+[[setting]]
+key = "events.sperm_player"
+group = "Pregnancy mods"
+label = "Report cum left in the player"
+control = "flag"
+tip = "Cum that stays in the player's womb is reported to pregnancy mods. What they do with it is up to them."
+
+[[setting]]
+key = "events.sperm_npc"
+group = "Pregnancy mods"
+label = "Report cum left in NPCs"
+control = "flag"
+tip = "The same for NPCs. Can be heavy on scripts when a pregnancy mod tracks many actors."
+
+[[setting]]
+key = "events.send_chance"
+group = "Pregnancy mods"
+label = "Chance the report is sent"
+control = "percent"
+
+[[setting]]
+key = "events.send_criterion"
+group = "Pregnancy mods"
+label = "How full before anything is reported"
+control = "int"
+min = 1
+max = 100
+unit = "%"
+
+# ---- Messages and sound -----------------------------------------------------
+
+[[setting]]
+key = "messages.status"
+group = "Messages"
+label = "Status messages"
+control = "flag"
+tip = "Lines about the player's state while inflated."
+
+[[setting]]
+key = "messages.status_chance"
+group = "Messages"
+label = "Chance of a status message each hour"
+control = "int"
+min = 10
+max = 100
+unit = "%"
+
+[[setting]]
+key = "messages.npc_comments"
+group = "Messages"
+label = "NPC comments"
+control = "flag"
+
+[[setting]]
+key = "messages.follower_comments"
+group = "Messages"
+label = "Follower comments"
+control = "flag"
+
+[[setting]]
+key = "messages.moan"
+group = "Sound"
+label = "Moan while expelling"
+control = "flag"
+
+[[setting]]
+key = "messages.sexlab_moan"
+group = "Sound"
+label = "Use the SexLab voice for it"
+control = "flag"

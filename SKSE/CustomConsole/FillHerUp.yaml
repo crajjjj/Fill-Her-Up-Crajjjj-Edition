@@ -1,0 +1,89 @@
+# Fill Her Up console test harness (ConsoleUtil Extended).
+# Requires: ConsoleUtil Extended  https://www.nexusmods.com/skyrimspecialedition/mods/133569
+#
+# Usage in console:  fhu status
+#                    fhu geti general.enabled
+#                    fhu setf inflation.max_inflation 8
+version: 1
+name: FillHerUp
+alias: fhu
+script: FHUTest
+help: Fill Her Up settings test harness
+subs:
+  - name: status
+    func: Status
+    help: Versions of the DLL and the scripts, and whether the settings and the SKSE menu are up
+  - name: reload
+    func: Reload
+    help: Re-read FillHerUp.toml after a hand edit
+  - name: geti
+    func: GetI
+    help: Read a whole-number setting (-9999 = the DLL does not answer)
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key, e.g. general.enabled
+  - name: getf
+    func: GetF
+    help: Read a decimal setting
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key, e.g. inflation.max_inflation
+  - name: gets
+    func: GetS
+    help: Read a text setting
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key, e.g. belly.morph1
+  - name: seti
+    func: SetI
+    help: Write a whole-number setting
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key
+      - name: value
+        type: int
+        required: true
+        help: The new value
+  - name: setf
+    func: SetF
+    help: Write a decimal setting
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key
+      - name: value
+        type: float
+        required: true
+        help: The new value
+  - name: sets
+    func: SetS
+    help: Write a text setting
+    args:
+      - name: key
+        type: String
+        required: true
+        help: Dotted key
+      - name: value
+        type: String
+        required: true
+        help: The new text
+  - name: race
+    func: RaceOf
+    help: Cum amount of the race of the actor selected in the console (the player when none is)
+  - name: creature
+    func: Creature
+    help: Cum amount of a SexLab creature type
+    args:
+      - name: key
+        type: String
+        required: true
+        help: SexLab race key, e.g. Wolves

@@ -54,6 +54,10 @@ bool Function RegisterEvent(sr_InfEventBase evnt)
 	If i != -1
 		index[i] = evnt.eventName
 		events[i] = evnt
+		; its chance is a line under [event_chances] of FillHerUp.toml (added on first sight)
+		If FHUNative.IsLoaded()
+			evnt.chance = FHUNative.GetEventChance(evnt.eventName, evnt.chanceDefault)
+		EndIf
 		inflater.log("[" + evnt.eventName + "|" + evnt.chance + "%] registered at " + i)
 		return true
 	endIf 

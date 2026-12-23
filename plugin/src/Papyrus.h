@@ -1,0 +1,11 @@
+#pragma once
+
+// The natives of FHUNative.psc: the scripts' way to FillHerUp.toml and the race
+// tables. All of them may run on any VM thread.
+
+namespace Papyrus
+{
+	constexpr std::int32_t kVersion = 10100;  // 1.1.0 as major*10000 + minor*100 + patch; FHUNative.GetVersion() must match
+
+	bool Register(RE::BSScript::IVirtualMachine* a_vm);
+}
