@@ -11,11 +11,15 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iostream>
 #include <iterator>
 #include <string>
 #include <string_view>
 #include <unordered_set>
+
+// tests/engine_tests.cpp: the engine core (pools, job queue, hourly plan, save bytes)
+void EngineTests(const std::function<void(bool, std::string_view, std::string_view)>& a_check);
 
 namespace fs = std::filesystem;
 using namespace Core;
@@ -191,6 +195,7 @@ int main(int argc, char** argv)
 
 	ShippedFiles(dir);
 	Edits(dir, work);
+	EngineTests([](bool a_ok, std::string_view a_what, std::string_view a_detail) { Check(a_ok, a_what, a_detail); });
 
 	fs::remove_all(work, ec);
 	std::cout << g_checks << " checks, " << g_failures << " failed\n";

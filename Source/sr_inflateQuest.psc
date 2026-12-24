@@ -174,6 +174,7 @@ String Property SLIFNG_MIGRATED = "sr.inflater.slifng.migrated" autoreadonly hid
 bool hasSlif ; SexLab Inflation Framework.esp is present (old SLIF or SLIF NG); set in maintenance
 bool hasSlifNG ; the SLIF NG engine (SKSE plugin "SLIFNG") is loaded; set in maintenance
 bool hasNative ; FillHerUp.dll is loaded and matches these scripts; set in maintenance
+bool importing ; the pools of a save from before 1.1.0 are being handed to the DLL
 String Property ANIMATING = "sr.inflater.animating" autoreadonly hidden
 String Property ANIMATE_NUM = "sr.inflater.animate.num" autoreadonly hidden
 String Property ANIMATING_SPERMTYPE = "sr.inflater.animating.spermtype" autoreadonly hidden
@@ -562,6 +563,7 @@ Function maintenance()
 	hasSlif = Game.GetModByName("SexLab Inflation Framework.esp") != 255
 	hasSlifNG = SKSE.GetPluginVersion("SLIFNG") != -1
 	hasNative = FHUNative.IsLoaded()
+	importing = false ; a hand-over the save was made in the middle of
 	If hasSlifNG
 		SlifMigrate()
 	EndIf
@@ -572,12 +574,24 @@ Function maintenance()
 	(sr_inflateExternalEventManager as sr_inflateExternalEventController).RegisterModEvent()
 	defAlias.Maintenance()
 	bDeflateAnimation = false
+	If hasNative
+		StartEngine()
+	Else
+		warn("FillHerUp.dll is not loaded, or is not the build of these scripts: nothing is filled or drained.")
+		If config.enabled
+			Debug.Notification("Fill Her Up: FillHerUp.dll is not loaded. Nothing fills or drains until it is.")
+		EndIf
+	EndIf
 	CheckThreads()
 
 	If previousState != "maintenance"
 		GoToState(previousState)
 	Else
 		GoToState("")
+	EndIf
+	; a fill that landed while this ran could not start the hourly monitor
+	If GetState() == "" && FormListCount(self, INFLATED_ACTORS) > 0
+		GoToState("MonitoringInflation")
 	EndIf
 EndFunction
 
@@ -1273,32 +1287,12 @@ EndFunction
 ; An explicit target is honored up to the limit Inflate itself enforces, the overflow
 ; zone, since quests overfill on purpose (the FTU favor retry adds 20% on a full belly).
 float Function FillGap(Actor akActor, int h, float targetLevel)
-	float vagNow = GetVaginalCum(akActor)
-	float anNow = GetAnalCum(akActor)
-	float oralNow = GetOralCum(akActor)
-	float current = oralNow
-	float limit = config.OralmaxInflation - 0.01 ; the overflow past it would be expelled
-	If h == 1
-		current = vagNow
-		limit = config.maxInflation * BURST_MULT - anNow
-	ElseIf h == 2
-		current = anNow
-		limit = config.maxInflation * BURST_MULT - vagNow
+	If !EngineReady()
+		return 0.0
 	EndIf
-	float full = config.maxInflation - vagNow - anNow - oralNow + current - 0.01
-	if full > limit
-		full = limit
-	endIf
-	if targetLevel <= 0.0
-		targetLevel = full
-	elseIf targetLevel > limit
-		targetLevel = limit
-	endIf
-	float amount = targetLevel - current
-	if h == 3
-		amount /= 0.75 ; Inflate keeps three quarters of an oral fill
-	endIf
-	return amount
+	; worked out in the DLL from the pools as they are at this moment (an oral gap is
+	; divided by 0.75, because a fill keeps three quarters of its oral share)
+	return FHUNative.FillGap(akActor, h, targetLevel, config.maxInflation, config.OralmaxInflation)
 EndFunction
 
 Function InflateDeflate(Actor akActor, Bool Inflation, int poolMask, float targetLevel = -1.0, float time, String callback = "")
@@ -2260,42 +2254,279 @@ Function RestoreActors()
 	EndWhile
 EndFunction
 
+; ---------------------------------------------------------------------------------
+; The engine in FillHerUp.dll
+; The DLL keeps the books: what every actor holds, and the queue of fill, expel and
+; absorb jobs. This script and the sr_inflateThread executors do everything the player
+; sees. What follows up to QueueActor is FHU's own plumbing; other mods use QueueActor,
+; InflateTo, InflateDeflate, Absorbto and the Get... functions, which work as they did.
+; ---------------------------------------------------------------------------------
+
+; The DLL holds this save's pools. False without the DLL, and on a save from before
+; 1.1.0 until its pools are handed over: the getters then read the StorageUtil copy.
+bool Function UseNative()
+	return hasNative && FHUNative.HasSaveData()
+EndFunction
+
+; Before anything that needs the DLL's books. False = FillHerUp.dll is missing (or is
+; another build) and nothing can be filled or drained. The first call after loading a
+; save from before 1.1.0 hands the pools over.
+bool Function EngineReady()
+	If hasNative && FHUNative.HasSaveData()
+		return true
+	EndIf
+	If !FHUNative.IsLoaded()
+		hasNative = false
+		return false
+	EndIf
+	hasNative = true
+	ImportPools()
+	return FHUNative.HasSaveData()
+EndFunction
+
+; Every load: the DLL learns how many executors there are and takes over the pools of a
+; save from before 1.1.0, actors who are gone are forgotten, and jobs that were waiting
+; when the game was saved go on
+Function StartEngine()
+	int i = threads.length
+	While i > 0
+		i -= 1
+		If threads[i]
+			threads[i].SetSlot(i)
+		EndIf
+	EndWhile
+	FHUNative.SetExecutors(threads.length)
+	If !EngineReady()
+		return
+	EndIf
+	; the copy other mods read, in case this save's StorageUtil data is behind
+	int n = FormListCount(self, INFLATED_ACTORS)
+	While n > 0
+		n -= 1
+		Mirror(FormListGet(self, INFLATED_ACTORS, n) as Actor)
+	EndWhile
+	FHUNative.PruneActors(GameDaysPassed.GetValue())
+	Dispatch()
+EndFunction
+
+; A save from before 1.1.0 (or one that lost its co-save) has the pools in StorageUtil
+; only: hand them to the DLL, once
+Function ImportPools()
+	If importing
+		; another stack is at it: let it finish (it is a handful of calls per actor)
+		int waited = 0
+		While importing && waited < 100
+			Utility.WaitMenuMode(0.05)
+			waited += 1
+		EndWhile
+		return
+	EndIf
+	importing = true ; no call since the test, so only one stack gets here
+	int n = FormListCount(self, INFLATED_ACTORS)
+	log("Handing the pools of " + n + " actors over to FillHerUp.dll")
+	While n > 0
+		n -= 1
+		HandOver(FormListGet(self, INFLATED_ACTORS, n) as Actor)
+	EndWhile
+	HandOver(Player)
+	; a fill an older version was in the middle of: its actor is not in the list yet
+	int i = threads.length
+	While i > 0
+		i -= 1
+		If threads[i]
+			HandOver(threads[i].GetActorReference())
+		EndIf
+	EndWhile
+	FHUNative.MarkSaveData()
+	importing = false
+EndFunction
+
+Function HandOver(Actor a)
+	If !a
+		return
+	EndIf
+	FHUNative.SetPools(a, GetFloatValue(a, CUM_VAGINAL), GetFloatValue(a, CUM_ANAL), GetFloatValue(a, CUM_ORAL), GetFloatValue(a, INFLATION_AMOUNT), GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW))
+EndFunction
+
+; A job an older version had started has ended (sr_inflateThread.ResetThread): what its
+; stack wrote to StorageUtil is what she holds
+Function ImportActor(Actor a)
+	If !a || !EngineReady()
+		return
+	EndIf
+	HandOver(a)
+	If GetTotalCum(a) > 0.0
+		UpdateFaction(a)
+	EndIf
+	If GetOralCum(a) > 0.0
+		UpdateOralFaction(a)
+	EndIf
+EndFunction
+
+; Copies what the DLL holds for a into the StorageUtil keys other mods read
+; (sr.inflater.cum.vaginal, sr.inflater.amount, ...). Called after every change. Two
+; changes close together can finish their copies in the wrong order, so each copy is
+; checked against the DLL's change counter and made again if it was overtaken.
+Function Mirror(Actor a)
+	If !a
+		return
+	EndIf
+	int tries = 0
+	While tries < 3
+		tries += 1
+		int seq = FHUNative.GetPoolSeq(a)
+		float[] p = FHUNative.GetPools(a)
+		If !p || p.length < 8
+			return
+		EndIf
+		MirrorValue(a, CUM_VAGINAL, p[0])
+		MirrorValue(a, CUM_ANAL, p[1])
+		MirrorValue(a, CUM_ORAL, p[2])
+		MirrorValue(a, INFLATION_AMOUNT, p[3])
+		MirrorValue(a, LAST_TIME_VAG, p[4])
+		MirrorValue(a, LAST_TIME_ANAL, p[5])
+		MirrorValue(a, LAST_TIME_ORAL, p[6])
+		MirrorValue(a, ORAL_OVERFLOW, p[7])
+		If FHUNative.GetPoolSeq(a) == seq
+			return
+		EndIf
+	EndWhile
+EndFunction
+
+Function MirrorValue(Form f, String valueKey, float value)
+	If value > 0.0
+		SetFloatValue(f, valueKey, value)
+	Else
+		UnsetFloatValue(f, valueKey)
+	EndIf
+EndFunction
+
+; Wakes the executors the DLL picked and sends the callbacks of jobs it dropped. Called
+; after everything that can free an actor or an executor; calling it again does no harm.
+Function Dispatch()
+	If !hasNative
+		return
+	EndIf
+	Actor a
+	String callback
+	float[] d
+	int guard = 0
+	int id = FHUNative.NextDropped()
+	While id > 0 && guard < 256
+		guard += 1
+		a = FHUNative.GetJobActor(id)
+		callback = FHUNative.GetJobCallback(id)
+		d = FHUNative.GetJobData(id)
+		FHUNative.ForgetJob(id)
+		If a && d && d.length >= 8
+			SendDroppedCallback(a, callback, d[0] == 0.0)
+		EndIf
+		id = FHUNative.NextDropped()
+	EndWhile
+	guard = 0
+	int wake = FHUNative.NextWake() ; an executor's index + 1
+	While wake > 0 && guard < 256
+		guard += 1
+		If wake <= threads.length && threads[wake - 1]
+			threads[wake - 1].Wake(wake - 1)
+		Else
+			FHUNative.DisableSlot(wake - 1)
+		EndIf
+		wake = FHUNative.NextWake()
+	EndWhile
+EndFunction
+
+; The callback of a job that never ran, with the pools as they are: a fill reports all
+; three, an expulsion or absorption vaginal and anal (the two shapes callers handle). A
+; script chained on it (a cum pump holding the player's controls) would wait forever
+; without it. Not FHU's own player callback: that one applies the partner's cum effect,
+; and no cum landed.
+Function SendDroppedCallback(Actor a, String callback, bool isFill)
+	If !a || callback == "" || callback == "fhu.playerInflated"
+		return
+	EndIf
+	Int eid = ModEvent.Create(callback)
+	ModEvent.PushForm(eid, a)
+	ModEvent.PushFloat(eid, GetVaginalCum(a))
+	ModEvent.PushFloat(eid, GetAnalCum(a))
+	If isFill
+		ModEvent.PushFloat(eid, GetOralCum(a))
+	EndIf
+	ModEvent.Send(eid)
+EndFunction
+
+; Nobody stays in the list with nothing in her
+bool Function DelistIfEmpty(Actor a)
+	If GetVaginalCum(a) > 0.0 || GetAnalCum(a) > 0.0 || GetOralCum(a) > 0.0
+		return false
+	EndIf
+	FormListRemove(self, INFLATED_ACTORS, a, true)
+	RemoveAllLeakItems(a)
+	RemoveFaction(a)
+	UnencumberActor(a)
+	If a == Player
+		sr_plugged.setValueInt(0)
+	EndIf
+	return true
+EndFunction
+
+; Game days of the last fill of hole 1 (vaginal), 2 (anal) or 3 (oral), 0 = none
+float Function LastFillTime(Actor a, int hole)
+	If UseNative()
+		return FHUNative.GetPool(a, 3 + hole)
+	EndIf
+	If hole == 1
+		return GetFloatValue(a, LAST_TIME_VAG)
+	ElseIf hole == 2
+		return GetFloatValue(a, LAST_TIME_ANAL)
+	EndIf
+	return GetFloatValue(a, LAST_TIME_ORAL)
+EndFunction
+
 ; A fill (inflate = true) waits while the actor is busy, and so does any job with a
-; callback; a plain deflation is dropped then
+; callback; a plain deflation is dropped then. Follow it with InflateQueued().
+; Returns the job's number (1 or more), -1 = nothing was queued.
 int Function QueueActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
 	return QueueJob(a, inflate, poolmask, amount, time, callback, animate, inflate || callback != "", 0, -1.0)
 EndFunction
 
 ; QueueActor with the waiting spelled out. hole > 0 = an InflateTo job for that hole
 int Function QueueJob(Actor a, bool inflate, int poolmask, float amount, float time, String callback, int animate, bool canWait, int hole, float target)
-	If inflate && canWait && hole == 0
-		int i = threads.length
-		while i > 0
-			i -= 1
-			if threads[i].Merge(a, poolmask, amount, callback)
-				log("Added to the fill already waiting in thread " + i + ".")
-				return i
-			endif
-		endWhile
+	int kind = 1 ; expel
+	If inflate
+		kind = 0
 	EndIf
-	int res = TakeThread(a)
-	If res >= 0
-		threads[res].SetWait(canWait, hole, target)
-		threads[res].SetUp(inflate, poolmask, amount, time, callback, animate)
-	EndIf
-	return res
+	return EnqueueJob(a, kind, poolmask, amount, time, callback, animate, canWait, hole, target)
 EndFunction
 
+; Follow it with AbsorptionQueued()
 int Function QueueAbsorbActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
-	int res = TakeThread(a)
-	If res >= 0
-		threads[res].SetWait(callback != "", 0, -1.0)
-		threads[res].SetUpAbsorb(inflate, poolmask, amount, time, callback, animate)
-	EndIf
-	return res
+	return EnqueueJob(a, 2, poolmask, amount, time, callback, animate, callback != "", 0, -1.0)
 EndFunction
 
-; Puts a into a free thread and returns its index, -1 = all in use
+; The job goes into the DLL's queue and waits there for its start call. kind: 0 fill,
+; 1 expel, 2 absorb. A fill for an actor who has the same fill waiting for her turn is
+; added to that one, so a mod that sends fills faster than they play does not pile them
+; up. There is no limit of ten jobs any more: what the executors can't take yet waits.
+int Function EnqueueJob(Actor a, int kind, int poolmask, float amount, float time, String callback, int animate, bool canWait, int hole, float target)
+	If !a
+		return -1
+	EndIf
+	If !EngineReady()
+		warn("Nothing queued for " + a.GetLeveledActorBase().GetName() + ": FillHerUp.dll is not loaded.")
+		return -1
+	EndIf
+	int id = FHUNative.Enqueue(a, kind, poolmask, amount, time, callback, animate, canWait, hole, target, false)
+	If id <= 0
+		warn("Failed to queue " + a.GetLeveledActorBase().GetName() + " for processing!")
+		return -1
+	EndIf
+	return id
+EndFunction
+
+; TakeThread, ClaimActor and ReleaseActor were the queue before 1.1.0. Nothing calls
+; them now; a stack saved by an older version in the middle of queueing still does, and
+; the slot it fills hands its job to the DLL (sr_inflateThread.AdoptLegacy).
 int Function TakeThread(Actor a)
 	int i = 0
 	while i < threads.length
@@ -2309,9 +2540,6 @@ int Function TakeThread(Actor a)
 	return -1
 EndFunction
 
-; One thread at a time per actor. Nothing in here calls out of this script, so Papyrus
-; can't let a second thread in between the test and the write. The entry belongs to the
-; thread's index, so whatever resets the thread also frees the actor.
 bool Function ClaimActor(Actor a, int slot)
 	If !busyActors
 		busyActors = new Actor[32]
@@ -2330,38 +2558,60 @@ Function ReleaseActor(int slot)
 	EndIf
 EndFunction
 
+; The start call for the fills and expulsions queued so far
 Function InflateQueued()
+	If EngineReady()
+		FHUNative.StartQueued(0)
+	EndIf
+	; the start broadcast of the versions before 1.1.0, still sent for whoever listens
 	int eid = ModEvent.Create(START_INFLATION)
 	ModEvent.Send(eid)
+	Dispatch()
 EndFunction
 
+; The start call for the absorptions queued so far
 Function AbsorptionQueued()
+	If EngineReady()
+		FHUNative.StartQueued(1)
+	EndIf
 	int eid = ModEvent.Create(START_ABSORPTION)
 	ModEvent.Send(eid)
+	Dispatch()
 EndFunction
 
-; Every inflate thread proves it is alive or frees itself (sr_inflateThread.CheckAlive):
-; a thread whose stack died otherwise holds its slot and the actor's animating
-; faction for the rest of the save
+; Every executor proves it is alive or frees itself (sr_inflateThread.CheckAlive), and
+; tells the DLL which job it is on: a job whose stack died otherwise keeps its executor,
+; its actor and the actor's animating faction for the rest of the save. Run on every
+; load, every MCM close, every game hour while anyone is inflated, and by Reset Actors.
 Function CheckThreads()
+	bool engine = UseNative()
 	int i = threads.length
 	while i > 0
 		i -= 1
 		if threads[i]
 			threads[i].CheckAlive()
+			if engine
+				FHUNative.ReconcileSlot(i, threads[i].CurrentJob())
+			endif
 		endif
 	endWhile
+	Dispatch()
 EndFunction
 
+; Reset Actors: a job still waiting would land on the actor who was just emptied.
 ; a = None: everybody's
 Function CancelWaitingJobs(Actor a)
+	If UseNative()
+		FHUNative.CancelJobs(a) ; the ones no executor has taken yet
+	EndIf
 	int i = threads.length
 	while i > 0
 		i -= 1
 		if threads[i]
-			threads[i].CancelWait(a)
+			threads[i].CancelWait(a) ; the ones an executor took and has not started
 		endif
 	endWhile
+	Dispatch()
 EndFunction
 
 bool Function IsHeldByThread(Actor a)
@@ -2511,168 +2761,126 @@ State MonitoringInflation
 		RegisterForSingleUpdateGameTime(1.0)
 	EndEvent
 
+	; Once a game hour, for everyone in the list who is here and not busy: the DLL plans
+	; what leaves her (FHUNative.PlanTick: the minimum time, one belly hole per hour, the
+	; chance that grows with the fill, plugs, absorbing, digestion), and this queues it.
 	Event OnUpdateGameTime()
-		int n = FormListCount(self, INFLATED_ACTORS) 
+		int n = FormListCount(self, INFLATED_ACTORS)
 		if n > 0
 			If dhlpSuspend ; another mod requested a suspend - defer auto-deflation
 				RegisterForSingleUpdateGameTime(0.5)
 				return
 			EndIf
-			;SendModEvent("dhlp-Suspend")
+			If !EngineReady()
+				; FillHerUp.dll is missing: nothing leaves on its own until it is back
+				RegisterForSingleUpdateGameTime(1.0)
+				return
+			EndIf
 			float startTime = Utility.GetCurrentGameTime()
+			float now = GameDaysPassed.GetValue()
 			; Absorb Sperm is the body taking cum up, not an expel: it works from the first
 			; tick on and a new creampie only adds to the pool, so the minimum inflation
 			; time (which every refill restarts) and the deflate-chance roll don't apply
-			bool absorbMode = sr_OnEventNoDeflation.getvalue() == 1 && sr_OnEventAbsorbSperm.getvalue() == 1
+			int mode = 0
+			If sr_OnEventNoDeflation.getvalue() != 0
+				mode += 1
+			EndIf
+			If sr_OnEventAbsorbSperm.getvalue() == 1
+				mode += 2
+			EndIf
+			If sr_OnEventAbsorbSpermOral.getvalue() == 1
+				mode += 4
+			EndIf
+			bool expelQueued = false
+			bool absorbQueued = false
+			Actor a
+			int plugged
+			int plan
+			float defTime
 			While n > 0
-				
-				int queued = 0
-				while queued < threads.length && n > 0
-					n -= 1
-					Actor a = FormListGet(self, INFLATED_ACTORS, n) as Actor
-					;int blockedtype = GetAvailableExpelPool(a)
-					if a && a.Is3DLoaded() && !a.IsDead() && !a.IsInCombat() && !a.IsInFaction(slAnimatingFaction) ; && a.GetCurrentScene() == none - we need it? moved to `isAnimating` function
-						float lastVagTime = GetFloatValue(a, LAST_TIME_VAG) 
-						float lastAnalTime = GetFloatValue(a, LAST_TIME_ANAL)
-						float lastoralTime = GetFloatValue(a, LAST_TIME_ORAL)
-						float vagCum = GetFloatValue(a, CUM_VAGINAL)
-						float analCum = GetFloatValue(a, CUM_ANAL)
-						float oralCum = GetFloatValue(a, CUM_ORAL)
-						bool deflateVag = vagCum > 0 && (absorbMode || (lastVagTime > 0.0 && ( GameDaysPassed.GetValue() - lastVagTime ) * 24 >= config.minInflationTime)); Needs improvement
-						bool deflateAnal = analCum > 0 && (absorbMode || (lastAnalTime > 0.0 && ( GameDaysPassed.GetValue() - lastAnalTime ) * 24 >= config.minInflationTime))
-						bool deflateOral = oralCum > 0 && lastoralTime > 0.0 && ( GameDaysPassed.GetValue() - lastoralTime ) * 24 >= config.minInflationTime
-						
-						If deflateAnal && deflateVag ; only deflate once per tic
-							If Utility.RandomInt(0, 99) < 50 || isPlugged(a) == 2;Why either one at a time?
-								deflateAnal = false
-							Else
-								deflateVag = false
-							EndIf
-						EndIf
-						; one animated deflation per tick, but digestion is silent bookkeeping that
-						; feeds the anal pool: held behind the anal/vaginal turn it stalls for as long
-						; as the gut never empties (plug, No Deflation, a refill every scene)
-						If (deflateAnal || deflateVag) && sr_OnEventAbsorbSpermOral.getvalue() != 1
-							deflateOral = false
-						EndIf
-
-						log("Deflate actor " + a.GetLeveledActorBase().GetName() + "? Anal: " + deflateAnal +", Vaginal: " + deflateVag +", Oral: " + deflateOral)
-						
-						int plugged = isPlugged(a)
-						If deflateVag
-							if sr_OnEventSpermNPC.getvalue() == 1 && !(a == player)
-								FertilityChance(a)
-							elseif sr_OnEventSpermPlayer.getvalue() == 1 && (a == player)
-								FertilityChance(a)
-							endif
-						EndIf
-						
-						If a == player
-							sr_plugged.setValueInt(plugged)
-						EndIf
-						
-						int tid = 0
-						float defTime = Utility.Randomint(2, 4) * config.animMult
-					;	float defTime = Utility.RandomFloat(4.0, 8.0)
-					;	log("deflate time: " + deftime)
-						
-						if deflateVag && (absorbMode || Utility.RandomInt(0, 99) < GetDeflateChance(a))
-					;		log("Trying to remove vaginal cum")
-							if plugged == 1 || plugged == 3
-								log("Plugged!")
-								if a == Player && Utility.RandomInt(0, 99) < 25
-									notify("$FHU_PLUGGED_VAG")
-								endIf
-							Else
-								if sr_OnEventNoDeflation.getvalue() == 0
-									;if blockedtype == 0
-									;	tid = QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime, "", 0)
-									;elseif blockedtype == 1
-									;	tid = QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime, "", -1)
-									;else
-									;	;None
-									;endif
-									tid = QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime)
-									queued += 1
-									UnequipTullAnimatedCreampieCumItem(a, 1)
-									UnsetFloatValue(a, TULL_UNEQUIP_AT)
-									FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
-								else
-									if sr_OnEventAbsorbSperm.getvalue() == 1
-										tid = QueueAbsorbActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime)
-										queued += 1
-									endif
-								endif
-							endIf
-						EndIf
-						
-						if deflateAnal && (absorbMode || Utility.RandomInt(0, 99) < GetDeflateChance(a))
-						;	log("Trying to remove anal cum")
-							if plugged == 2 || plugged == 3
-								log("Plugged!")
-								if a == Player && Utility.RandomInt(0, 99) < 25
-									notify("$FHU_PLUGGED_AN")
-								endIf
-							Else
-								if sr_OnEventNoDeflation.getvalue() == 0
-									tid = QueueActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime)
-									queued += 1
-									UnequipTullAnimatedCreampieCumItem(a, 2)
-									UnsetFloatValue(a, TULL_UNEQUIP_AT)
-									FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
-								else
-									if sr_OnEventAbsorbSperm.getvalue() == 1
-										tid = QueueAbsorbActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime)
-										queued += 1
-									endif
-								endif
-							endIf
-						EndIf
-						
-						if deflateOral && Utility.RandomInt(0, 99) < GetOralDeflateChance(a)
-							if sr_OnEventAbsorbSpermOral.getvalue() == 1
-								; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
-								DigestOral(a)
-								UnequipTullAnimatedCreampieCumItem(a, 3)
-								UnsetFloatValue(a, TULL_UNEQUIP_AT)
-								FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
-							elseif sr_OnEventNoDeflation.getvalue() == 0
-								tid = QueueActor(a, false, ORAL, Config.SpermRemovalAmountoral, defTime)
-								queued += 1
-								UnequipTullAnimatedCreampieCumItem(a, 3)
-								UnsetFloatValue(a, TULL_UNEQUIP_AT)
-								FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
-							endif
-						endif
-						
-						if tid < 0
-							log("retrying " + a.GetLeveledActorBase().GetName() + ".")
-							queued += threads.length ; break the inner loop
-							n += 1 ; retry...
-						endIf 
-							
-					ElseIf a == none || a.isDead() || a.isdisabled()
-						warn("Found dead or none actor in inflated actor list, removing.")
-						FormListRemoveAt(self, INFLATED_ACTORS, n)
-						FormListClear(a, "sr.inflater.injector")
-						FormListClear(a, "sr.inflater.analinjector")
-					;	FormListRemove(self, INFLATED_ACTORS, FormListGet(self, INFLATED_ACTORS, n), true)
-					Else
-						log("QueueActor blocked for " + a.GetLeveledActorBase().GetName())
+				n -= 1
+				a = FormListGet(self, INFLATED_ACTORS, n) as Actor
+				if a && a.Is3DLoaded() && !a.IsDead() && !a.IsInCombat() && !a.IsInFaction(slAnimatingFaction) ; && a.GetCurrentScene() == none - we need it? moved to `isAnimating` function
+					plugged = isPlugged(a)
+					If a == player
+						sr_plugged.setValueInt(plugged)
 					EndIf
-				EndWhile
+					plan = FHUNative.PlanTick(a, plugged, now, config.minInflationTime, mode, GetPoolSize(a), GetOralPoolSize(a))
+					log("Hourly plan for " + a.GetLeveledActorBase().GetName() + ": " + plan)
 
-				if sr_OnEventNoDeflation.getvalue() == 1
-					if (sr_OnEventAbsorbSperm.getvalue() == 1)
-						AbsorptionQueued()
-					;elseif (sr_OnEventAbsorbSpermOral.getvalue() == 1)
-						;AbsorptionQueued()
-					endif
-				else
-					InflateQueued()
-				endif
-					Utility.Wait(10.0) ; Wait for all queued threads to finish
+					If Math.LogicalAnd(plan, FHUNative.TICK_FERTILITY()) != 0
+						if sr_OnEventSpermNPC.getvalue() == 1 && !(a == player)
+							FertilityChance(a)
+						elseif sr_OnEventSpermPlayer.getvalue() == 1 && (a == player)
+							FertilityChance(a)
+						endif
+					EndIf
+
+					defTime = Utility.Randomint(2, 4) * config.animMult
+
+					If Math.LogicalAnd(plan, FHUNative.TICK_PLUGGED_VAG()) != 0 && a == Player
+						notify("$FHU_PLUGGED_VAG")
+					EndIf
+					If Math.LogicalAnd(plan, FHUNative.TICK_PLUGGED_ANAL()) != 0 && a == Player
+						notify("$FHU_PLUGGED_AN")
+					EndIf
+
+					; a job that is not queued here (the queue is full, which takes hundreds
+					; of jobs) is simply planned again next hour
+					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_VAG()) != 0
+						If QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
+							expelQueued = true
+						EndIf
+						ClearTullUnequip(a, 1)
+					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_VAG()) != 0
+						If QueueAbsorbActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
+							absorbQueued = true
+						EndIf
+					EndIf
+
+					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ANAL()) != 0
+						If QueueActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
+							expelQueued = true
+						EndIf
+						ClearTullUnequip(a, 2)
+					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_ANAL()) != 0
+						If QueueAbsorbActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
+							absorbQueued = true
+						EndIf
+					EndIf
+
+					If Math.LogicalAnd(plan, FHUNative.TICK_DIGEST_ORAL()) != 0
+						; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
+						DigestOral(a)
+						ClearTullUnequip(a, 3)
+					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ORAL()) != 0
+						If QueueActor(a, false, ORAL, Config.SpermRemovalAmountoral, defTime) >= 0
+							expelQueued = true
+						EndIf
+						ClearTullUnequip(a, 3)
+					EndIf
+				ElseIf a == none || a.isDead() || a.isdisabled()
+					warn("Found dead or none actor in inflated actor list, removing.")
+					FormListRemoveAt(self, INFLATED_ACTORS, n)
+					FormListClear(a, "sr.inflater.injector")
+					FormListClear(a, "sr.inflater.analinjector")
+				;	FormListRemove(self, INFLATED_ACTORS, FormListGet(self, INFLATED_ACTORS, n), true)
+				Else
+					log("QueueActor blocked for " + a.GetLeveledActorBase().GetName())
+				EndIf
 			EndWhile
+
+			; One start call for everything queued above. The DLL runs as many at once as
+			; there are executors and keeps the rest waiting, so nothing has to be queued
+			; in batches or tried again.
+			If expelQueued
+				InflateQueued()
+			EndIf
+			If absorbQueued
+				AbsorptionQueued()
+			EndIf
+			CheckThreads() ; a job whose stack died is found within the hour, not at the next load
+			FHUNative.PruneActors(now)
 		;	SendModEvent("dhlp-Resume")
 			float duration = (Utility.GetCurrentGameTime() - startTime) * 24
 			float nextUpdate = 1.0 - duration
@@ -2684,13 +2892,23 @@ State MonitoringInflation
 			GoToState("")
 		EndIf
 	EndEvent
-	
+
 	Event OnEndState()
 		log("Stopping inflation monitor")
 		UnregisterForUpdateGameTime()
 	EndEvent
 EndState
 
+; The hourly tick takes cum out of a hole: its Tull creampie item goes, and the timed
+; unequip that was waiting for it is not needed any more
+Function ClearTullUnequip(Actor a, int cumType)
+	UnequipTullAnimatedCreampieCumItem(a, cumType)
+	UnsetFloatValue(a, TULL_UNEQUIP_AT)
+	FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
+EndFunction
+
+; The chance per hour that a due pool leaves: a third when empty, up to 90. The hourly
+; plan works this out in the DLL now; kept for whoever calls it.
 int Function GetDeflateChance(Actor akActor)
 	int chance = (GetInflationPercentage(akActor) + 0.5) as int
 	chance += 33
@@ -2728,6 +2946,9 @@ Function ResetActors()
 		EndIf
 	EndWhile
 	FormListClear(self, INFLATED_ACTORS)
+	If hasNative
+		FHUNative.ForgetAllActors() ; also whoever was not in the list
+	EndIf
 
 	; Make sure player is always reset
 	log("Resetting Player...")
@@ -2782,6 +3003,9 @@ Function ResetActorState(Form f)
         UnsetFloatValue(f, LAST_TIME_VAG)
         UnsetFloatValue(f, LAST_TIME_ORAL)
         UnsetFloatValue(f, ORAL_OVERFLOW)
+        If a && hasNative
+			FHUNative.ForgetActor(a)
+        EndIf
         UnsetIntValue(f, ANIMATING)
         UnsetIntValue(f, ANIMATE_NUM)
 ;        UnsetFormValue(f, CHEST_ARMOR) ; obsolete
@@ -3282,15 +3506,26 @@ float Function GetPoolSize(Actor a)
 	return config.maxInflation
 EndFunction
 
+; What she holds. The DLL has the numbers; without it (or before a save from before
+; 1.1.0 is handed over) the StorageUtil copy answers.
 float Function GetOralCum(Actor a)
+	If UseNative()
+		return FHUNative.GetPool(a, 2)
+	EndIf
 	return GetFloatValue(a, CUM_ORAL)
 EndFunction
 
 float Function GetAnalCum(Actor a)
+	If UseNative()
+		return FHUNative.GetPool(a, 1)
+	EndIf
 	return GetFloatValue(a, CUM_ANAL)
 EndFunction
 
 float Function GetVaginalCum(Actor a)
+	If UseNative()
+		return FHUNative.GetPool(a, 0)
+	EndIf
 	return GetFloatValue(a, CUM_VAGINAL)
 EndFunction
 
@@ -3392,34 +3627,30 @@ EndFunction
 ; The overflow is pushed down into the anal pool (up to that pool's remaining room);
 ; with TullAnimatedCreampie installed it also shows the oral overlay spilling out.
 Function HandleOralOverflow(Actor a)
-	float amount = GetFloatValue(a, ORAL_OVERFLOW)
-	If amount <= 0.0
+	If !a || !UseNative()
 		return
 	EndIf
-	UnsetFloatValue(a, ORAL_OVERFLOW)
+	; one step in the DLL: the overflow leaves its queue and the anal pool takes what it
+	; has room for, up to the same limit Inflate fills to (the pool size * BURST_MULT)
+	float[] r = FHUNative.ResolveOverflow(a, GameDaysPassed.GetValue(), GetPoolSize(a))
+	If !r || r.length < 4 || r[0] <= 0.0
+		return ; nothing was waiting
+	EndIf
+	Mirror(a)
 
 	If IsTullAnimatedCreampieReady()
 		UpdateTullAnimatedCreampieCumItem(a, 3) ; show it spilling out over her
 	EndIf
-
-	; redirect the overflow down into the anal pool, up to its room. Use the same
-	; capacity Inflate() fills to (config.maxInflation * BURST_MULT) so recoverable
-	; overflow isn't discarded.
-	float analCum = GetFloatValue(a, CUM_ANAL)
-	float vagCum = GetFloatValue(a, CUM_VAGINAL)
-	float room = (GetPoolSize(a) * BURST_MULT) - analCum - vagCum
-	If room <= 0.0
+	If r[1] <= 0.0
 		return ; both holes already full - nowhere for it to go
 	EndIf
-	If amount > room
-		amount = room
-	EndIf
-	analCum += amount
-	SetFloatValue(a, CUM_ANAL, analCum)
-	SetFloatValue(a, INFLATION_AMOUNT, analCum + vagCum)
-	SetFloatValue(a, LAST_TIME_ANAL, GameDaysPassed.GetValue())
 	If a == player
-		SendPlayerCumUpdate(analCum, true) ; keep the player's anal cum HUD in sync
+		SendPlayerCumUpdate(r[2], true) ; keep the player's anal cum HUD in sync
+	EndIf
+	; she may have been emptied, and taken off the list, since the fill that overflowed
+	FormListAdd(self, INFLATED_ACTORS, a, false)
+	If GetState() == ""
+		GoToState("MonitoringInflation")
 	EndIf
 	ApplyBellyMorphs(a)
 	UpdateFaction(a)
@@ -3433,66 +3664,30 @@ EndFunction
 ; capacity. If the gut is full it backs up - only the absorbed share leaves the
 ; oral pool and the transit part waits in the mouth until anal space frees up. With
 ; ratio at 100% and a full anal pool, oral digestion stalls entirely until then.
+; (The anal timer is only started if it isn't running: digestion ticks every hour, and
+; starting it again each time would starve auto-deflation.)
 Function DigestOral(Actor a)
-	float oralCum = GetFloatValue(a, CUM_ORAL)
-	If oralCum <= 0.0
+	If !a || !UseNative()
 		return
 	EndIf
-
-	; amount processed this tick - same rate as the normal oral drain
-	float digestAmount = config.SpermRemovalAmountOral
-	If digestAmount > oralCum
-		digestAmount = oralCum
+	; one step in the DLL, at the same rate as the normal oral drain
+	float[] r = FHUNative.Digest(a, config.SpermRemovalAmountOral, config.digestionRatio, GameDaysPassed.GetValue(), GetPoolSize(a))
+	If !r || r.length < 5 || r[0] <= 0.0
+		return ; nothing swallowed
 	EndIf
-
-	; split into the part that transits to the gut (anal) and the part absorbed by the body
-	float toAnal = digestAmount * config.digestionRatio
-	float absorbed = digestAmount - toAnal
-
-	; the transit part is capped by the remaining anal pool room (backpressure)
-	float analCum = GetFloatValue(a, CUM_ANAL)
-	float vagCum = GetFloatValue(a, CUM_VAGINAL)
-	float room = GetPoolSize(a) - analCum - vagCum
-	If room < 0.0
-		room = 0.0
-	EndIf
-	If toAnal > room
-		toAnal = room
-	EndIf
-
-	; commit the anal gain
-	If toAnal > 0.0
-		analCum += toAnal
-		SetFloatValue(a, CUM_ANAL, analCum)
-		SetFloatValue(a, INFLATION_AMOUNT, analCum + vagCum)
-		; only start the anal deflation timer if it isn't already running - digestion
-		; ticks repeatedly, and refreshing it each tick would starve auto-deflation
-		If GetFloatValue(a, LAST_TIME_ANAL) <= 0.0
-			SetFloatValue(a, LAST_TIME_ANAL, GameDaysPassed.GetValue())
-		EndIf
-		If a == player
-			SendPlayerCumUpdate(analCum, true) ; keep the player's anal cum HUD in sync
-		EndIf
-	EndIf
-
-	; oral only loses what actually left (absorbed + transferred); the transit part backs up
-	float oralRemoved = absorbed + toAnal
-	If oralRemoved > 0.0
-		float newOral = oralCum - oralRemoved
-		If newOral < 0.1
-			newOral = 0.0
-			UnsetFloatValue(a, LAST_TIME_ORAL)
-			UnsetFloatValue(a, CUM_ORAL)
-		Else
-			SetFloatValue(a, CUM_ORAL, newOral)
-		EndIf
+	Mirror(a)
+	If r[1] > 0.0 && a == player
+		SendPlayerCumUpdate(r[3], true) ; keep the player's anal cum HUD in sync
 	EndIf
 
 	ApplyBellyMorphs(a)
+	log("Digestion: " + a.GetLeveledActorBase().GetName() + " oral -" + r[2] + " (anal +" + r[1] + ", absorbed " + (r[2] - r[1]) + ")")
+	If DelistIfEmpty(a)
+		return ; the last of it was absorbed
+	EndIf
 	UpdateFaction(a)
 	UpdateOralFaction(a)
 	EncumberActor(a)
-	log("Digestion: " + a.GetLeveledActorBase().GetName() + " oral -" + oralRemoved + " (anal +" + toAnal + ", absorbed " + absorbed + ")")
 EndFunction
 
 String Property TULL_ANIMATED_CREAMP = "TullAnimatedCreampie.esp" autoreadonly hidden
@@ -3713,7 +3908,11 @@ bool Function IsFFCumAllowed()
 	return sexlab.config.AllowFFCum || config.allowFFCum
 EndFunction
 
+; The vaginal + anal belly as last drawn (behind the pools while a fill ramps)
 float Function GetInflation(Actor a)
+	If UseNative()
+		return FHUNative.GetPool(a, 3)
+	EndIf
 	return GetFloatValue(a, INFLATION_AMOUNT)
 EndFunction
 
@@ -3797,9 +3996,9 @@ EndFunction
 ; 2 - Anal
 ; 3 - Oral
 int Function GetMostRecentInflationType(Actor a)
-	float vag = GetFloatValue(a, CUM_VAGINAL)
-	float an = GetFloatValue(a, CUM_ANAL)
-	float ora = GetFloatValue(a, CUM_ORAL)
+	float vag = GetVaginalCum(a)
+	float an = GetAnalCum(a)
+	float ora = GetOralCum(a)
 	
 	If an > 0.0 || vag > 0.0 || ora > 0.0
 		If vag > an
@@ -3822,9 +4021,9 @@ EndFunction
 
 int Function GetMoreInflationType(Actor a, int itype);exclude type 1: Vaginal 2: Anal 3: Oral
 
-	float vag = GetFloatValue(a, CUM_VAGINAL)
-	float an = GetFloatValue(a, CUM_ANAL)
-	float ora = GetFloatValue(a, CUM_ORAL)
+	float vag = GetVaginalCum(a)
+	float an = GetAnalCum(a)
+	float ora = GetOralCum(a)
 
 	if itype == 1
 		If an > 0.0 || ora > 0.0
@@ -3861,9 +4060,9 @@ int Function GetMoreInflationType(Actor a, int itype);exclude type 1: Vaginal 2:
 EndFunction
 
 float Function GetHoursSinceLastInflation(Actor a)
-	float an = GetFloatValue(a, LAST_TIME_ANAL)
-	float vag = GetFloatValue(a, LAST_TIME_VAG)
-	float ora = GetFloatValue(a, LAST_TIME_ORAL)
+	float an = LastFillTime(a, 2)
+	float vag = LastFillTime(a, 1)
+	float ora = LastFillTime(a, 3)
 	
 	If an > 0.0 || vag > 0.0 || ora > 0.0
 		If vag > an
@@ -3886,14 +4085,14 @@ EndFunction
 
 float Function GetHoursSinceInflation(Actor a, int type)
 	If type == 1
-		float vag = GetFloatValue(a, LAST_TIME_VAG)
+		float vag = LastFillTime(a, 1)
 		If vag > 0.0 
 			return (GameDaysPassed.GetValue() - vag) * 24
 		Else
 			return -1.0
 		EndIf
 	ElseIf type == 2
-		float an = GetFloatValue(a, LAST_TIME_ANAL)
+		float an = LastFillTime(a, 2)
 		If an > 0.0 
 			return (GameDaysPassed.GetValue() - an) * 24
 		Else
@@ -3902,7 +4101,7 @@ float Function GetHoursSinceInflation(Actor a, int type)
 	ElseIf type == 3
 		return GetHoursSinceLastInflation(a)
 	Elseif type == 4
-		float ora = GetFloatValue(a, LAST_TIME_ORAL)
+		float ora = LastFillTime(a, 3)
 		If ora > 0.0
 			return (GameDaysPassed.GetValue() - ora) * 24
 		Else

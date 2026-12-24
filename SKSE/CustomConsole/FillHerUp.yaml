@@ -4,11 +4,14 @@
 # Usage in console:  fhu status
 #                    fhu geti general.enabled
 #                    fhu setf inflation.max_inflation 8
+#                    fhu pools          (click an actor first, or it is the player)
+#                    fhu fill 2 1       (2 units, vaginal)
+#                    fhu jobs
 version: 1
 name: FillHerUp
 alias: fhu
 script: FHUTest
-help: Fill Her Up settings test harness
+help: Fill Her Up test harness (settings and engine)
 subs:
   - name: status
     func: Status
@@ -87,3 +90,36 @@ subs:
         type: String
         required: true
         help: SexLab race key, e.g. Wolves
+  - name: pools
+    func: Pools
+    help: What the DLL holds for the actor selected in the console (the player when none is)
+  - name: jobs
+    func: Jobs
+    help: The job queue - every job with its number, kind, actor and state
+  - name: fill
+    func: Fill
+    help: Queue a fill for the selected actor, as a scene would
+    args:
+      - name: amount
+        type: float
+        default: 1.0
+        help: How much
+      - name: holes
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral, added up
+  - name: expel
+    func: Expel
+    help: Queue an expulsion for the selected actor
+    args:
+      - name: amount
+        type: float
+        default: 1.0
+        help: How much
+      - name: holes
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral, added up
+  - name: heal
+    func: Heal
+    help: Free executors and actors whose job died, then list the queue

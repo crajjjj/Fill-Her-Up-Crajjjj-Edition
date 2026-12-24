@@ -1,7 +1,9 @@
 Scriptname FHUNative Hidden
-{FillHerUp.dll: the settings in SKSE\Plugins\FillHerUp\FillHerUp.toml and the race tables.
- Keys are "section.name" as in that file (general.enabled, inflation.max_inflation, ...);
- a key missing from the user's file reads as its shipped default from
+{FillHerUp.dll: the settings in SKSE\Plugins\FillHerUp\FillHerUp.toml, the race tables,
+ and the engine's books: what every actor holds and the queue of fill and expel jobs,
+ saved in the SKSE co-save.
+ Setting keys are "section.name" as in the file (general.enabled, inflation.max_inflation,
+ ...); a key missing from the user's file reads as its shipped default from
  FillHerUp.defaults.toml, and only then as the fallback passed in.}
 
 ; ---- the mod version: the one place the scripts name it ----------------------------
@@ -82,3 +84,163 @@ bool Function SetLegacyCreatureAmount(int aiIndex, float afAmount) Global Native
 ; first time is added at aiDefault.
 int Function GetEventChance(String asEventName, int aiDefault) Global Native
 bool Function SetEventChance(String asEventName, int aiChance) Global Native
+
+; ====================================================================================
+; The engine. The DLL keeps the books; sr_inflateQuest and sr_inflateThread do
+; everything the player sees and call in here for every number. Other mods keep
+; using sr_inflateQuest (QueueActor, InflateTo, GetVaginalCum, ...): these natives are
+; FHU's own and may change with any version.
+;
+; Without the DLL every native here answers 0, false, None or an empty array.
+; ====================================================================================
+
+; ---- pools -------------------------------------------------------------------------
+; What an actor holds, always 8 values:
+; [0] vaginal  [1] anal  [2] oral
+; [3] the vaginal + anal belly as last drawn (behind [0] + [1] while a fill ramps)
+; [4] [5] [6] game days of the last vaginal / anal / oral fill, 0 = no timer running
+; [7] oral cum the mouth could not hold, waiting for the scene to end
+float[] Function GetPools(Actor akActor) Global Native
+float Function GetPool(Actor akActor, int aiIndex) Global Native
+
+; Changes with every write to the actor's pools; 0 = she holds nothing
+int Function GetPoolSeq(Actor akActor) Global Native
+
+; Overwrite an actor's pools: only for handing over what a save from before 1.1.0
+; kept in StorageUtil
+Function SetPools(Actor akActor, float afVag, float afAnal, float afOral, float afShown, float afLastVag, float afLastAnal, float afLastOral, float afOverflow) Global Native
+
+Function ForgetActor(Actor akActor) Global Native
+Function ForgetAllActors() Global Native
+
+; Forgets actors whose reference is gone and who were not filled for 30 game days.
+; Returns how many.
+int Function PruneActors(float afNow) Global Native
+
+; The loaded save came with the DLL's pools. False on a save from before 1.1.0:
+; sr_inflateQuest then hands the pools over and calls MarkSaveData.
+bool Function HasSaveData() Global Native
+Function MarkSaveData() Global Native
+
+; One fill, in one step. aiMask: 1 vaginal + 2 anal + 4 oral, already settled for the
+; actor's sex. aiBelted: the same bits for holes a device blocks.
+; [0] 1 = something landed (0: blocked or empty, nothing to animate)
+; [1] [2] [3] vaginal / anal / oral before   [4] [5] [6] after
+; [7] the belly as drawn before   [8] the vaginal + anal belly to ramp to
+; [9] 1 = the whole belly is past the pool size (burst)
+float[] Function Fill(Actor akActor, int aiMask, float afAmount, int aiBelted, float afNow, float afPoolMax, float afOralMax) Global Native
+
+; After the ramp: the drawn belly catches up with the pools.
+; [0] 1 = they moved while it ran, draw the belly again
+; [1] vaginal  [2] anal  [3] oral  [4] the drawn belly
+float[] Function CommitFill(Actor akActor, float afDrawn, float afPoolMax) Global Native
+
+; Take afAmount out of hole 1 (vaginal), 2 (anal) or 3 (oral).
+; [0] 1 = that pool is empty now   [1] vaginal  [2] anal  [3] oral
+float[] Function Drain(Actor akActor, int aiHole, float afAmount) Global Native
+
+; Scene end: the oral overflow moves down into the anal pool as far as it has room.
+; [0] what was waiting  [1] what moved  [2] anal  [3] vaginal
+float[] Function ResolveOverflow(Actor akActor, float afNow, float afPoolMax) Global Native
+
+; One digestion step: afRate of the oral pool, afRatio (0..1) of it on into the anal pool.
+; [0] 1 = there was something to digest  [1] into the anal pool  [2] out of the oral pool
+; [3] anal  [4] oral
+float[] Function Digest(Actor akActor, float afRate, float afRatio, float afNow, float afPoolMax) Global Native
+
+; How much hole 1 / 2 / 3 takes to reach afTarget (<= 0: as full as it goes without
+; bursting). <= 0 = it is there already.
+float Function FillGap(Actor akActor, int aiHole, float afTarget, float afPoolMax, float afOralMax) Global Native
+
+; What happens to one actor this hour. aiPlugged: 0 none, 1 vaginal, 2 anal, 3 both.
+; aiMode: 1 = nothing is expelled on its own, + 2 = cum is absorbed instead,
+; + 4 = swallowed cum is digested. Returns the bits below.
+int Function PlanTick(Actor akActor, int aiPlugged, float afNow, float afMinHours, int aiMode, float afPoolMax, float afOralMax) Global Native
+
+int Function TICK_FERTILITY() Global
+	return 1
+EndFunction
+int Function TICK_EXPEL_VAG() Global
+	return 2
+EndFunction
+int Function TICK_ABSORB_VAG() Global
+	return 4
+EndFunction
+int Function TICK_PLUGGED_VAG() Global
+	return 8
+EndFunction
+int Function TICK_EXPEL_ANAL() Global
+	return 16
+EndFunction
+int Function TICK_ABSORB_ANAL() Global
+	return 32
+EndFunction
+int Function TICK_PLUGGED_ANAL() Global
+	return 64
+EndFunction
+int Function TICK_DIGEST_ORAL() Global
+	return 128
+EndFunction
+int Function TICK_EXPEL_ORAL() Global
+	return 256
+EndFunction
+
+; ---- jobs --------------------------------------------------------------------------
+; A job is one animated fill, expulsion or absorption of one actor. The DLL decides
+; whose turn it is: one job at a time per actor, in the order they were queued, and
+; as many at once as there are executors (the sr_inflateThread aliases).
+
+; How many executors sr_inflateQuest has. Every load.
+Function SetExecutors(int aiCount) Global Native
+
+; aiKind: 0 fill, 1 expel, 2 absorb. Returns the job's id (> 0), or the id of the
+; waiting fill it was added to; 0 = refused. abStarted = false: the job waits for
+; StartQueued. abCanWait = false: dropped if the actor is busy when its turn comes.
+int Function Enqueue(Actor akActor, int aiKind, int aiMask, float afAmount, float afTime, String asCallback, int aiAnimate, bool abCanWait, int aiHole, float afTarget, bool abStarted) Global Native
+
+; The start call for the queued jobs of one group: 0 = fills and expulsions,
+; 1 = absorptions. Returns how many it started.
+int Function StartQueued(int aiGroup) Global Native
+
+; Hand waiting jobs to free executors. Harmless to repeat.
+Function DispatchJobs() Global Native
+
+; The next executor to wake, as its index + 1; 0 = none
+int Function NextWake() Global Native
+
+; The next job that was dropped without running and still owes its callback, 0 = none.
+; Its Get... natives answer until ForgetJob.
+int Function NextDropped() Global Native
+Function ForgetJob(int aiJob) Global Native
+
+; An executor comes for its job: returns the id, 0 = nothing for it
+int Function TakeJob(int aiSlot) Global Native
+
+; The job is over, however it ended: frees its actor and its executor
+Function FinishJob(int aiSlot, int aiJob) Global Native
+
+; Reset Actors: jobs not taken yet are dropped, taken ones are marked (IsJobCancelled).
+; None = everybody's.
+int Function CancelJobs(Actor akActor) Global Native
+
+; An executor reports the job it is on (0 = none), so a job whose script is gone
+; does not hold its actor forever
+Function ReconcileSlot(int aiSlot, int aiJob) Global Native
+
+; There is no executor at this index
+Function DisableSlot(int aiSlot) Global Native
+
+Actor Function GetJobActor(int aiJob) Global Native
+String Function GetJobCallback(int aiJob) Global Native
+; [0] kind  [1] mask  [2] amount  [3] seconds  [4] animate  [5] 1 = can wait
+; [6] hole (> 0: fill it up to [7])  [7] target. Always 8 values.
+float[] Function GetJobData(int aiJob) Global Native
+bool Function IsJobCancelled(int aiJob) Global Native
+
+; A job is running on the actor, or about to
+bool Function IsActorBusy(Actor akActor) Global Native
+int Function GetJobCount() Global Native
+
+; For the console harness (FHUTest)
+String Function DescribeJobs() Global Native
+String Function DescribePools(Actor akActor) Global Native

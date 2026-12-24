@@ -177,6 +177,7 @@ namespace Papyrus
 		FHU_NATIVE(SetEventChance);
 		FHU_NATIVE(NotifyChanged);
 #undef FHU_NATIVE
+		RegisterEngine(a_vm);
 		return true;
 	}
 }

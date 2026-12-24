@@ -1,0 +1,818 @@
+// Tests of the engine core (src/core/Engine.h): the pool math against the
+// formulas the scripts ran before 1.1.0, written out here the way the Papyrus
+// read, and the job queue's promises under scripted and random use.
+
+#include "core/Engine.h"
+
+#include <algorithm>
+#include <cmath>
+#include <functional>
+#include <map>
+#include <memory>
+#include <random>
+#include <set>
+#include <string>
+#include <string_view>
+#include <vector>
+
+using namespace Core;
+
+using CheckFn = std::function<void(bool, std::string_view, std::string_view)>;
+
+namespace
+{
+	bool Near(float a_left, float a_right, float a_slack = 1e-5f)
+	{
+		return std::fabs(a_left - a_right) <= a_slack;
+	}
+
+	// ---- the 1.0.7 Papyrus, line for line -------------------------------------------
+
+	// sr_inflateThread.Inflate() up to the ramp, without a belt
+	void OldInflate(Pools& p, bool isVag, bool isAnal, bool isOral, float cum, float now, float max, float oralMax)
+	{
+		if (cum == 0.0f) {
+			return;
+		}
+		float vag = p.vag, anal = p.anal, oral = p.oral;
+		const float maxInflation = max * 1.2f;
+		float       oralAmount = 0.0f;
+		if (isOral) {
+			if (isAnal && isVag) {
+				oralAmount = cum / 3;
+				cum = cum - oralAmount;
+			} else if (isAnal || isVag) {
+				oralAmount = cum / 2;
+				cum = cum - oralAmount;
+			} else {
+				oralAmount = cum;
+			}
+			oralAmount = oralAmount * 0.75f;
+		}
+		if (isAnal && isVag) {
+			cum /= 2;
+		}
+		float analToOral = 0.0f;
+		if (isAnal) {
+			anal += cum;
+			if ((anal + vag) > maxInflation) {
+				analToOral = (anal + vag) - maxInflation;
+				anal = maxInflation - vag;
+			}
+			p.lastAnal = now;
+			p.anal = anal;
+		}
+		if (isVag) {
+			vag += cum;
+			if ((anal + vag) > maxInflation) {
+				vag = maxInflation - anal;
+			}
+			p.lastVag = now;
+			p.vag = vag;
+		}
+		if (isOral || analToOral > 0) {
+			if (isOral) {
+				oral += oralAmount;
+			}
+			oral += analToOral;
+			if (oral > oralMax) {
+				p.overflow += oral - oralMax;
+				oral = oralMax;
+			}
+			p.lastOral = now;
+			p.oral = oral;
+		}
+	}
+
+	// sr_inflateQuest.FillGap
+	float OldFillGap(const Pools& p, int h, float targetLevel, float max, float oralMax)
+	{
+		float current = p.oral;
+		float limit = oralMax - 0.01f;
+		if (h == 1) {
+			current = p.vag;
+			limit = max * 1.2f - p.anal;
+		} else if (h == 2) {
+			current = p.anal;
+			limit = max * 1.2f - p.vag;
+		}
+		float full = max - p.vag - p.anal - p.oral + current - 0.01f;
+		if (full > limit) {
+			full = limit;
+		}
+		if (targetLevel <= 0.0f) {
+			targetLevel = full;
+		} else if (targetLevel > limit) {
+			targetLevel = limit;
+		}
+		float amount = targetLevel - current;
+		if (h == 3) {
+			amount /= 0.75f;
+		}
+		return amount;
+	}
+
+	// sr_inflateQuest.DigestOral
+	void OldDigest(Pools& p, float rate, float ratio, float now, float max)
+	{
+		float oral = p.oral;
+		if (oral <= 0.0f) {
+			return;
+		}
+		float digest = rate;
+		if (digest > oral) {
+			digest = oral;
+		}
+		float       toAnal = digest * ratio;
+		const float absorbed = digest - toAnal;
+		float       room = max - p.anal - p.vag;
+		if (room < 0.0f) {
+			room = 0.0f;
+		}
+		if (toAnal > room) {
+			toAnal = room;
+		}
+		if (toAnal > 0.0f) {
+			p.anal += toAnal;
+			p.shown = p.anal + p.vag;
+			if (p.lastAnal <= 0.0f) {
+				p.lastAnal = now;
+			}
+		}
+		const float removed = absorbed + toAnal;
+		if (removed > 0.0f) {
+			const float left = oral - removed;
+			if (left < 0.1f) {
+				p.oral = 0.0f;
+				p.lastOral = 0.0f;
+			} else {
+				p.oral = left;
+			}
+		}
+	}
+
+	bool SamePools(const Pools& a, const Pools& b)
+	{
+		return a.vag == b.vag && a.anal == b.anal && a.oral == b.oral && a.overflow == b.overflow &&
+		       a.lastVag == b.lastVag && a.lastAnal == b.lastAnal && a.lastOral == b.lastOral && a.shown == b.shown;
+	}
+
+	std::string Show(const Pools& p)
+	{
+		return "v " + std::to_string(p.vag) + " a " + std::to_string(p.anal) + " o " + std::to_string(p.oral) +
+		       " over " + std::to_string(p.overflow) + " shown " + std::to_string(p.shown);
+	}
+
+	void PoolMath(const CheckFn& Check)
+	{
+		const float max = 6.0f, oralMax = 3.0f, cap = max * kBurstMult;
+
+		// a plain vaginal fill
+		{
+			Pools p;
+			const auto r = Fill(p, kVaginal, 2.0f, 0, 10.0f, max, oralMax);
+			Check(r.changed && p.vag == 2.0f && p.anal == 0.0f && p.oral == 0.0f, "vaginal fill lands in the vaginal pool", Show(p));
+			Check(p.lastVag == 10.0f && p.lastAnal == 0.0f, "only the filled hole's timer starts", "");
+			Check(p.shown == 0.0f && r.target == 2.0f && !r.bursting, "the drawn belly waits for the ramp", "");
+			Check(!CommitFill(p, r.target, max) && p.shown == 2.0f, "commit moves the drawn belly up", "");
+		}
+		// all three holes: a third up, the rest halved
+		{
+			Pools p;
+			Fill(p, kVaginal | kAnal | kOral, 3.0f, 0, 1.0f, max, oralMax);
+			Check(Near(p.vag, 1.0f) && Near(p.anal, 1.0f) && Near(p.oral, 0.75f), "a fill of all three holes is split in thirds", Show(p));
+		}
+		// anal past the burst zone backs up into the mouth, and past that into the overflow
+		{
+			Pools p;
+			p.vag = 3.0f;
+			p.anal = 4.0f;
+			const auto r = Fill(p, kAnal, 2.0f, 0, 1.0f, max, oralMax);
+			Check(Near(p.anal, cap - 3.0f) && Near(p.oral, 3.0f + 4.0f + 2.0f - cap), "anal cum past the burst zone backs up", Show(p));
+			Check(r.bursting && Near(r.target, cap), "that belly is bursting", "");
+			Pools q;
+			q.vag = 3.0f;
+			q.anal = 4.0f;
+			q.oral = 2.5f;
+			Fill(q, kAnal, 4.0f, 0, 1.0f, max, oralMax);
+			Check(q.oral == oralMax && Near(q.overflow, 2.5f + (3.0f + 8.0f - cap) - oralMax), "what the mouth cannot hold waits as overflow", Show(q));
+		}
+		// a vaginal fill at the cap is cut off, not moved
+		{
+			Pools p;
+			p.anal = 5.0f;
+			Fill(p, kVaginal, 5.0f, 0, 1.0f, max, oralMax);
+			Check(Near(p.vag, cap - 5.0f) && p.oral == 0.0f && p.overflow == 0.0f, "vaginal cum past the burst zone is lost", Show(p));
+		}
+		// belts
+		{
+			Pools p;
+			auto  r = Fill(p, kAnal, 2.0f, kAnal, 1.0f, max, oralMax);
+			Check(!r.changed && p.Empty() && p.lastAnal == 0.0f, "a belted hole takes nothing", Show(p));
+			r = Fill(p, kVaginal | kAnal, 2.0f, kVaginal, 1.0f, max, oralMax);
+			Check(r.changed && Near(p.anal, 1.0f) && p.vag == 0.0f, "the open hole still takes its half", Show(p));
+			Pools q;
+			r = Fill(q, kVaginal | kAnal | kOral, 3.0f, kVaginal | kAnal, 1.0f, max, oralMax);
+			Check(r.changed && q.vag == 0.0f && q.anal == 0.0f && Near(q.oral, 0.75f), "fully belted, the oral share still lands", Show(q));
+			Pools z;
+			r = Fill(z, kVaginal, 0.0f, 0, 1.0f, max, oralMax);
+			Check(!r.changed && z.Empty(), "a fill of nothing changes nothing", "");
+		}
+		// the pool size was lowered under what she holds: nothing goes negative
+		{
+			Pools p;
+			p.vag = 9.0f;
+			p.anal = 1.0f;
+			Fill(p, kAnal, 1.0f, 0, 1.0f, max, oralMax);
+			Check(p.anal == 0.0f && p.vag == 9.0f && p.oral >= 0.0f, "an over-full belly never drives a pool below zero", Show(p));
+			Pools q;
+			q.anal = 9.0f;
+			Fill(q, kVaginal, 1.0f, 0, 1.0f, max, oralMax);
+			Check(q.vag == 0.0f, "the same for the vaginal pool", Show(q));
+		}
+
+		// against the old script over random states inside the limits
+		std::mt19937                          rng{ 20261224 };
+		std::uniform_real_distribution<float> unit{ 0.0f, 1.0f };
+		int                                   mismatches = 0;
+		std::string                           first;
+		for (int i = 0; i < 20000; ++i) {
+			Pools p;
+			p.vag = unit(rng) * cap;
+			p.anal = unit(rng) * (cap - p.vag);
+			p.oral = unit(rng) * oralMax;
+			p.overflow = unit(rng) < 0.2f ? unit(rng) : 0.0f;
+			p.shown = p.vag + p.anal;
+			const int   mask = 1 + static_cast<int>(unit(rng) * 6.999f);
+			const float amount = unit(rng) < 0.05f ? 0.0f : unit(rng) * 10.0f;
+			const float now = 1.0f + unit(rng) * 100.0f;
+			Pools       old = p;
+			OldInflate(old, mask & kVaginal, mask & kAnal, mask & kOral, amount, now, max, oralMax);
+			Fill(p, mask, amount, 0, now, max, oralMax);
+			if (!SamePools(p, old)) {
+				if (mismatches++ == 0) {
+					first = "mask " + std::to_string(mask) + " amount " + std::to_string(amount) + ": " + Show(p) + " / old " + Show(old);
+				}
+			}
+			const bool inside = p.vag >= 0.0f && p.anal >= 0.0f && p.oral >= 0.0f && p.overflow >= 0.0f &&
+			                    p.vag + p.anal <= cap + 1e-4f && p.oral <= oralMax;
+			if (!inside && mismatches++ == 0) {
+				first = "outside the limits: " + Show(p);
+			}
+		}
+		Check(mismatches == 0, "20000 random fills match the old script and stay inside the limits", first);
+
+		// draining
+		{
+			Pools p;
+			p.vag = 1.0f;
+			p.anal = 2.0f;
+			p.oral = 1.0f;
+			p.shown = 3.0f;
+			p.lastVag = p.lastAnal = p.lastOral = 5.0f;
+			Check(!Drain(p, 2, 0.6f) && Near(p.anal, 1.4f) && Near(p.shown, 2.4f) && p.lastAnal == 5.0f, "an anal drain takes its amount", Show(p));
+			Check(Drain(p, 1, 0.95f) && p.vag == 0.0f && p.lastVag == 0.0f && Near(p.shown, 1.4f), "under 0.1 the pool is empty and its timer stops", Show(p));
+			Check(!Drain(p, 3, 0.4f) && Near(p.oral, 0.6f) && Near(p.shown, 1.4f), "an oral drain leaves the drawn belly alone", Show(p));
+			Check(Drain(p, 2, 50.0f) && p.anal == 0.0f && p.shown == 0.0f, "the last belly pool empties the drawn belly", Show(p));
+			Check(Drain(p, 3, 50.0f) && p.Empty(), "all three out: she holds nothing", Show(p));
+		}
+
+		// the overflow at scene end
+		{
+			Pools p;
+			p.vag = 2.0f;
+			p.anal = 1.0f;
+			p.overflow = 1.5f;
+			auto r = ResolveOverflow(p, 7.0f, max);
+			Check(Near(r.pending, 1.5f) && Near(r.moved, 1.5f) && Near(p.anal, 2.5f) && Near(p.shown, 4.5f) && p.lastAnal == 7.0f && p.overflow == 0.0f,
+				"overflow moves down into the anal pool", Show(p));
+			p.overflow = 9.0f;
+			r = ResolveOverflow(p, 8.0f, max);
+			Check(Near(r.moved, cap - 4.5f) && Near(p.anal + p.vag, cap) && p.overflow == 0.0f, "only as much as the burst zone has room for", Show(p));
+			p.overflow = 1.0f;
+			r = ResolveOverflow(p, 9.0f, max);
+			Check(r.moved == 0.0f && Near(r.pending, 1.0f) && p.overflow == 0.0f && p.lastAnal == 8.0f, "a full belly loses the overflow", Show(p));
+			r = ResolveOverflow(p, 9.0f, max);
+			Check(r.pending == 0.0f && r.moved == 0.0f, "nothing waiting, nothing done", "");
+		}
+
+		// digestion and the fill gap against the old script
+		int         digestMismatch = 0, gapMismatch = 0;
+		std::string firstDigest, firstGap;
+		for (int i = 0; i < 20000; ++i) {
+			Pools p;
+			p.vag = unit(rng) * cap;
+			p.anal = unit(rng) * (cap - p.vag);
+			p.oral = unit(rng) < 0.1f ? 0.0f : unit(rng) * oralMax;
+			p.shown = p.vag + p.anal;
+			p.lastAnal = unit(rng) < 0.5f ? 0.0f : 3.0f;
+			p.lastOral = 2.0f;
+			const float rate = unit(rng) * 1.5f, ratio = unit(rng), now = 50.0f;
+			Pools       old = p;
+			OldDigest(old, rate, ratio, now, max);
+			Digest(p, rate, ratio, now, max);
+			if (!SamePools(p, old) && digestMismatch++ == 0) {
+				firstDigest = Show(p) + " / old " + Show(old);
+			}
+			const int   hole = 1 + i % 3;
+			const float target = unit(rng) < 0.3f ? -1.0f : unit(rng) * 9.0f;
+			const float gap = FillGap(old, hole, target, max, oralMax);
+			if (gap != OldFillGap(old, hole, target, max, oralMax) && gapMismatch++ == 0) {
+				firstGap = "hole " + std::to_string(hole) + " target " + std::to_string(target);
+			}
+		}
+		Check(digestMismatch == 0, "20000 random digestion steps match the old script", firstDigest);
+		Check(gapMismatch == 0, "20000 random fill gaps match the old script", firstGap);
+		{
+			Pools p;
+			p.oral = 1.0f;
+			p.vag = 3.5f;
+			p.anal = 2.5f;  // the belly pools are at the pool size: no room
+			p.lastOral = 1.0f;
+			const auto r = Digest(p, 0.4f, 1.0f, 9.0f, max);
+			Check(r.done && r.toAnal == 0.0f && r.removed == 0.0f && p.oral == 1.0f, "with the gut full and nothing absorbed, digestion stalls", Show(p));
+			// a fill to "full" then a fill of the gap must not burst
+			Pools q;
+			q.anal = 2.0f;
+			q.oral = 1.0f;
+			const float gap = FillGap(q, 1, -1.0f, max, oralMax);
+			const auto  f = Fill(q, kVaginal, gap, 0, 1.0f, max, oralMax);
+			Check(gap > 0.0f && !f.bursting && Near(q.vag + q.anal + q.oral, max - 0.01f, 1e-4f), "a fill to full stops just short of bursting", Show(q));
+		}
+	}
+
+	// rolls handed out in order, 99 after they run out (99 fails every chance)
+	std::function<int()> Rolls(std::vector<int> a_rolls, int* a_used = nullptr)
+	{
+		auto state = std::make_shared<std::pair<std::vector<int>, std::size_t>>(std::move(a_rolls), 0);
+		return [state, a_used]() {
+			if (a_used) {
+				++*a_used;
+			}
+			return state->second < state->first.size() ? state->first[state->second++] : 99;
+		};
+	}
+
+	void Tick(const CheckFn& Check)
+	{
+		TickRules rules;
+		rules.minHours = 6.0f;
+		rules.poolMax = 6.0f;
+		rules.oralMax = 3.0f;
+
+		Pools p;
+		p.vag = 3.0f;
+		p.shown = 3.0f;
+		p.lastVag = 10.0f;
+
+		Check(PlanTick(p, 0, 10.0f + 5.0f / 24.0f, rules, Rolls({ 0 })) == 0, "nothing leaves before the minimum time", "");
+		// 3 of 6 held = 50 percent + 33 = a chance of 83
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 82 })) == (kTickFertility | kTickExpelVag), "due and the roll passes: expelled", "");
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 83 })) == kTickFertility, "due and the roll fails: only the fertility chance", "");
+		Check(PlanTick(p, 1, 11.0f, rules, Rolls({ 0, 24 })) == (kTickFertility | kTickPluggedVag), "plugged: the notice instead", "");
+		Check(PlanTick(p, 3, 11.0f, rules, Rolls({ 0, 25 })) == kTickFertility, "plugged and the notice roll fails: silence", "");
+		Check(PlanTick(p, 2, 11.0f, rules, Rolls({ 0 })) == (kTickFertility | kTickExpelVag), "an anal plug does not hold vaginal cum", "");
+
+		rules.noDeflation = true;
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 0 })) == kTickFertility, "no deflation and no absorbing: it stays", "");
+		rules.absorb = true;
+		int used = 0;
+		Check(PlanTick(p, 0, 10.0f, rules, Rolls({}, &used)) == (kTickFertility | kTickAbsorbVag) && used == 0,
+			"absorbing needs neither the minimum time nor a roll", "");
+		rules.noDeflation = false;  // absorb alone is not absorb mode
+		Check(PlanTick(p, 0, 10.0f, rules, Rolls({ 0 })) == 0, "absorb without no-deflation changes nothing", "");
+		rules.absorb = false;
+
+		// both belly pools due: one of them, by a coin
+		p.anal = 2.0f;
+		p.shown = 5.0f;
+		p.lastAnal = 10.0f;
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 49, 0 })) == (kTickFertility | kTickExpelVag), "both due, the coin picks the vaginal pool", "");
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 50, 0 })) == kTickExpelAnal, "or the anal pool", "");
+		Check(PlanTick(p, 2, 11.0f, rules, Rolls({ 50, 0 })) == (kTickFertility | kTickExpelVag), "an anal plug sends the turn to the vaginal pool", "");
+
+		// the mouth waits behind the belly unless it digests
+		p.oral = 1.0f;
+		p.lastOral = 10.0f;
+		Check((PlanTick(p, 0, 11.0f, rules, Rolls({ 0, 0, 0 })) & (kTickExpelOral | kTickDigestOral)) == 0, "the mouth waits while a belly pool is due", "");
+		rules.digest = true;
+		Check(PlanTick(p, 0, 11.0f, rules, Rolls({ 0, 0, 0 })) == (kTickFertility | kTickExpelVag | kTickDigestOral), "digestion does not wait", "");
+		rules.digest = false;
+		Pools o;
+		o.oral = 1.5f;
+		o.lastOral = 10.0f;
+		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 82 })) == kTickExpelOral, "the mouth alone: thrown up, at its own chance", "");
+		rules.noDeflation = true;
+		rules.absorb = true;
+		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 0 })) == 0, "absorbing never takes the mouth pool", "");
+		rules.digest = true;
+		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 0 })) == kTickDigestOral, "digestion works with no deflation too", "");
+
+		// a full belly is capped at 90
+		Pools full;
+		full.vag = 7.0f;
+		full.shown = 7.0f;
+		full.lastVag = 1.0f;
+		TickRules plain;
+		plain.poolMax = 6.0f;
+		plain.oralMax = 3.0f;
+		Check(PlanTick(full, 0, 11.0f, plain, Rolls({ 89 })) != kTickFertility && PlanTick(full, 0, 11.0f, plain, Rolls({ 90 })) == kTickFertility,
+			"the chance never passes 90", "");
+	}
+
+	void Store(const CheckFn& Check)
+	{
+		PoolStore store;
+		Check(store.Seq(5) == 0 && store.Get(5).Empty() && !store.Has(5), "an unknown actor holds nothing", "");
+		store.Change(5, [](Pools& p) { p.vag = 2.0f; });
+		const auto seq = store.Seq(5);
+		Check(store.Has(5) && seq != 0 && store.Get(5).vag == 2.0f, "a change is kept", "");
+		store.Change(5, [](Pools& p) { p.anal = 1.0f; });
+		Check(store.Seq(5) != seq, "every change moves the sequence number", "");
+		store.Change(6, [](Pools& p) { p.oral = 1.0f; p.lastOral = 3.0f; });
+		const bool emptied = store.Change(5, [](Pools& p) {
+			Drain(p, 1, 9.0f);
+			return Drain(p, 2, 9.0f);
+		});
+		Check(emptied && !store.Has(5) && store.Seq(5) == 0 && store.Size() == 1, "an emptied actor leaves the store", "");
+
+		store.Change(0x14, [](Pools& p) { p.vag = 1.25f; p.shown = 1.25f; p.lastVag = 2.5f; p.overflow = 0.5f; });
+		store.Change(0xFF000123, [](Pools& p) { p.anal = 3.0f; });
+		std::vector<std::uint8_t> bytes;
+		store.Save(bytes);
+
+		PoolStore loaded;
+		// the plugin at index 0 moved, the temporary reference is gone
+		const bool ok = loaded.Load(bytes, [](ActorId a_id) -> ActorId {
+			return a_id == 0xFF000123 ? 0 : (a_id == 6 ? 0x0A000006 : a_id);
+		});
+		Check(ok && loaded.Size() == 2 && !loaded.Has(0xFF000123), "a form that is gone is dropped on load", "");
+		Check(loaded.Get(0x0A000006).oral == 1.0f && loaded.Get(0x0A000006).lastOral == 3.0f, "a moved form keeps its pools under its new id", "");
+		const Pools player = loaded.Get(0x14);
+		Check(player.vag == 1.25f && player.shown == 1.25f && player.lastVag == 2.5f && player.overflow == 0.5f, "every field survives the round trip", "");
+
+		bytes.resize(bytes.size() - 3);
+		Check(!loaded.Load(bytes, nullptr) && loaded.Size() == 0, "a cut-off record loads nothing", "");
+		Check(!loaded.Load({}, nullptr), "an empty record is refused", "");
+	}
+
+	JobSpec Spec(ActorId a_actor, JobKind a_kind, bool a_canWait, std::string a_callback = {}, float a_amount = 1.0f, int a_mask = kVaginal)
+	{
+		JobSpec spec;
+		spec.actor = a_actor;
+		spec.kind = a_kind;
+		spec.mask = a_mask;
+		spec.amount = a_amount;
+		spec.time = 3.0f;
+		spec.canWait = a_canWait;
+		spec.callback = std::move(a_callback);
+		return spec;
+	}
+
+	std::vector<int> Wakes(JobQueue& a_queue)
+	{
+		std::vector<int> wakes;
+		for (int slot = a_queue.NextWake(); slot >= 0; slot = a_queue.NextWake()) {
+			wakes.push_back(slot);
+		}
+		return wakes;
+	}
+
+	void Queue(const CheckFn& Check)
+	{
+		const ActorId A = 0x14, B = 0x20;
+		std::uint64_t now = 1'000'000;
+
+		// one job, start to finish
+		{
+			JobQueue q;
+			q.SetExecutors(2);
+			const auto id = q.Enqueue(Spec(A, JobKind::kFill, true), false, now);
+			Check(id != 0 && q.Find(id)->state == JobState::kQueued && Wakes(q).empty(), "a queued job waits for its start call", "");
+			Check(q.StartQueued(1, now) == 0 && q.Find(id)->state == JobState::kQueued, "the absorption start does not start a fill", "");
+			Check(q.StartQueued(0, now) == 1 && q.Find(id)->state == JobState::kAssigned && Wakes(q) == std::vector<int>{ 0 }, "the start call hands it to an executor", "");
+			Check(q.IsBusy(A) && !q.IsBusy(B), "its actor is taken", "");
+			Check(q.TakeJob(1, now) == 0 && q.TakeJob(0, now) == id && q.TakeJob(0, now) == 0, "only its executor takes it, and only once", "");
+			q.FinishJob(0, id, now);
+			Check(q.Size() == 0 && !q.IsBusy(A), "finishing frees the actor", "");
+		}
+		// two jobs for one actor run in order; another actor's job does not wait
+		{
+			JobQueue q;
+			q.SetExecutors(3);
+			const auto first = q.Enqueue(Spec(A, JobKind::kFill, true, "cb.one"), true, now);
+			const auto second = q.Enqueue(Spec(A, JobKind::kExpel, true, "cb.two"), true, now);
+			const auto other = q.Enqueue(Spec(B, JobKind::kFill, true), true, now);
+			Check(q.Find(first)->state == JobState::kAssigned && q.Find(second)->state == JobState::kReady && q.Find(other)->state == JobState::kAssigned,
+				"the second job for her waits, the other actor's does not", "");
+			q.TakeJob(q.Find(first)->slot, now);
+			q.FinishJob(q.Find(first)->slot, first, now);
+			Check(q.Find(second) && q.Find(second)->state == JobState::kAssigned, "her next job gets its turn when the first ends", "");
+		}
+		// a job that cannot wait is dropped at a busy actor; its callback is still owed
+		{
+			JobQueue q;
+			q.SetExecutors(3);
+			const auto running = q.Enqueue(Spec(A, JobKind::kFill, true), true, now);
+			const auto silent = q.Enqueue(Spec(A, JobKind::kExpel, false), true, now);
+			Check(q.Find(silent) == nullptr, "a plain expulsion at a busy actor is forgotten", "");
+			const auto owed = q.Enqueue(Spec(A, JobKind::kExpel, false, "cb.owed"), true, now);
+			Check(q.Find(owed) && q.Find(owed)->state == JobState::kDropped, "one with a callback is kept for it", "");
+			Check(q.NextDropped(now) == owed && q.NextDropped(now) == 0 && q.Find(owed)->callback == "cb.owed", "and reported once", "");
+			q.Forget(owed);
+			Check(q.Find(owed) == nullptr && q.Find(running) != nullptr, "then forgotten", "");
+		}
+		// fills sent faster than they play join the one that waits
+		{
+			JobQueue q;
+			q.SetExecutors(3);
+			q.Enqueue(Spec(A, JobKind::kFill, true, "cb", 1.0f), true, now);  // runs
+			const auto waiting = q.Enqueue(Spec(A, JobKind::kFill, true, "cb", 1.0f), true, now);
+			const auto joined = q.Enqueue(Spec(A, JobKind::kFill, true, "CB", 0.5f), true, now);
+			Check(joined == waiting && Near(q.Find(waiting)->amount, 1.5f) && q.Size() == 2, "a fill of the same kind joins the waiting one", "");
+			const auto otherHole = q.Enqueue(Spec(A, JobKind::kFill, true, "cb", 1.0f, kAnal), true, now);
+			const auto otherCallback = q.Enqueue(Spec(A, JobKind::kFill, true, "cb2", 1.0f), true, now);
+			JobSpec    toTarget = Spec(A, JobKind::kFill, true, "cb", 1.0f);
+			toTarget.hole = 1;
+			const auto targeted = q.Enqueue(toTarget, true, now);
+			Check(otherHole != waiting && otherCallback != waiting && targeted != waiting && q.Size() == 5, "another hole, callback or a fill to a target does not", "");
+			const auto notStarted = q.Enqueue(Spec(B, JobKind::kFill, true, "cb"), false, now);
+			const auto notStarted2 = q.Enqueue(Spec(B, JobKind::kFill, true, "cb"), false, now);
+			Check(notStarted != notStarted2, "two jobs set up before their start call stay two (two callbacks are owed)", "");
+		}
+		// a job nobody starts is forgotten, and a late start call does not run it
+		{
+			JobQueue q;
+			q.SetExecutors(2);
+			const auto stale = q.Enqueue(Spec(A, JobKind::kFill, true, "cb"), false, now);
+			const auto fresh = q.Enqueue(Spec(B, JobKind::kFill, true), false, now + JobQueue::kStartTimeoutMs);
+			Check(q.StartQueued(0, now + JobQueue::kStartTimeoutMs + 1) == 1, "a start call that comes too late for one job starts the other", "");
+			Check(q.Find(stale) == nullptr && q.Find(fresh)->state == JobState::kAssigned, "the stale one is gone", "");
+		}
+		// more jobs than executors
+		{
+			JobQueue q;
+			q.SetExecutors(2);
+			std::vector<std::uint32_t> ids;
+			for (ActorId actor = 1; actor <= 5; ++actor) {
+				ids.push_back(q.Enqueue(Spec(actor, JobKind::kExpel, false), true, now));
+			}
+			int assigned = 0, ready = 0;
+			for (const auto id : ids) {
+				assigned += q.Find(id)->state == JobState::kAssigned;
+				ready += q.Find(id)->state == JobState::kReady;
+			}
+			Check(assigned == 2 && ready == 3, "jobs past the executors wait, even ones that cannot wait for an actor", "");
+			Check(Wakes(q) == (std::vector<int>{ 0, 1 }), "each executor is woken once", "");
+			q.TakeJob(0, now);
+			q.FinishJob(0, ids[0], now);
+			Check(q.Find(ids[2])->state == JobState::kAssigned && q.Find(ids[2])->slot == 0 && Wakes(q) == std::vector<int>{ 0 }, "a freed executor gets the next one", "");
+		}
+		// an executor that does not come is woken again; one that does not exist is skipped
+		{
+			JobQueue q;
+			q.SetExecutors(2);
+			const auto id = q.Enqueue(Spec(A, JobKind::kFill, true), true, now);
+			Wakes(q);
+			q.Dispatch(now + JobQueue::kRewakeMs);
+			Check(Wakes(q).empty(), "not woken again right away", "");
+			q.Dispatch(now + JobQueue::kRewakeMs + 1);
+			Check(Wakes(q) == std::vector<int>{ 0 }, "woken again after a while", "");
+			q.DisableSlot(0, now);
+			Check(q.Find(id)->state == JobState::kAssigned && q.Find(id)->slot == 1, "a missing executor's job moves to the next one", "");
+			q.DisableSlot(1, now);
+			Check(q.Find(id)->state == JobState::kReady, "with none left it waits", "");
+			q.SetExecutors(2);
+			q.Dispatch(now);
+			Check(q.Find(id)->state == JobState::kAssigned, "until the executors are counted again", "");
+		}
+		// Reset Actors
+		{
+			JobQueue q;
+			q.SetExecutors(1);
+			const auto taken = q.Enqueue(Spec(A, JobKind::kFill, true, "cb"), true, now);
+			q.TakeJob(0, now);
+			const auto waiting = q.Enqueue(Spec(A, JobKind::kFill, true, "cb", 1.0f, kAnal), true, now);
+			const auto elsewhere = q.Enqueue(Spec(B, JobKind::kFill, true, "cb"), true, now);
+			Check(q.Cancel(A, now) == 2, "cancel reaches both of her jobs", "");
+			Check(q.Find(taken)->cancelRequested && q.Find(taken)->state == JobState::kRunning, "the taken one is only marked", "");
+			Check(q.Find(waiting)->state == JobState::kDropped && q.Find(elsewhere)->state == JobState::kReady, "the waiting one is dropped, the other actor's is not", "");
+			Check(q.Cancel(0, now) == 2 && q.Find(elsewhere)->state == JobState::kDropped, "cancel for everybody", "");
+		}
+		// a job whose script is gone
+		{
+			JobQueue q;
+			q.SetExecutors(1);
+			const auto lost = q.Enqueue(Spec(A, JobKind::kFill, true), true, now);
+			q.TakeJob(0, now);
+			const auto next = q.Enqueue(Spec(A, JobKind::kFill, true, "", 1.0f, kAnal), true, now);
+			q.Reconcile(0, lost, now);
+			q.Reconcile(0, 0, now + 1);
+			Check(q.Find(lost) != nullptr, "one denial is not proof", "");
+			q.Reconcile(0, lost, now + 2);
+			q.Reconcile(0, 0, now + 3);
+			q.Reconcile(0, 0, now + JobQueue::kOrphanMs);
+			Check(q.Find(lost) != nullptr, "an executor that confirmed it in between starts the count over", "");
+			q.Reconcile(0, 0, now + 3 + JobQueue::kOrphanMs);
+			Check(q.Find(lost) == nullptr && q.Find(next)->state == JobState::kAssigned, "denied twice, long enough apart: removed, and the next job runs", "");
+		}
+		// saved and loaded
+		{
+			JobQueue q;
+			q.SetExecutors(2);
+			JobSpec spec = Spec(A, JobKind::kFill, true, "some.callback", 2.5f, kVaginal | kOral);
+			spec.time = 4.0f;
+			spec.animate = -2;
+			spec.hole = 2;
+			spec.target = 3.5f;
+			const auto running = q.Enqueue(spec, true, now);
+			q.TakeJob(0, now);
+			const auto assigned = q.Enqueue(Spec(B, JobKind::kAbsorb, false), true, now);
+			const auto ready = q.Enqueue(Spec(A, JobKind::kExpel, true, "cb"), true, now);
+			const auto queued = q.Enqueue(Spec(0x30, JobKind::kExpel, false), false, now);
+			const auto gone = q.Enqueue(Spec(0xFF000001, JobKind::kFill, true), false, now);
+			Wakes(q);
+			std::vector<std::uint8_t> bytes;
+			q.Save(bytes);
+
+			JobQueue loaded;
+			loaded.SetExecutors(2);
+			const std::uint64_t later = now + 500'000;
+			Check(loaded.Load(bytes, [](ActorId a_id) -> ActorId { return a_id == 0xFF000001 ? 0 : a_id; }, later), "the queue loads", "");
+			Check(loaded.Size() == 4 && loaded.Find(gone) == nullptr, "a job for a form that is gone is dropped", "");
+			const Job* job = loaded.Find(running);
+			Check(job && job->state == JobState::kRunning && job->slot == 0 && job->actor == A && job->kind == JobKind::kFill &&
+					  job->mask == (kVaginal | kOral) && job->amount == 2.5f && job->time == 4.0f && job->animate == -2 && job->canWait &&
+					  job->hole == 2 && job->target == 3.5f && job->callback == "some.callback",
+				"a running job keeps every field and its executor", "");
+			Check(loaded.Find(assigned)->state == JobState::kAssigned && loaded.Find(ready)->state == JobState::kReady && loaded.Find(queued)->state == JobState::kQueued,
+				"the others keep their place", "");
+			loaded.Dispatch(later);
+			Check(Wakes(loaded) == std::vector<int>{ 1 }, "an assigned job's executor is woken again after a load", "");
+			Check(loaded.StartQueued(0, later + 1000) == 1, "a job queued before the save still gets its start call after it", "");
+			const auto fresh = loaded.Enqueue(Spec(0x40, JobKind::kFill, true), false, later);
+			Check(fresh > queued && fresh > gone, "new ids go on after the saved ones", "");
+
+			bytes.resize(bytes.size() / 2);
+			Check(!loaded.Load(bytes, nullptr, later) && loaded.Size() == 0, "a cut-off record loads nothing", "");
+		}
+	}
+
+	// Random use: scripts queue, start, take, finish and cancel in any order, as
+	// they do when several scenes end at once. Whatever the order, an actor has
+	// one job at a time, an executor has one job at a time, and every job ends
+	// exactly once: finished by its executor, reported as dropped, or forgotten
+	// because it was never started or nobody waited for it.
+	void QueueInvariants(const CheckFn& Check)
+	{
+		std::mt19937 rng{ 7 };
+		const auto   pick = [&](int a_count) { return static_cast<int>(rng() % static_cast<unsigned>(a_count)); };
+		std::string  broken;
+		const auto   fail = [&](std::string a_what) {
+			if (broken.empty()) {
+				broken = std::move(a_what);
+			}
+		};
+
+		for (int round = 0; round < 200 && broken.empty(); ++round) {
+			JobQueue q;
+			q.SetExecutors(1 + pick(4));
+			std::uint64_t                    now = 5'000'000;
+			std::map<int, std::uint32_t>     running;   // executor -> the job its script is on
+			std::set<std::uint32_t>          ended;     // finished or reported
+			std::vector<int>                 pendingWakes;
+
+			const auto verify = [&]() {
+				std::map<ActorId, int> perActor;
+				std::map<int, int>     perSlot;
+				for (const Job& job : q.Jobs()) {
+					if (job.state == JobState::kAssigned || job.state == JobState::kRunning) {
+						if (++perActor[job.actor] > 1) {
+							fail("two jobs on one actor");
+						}
+						if (++perSlot[job.slot] > 1) {
+							fail("two jobs on one executor");
+						}
+						if (job.slot < 0 || job.slot >= q.Executors()) {
+							fail("a job on an executor that does not exist");
+						}
+					}
+					if (ended.contains(job.id) && job.state != JobState::kReported) {
+						fail("a job that ended is still in the queue");
+					}
+				}
+			};
+			const auto drain = [&]() {
+				for (int slot = q.NextWake(); slot >= 0; slot = q.NextWake()) {
+					pendingWakes.push_back(slot);
+				}
+				for (auto id = q.NextDropped(now); id != 0; id = q.NextDropped(now)) {
+					if (!ended.insert(id).second) {
+						fail("a job reported twice");
+					}
+					if (q.Find(id)->callback.empty()) {
+						fail("a dropped job without a callback was reported");
+					}
+					q.Forget(id);
+				}
+			};
+
+			for (int step = 0; step < 400 && broken.empty(); ++step) {
+				now += static_cast<std::uint64_t>(pick(600));
+				switch (pick(8)) {
+				case 0:
+				case 1: {  // a script queues a job
+					JobSpec spec = Spec(1 + pick(4), static_cast<JobKind>(pick(3)), pick(2) == 0, pick(2) == 0 ? "cb" : "", 1.0f, 1 + pick(3));
+					if (q.Enqueue(spec, pick(4) == 0, now) == 0) {
+						fail("a job was refused");
+					}
+					break;
+				}
+				case 2:
+					q.StartQueued(pick(2), now);
+					break;
+				case 3:
+				case 4: {  // an executor wakes
+					if (pendingWakes.empty()) {
+						break;
+					}
+					const int index = pick(static_cast<int>(pendingWakes.size()));
+					const int slot = pendingWakes[index];
+					pendingWakes.erase(pendingWakes.begin() + index);
+					if (running.contains(slot)) {
+						break;  // busy: its script ignores the wake
+					}
+					if (const auto id = q.TakeJob(slot, now)) {
+						running[slot] = id;
+					}
+					break;
+				}
+				case 5: {  // a running job ends
+					if (running.empty()) {
+						break;
+					}
+					auto it = running.begin();
+					std::advance(it, pick(static_cast<int>(running.size())));
+					if (!ended.insert(it->second).second) {
+						fail("a job finished twice");
+					}
+					q.FinishJob(it->first, it->second, now);
+					running.erase(it);
+					break;
+				}
+				case 6:
+					if (pick(10) == 0) {
+						q.Cancel(pick(2) == 0 ? 0 : 1 + pick(4), now);
+					}
+					break;
+				default:
+					q.Dispatch(now);
+					break;
+				}
+				drain();
+				verify();
+			}
+
+			// let everything run out: every start call given, every wake answered
+			for (int pass = 0; pass < 2000 && broken.empty(); ++pass) {
+				now += JobQueue::kRewakeMs + 1;
+				q.StartQueued(0, now);
+				q.StartQueued(1, now);
+				drain();
+				for (const int slot : pendingWakes) {
+					if (!running.contains(slot)) {
+						if (const auto id = q.TakeJob(slot, now)) {
+							running[slot] = id;
+						}
+					}
+				}
+				pendingWakes.clear();
+				for (const auto& [slot, id] : std::map<int, std::uint32_t>{ running }) {
+					if (!ended.insert(id).second) {
+						fail("a job finished twice");
+					}
+					q.FinishJob(slot, id, now);
+				}
+				running.clear();
+				drain();
+				verify();
+				if (q.Size() == 0) {
+					break;
+				}
+			}
+			if (q.Size() != 0) {
+				fail("jobs were left in the queue: " + std::to_string(q.Size()));
+			}
+		}
+		Check(broken.empty(), "200 rounds of random queue use keep one job per actor and per executor", broken);
+	}
+}
+
+void EngineTests(const CheckFn& a_check)
+{
+	PoolMath(a_check);
+	Tick(a_check);
+	Store(a_check);
+	Queue(a_check);
+	QueueInvariants(a_check);
+}

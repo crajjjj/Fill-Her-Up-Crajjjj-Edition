@@ -1,5 +1,5 @@
 Scriptname FHUTest Hidden
-{Console test harness for the 1.1.0 settings store. The commands are in
+{Console test harness for the 1.1.0 settings store and engine. The commands are in
  SKSE\CustomConsole\FillHerUp.yaml (ConsoleUtil Extended), alias "fhu".}
 
 String Function Status() Global
@@ -69,4 +69,76 @@ EndFunction
 ; The amount of a SexLab creature type, e.g. Wolves, Horses, Trolls
 String Function Creature(String asRaceKey) Global
 	return asRaceKey + ": " + FHUNative.GetCreatureAmount(asRaceKey) + " per orgasm, before the multiplier"
+EndFunction
+
+; ---- the engine ------------------------------------------------------------------
+
+sr_inflateQuest Function Inflater() Global
+	return Game.GetFormFromFile(0x000D63, "sr_FillHerUp.esp") as sr_inflateQuest
+EndFunction
+
+Actor Function Target() Global
+	Actor a = Game.GetCurrentConsoleRef() as Actor
+	If !a
+		a = Game.GetPlayer()
+	EndIf
+	return a
+EndFunction
+
+; What the DLL holds for the actor selected in the console (the player when none is)
+String Function Pools() Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	EndIf
+	Actor a = Target()
+	return a.GetLeveledActorBase().GetName() + ": " + FHUNative.DescribePools(a)
+EndFunction
+
+; The job queue: every job with its number, kind, actor and state
+String Function Jobs() Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	EndIf
+	return FHUNative.DescribeJobs()
+EndFunction
+
+; A fill of the actor selected in the console, through the same queue a scene uses.
+; holes: 1 vaginal, 2 anal, 4 oral, added up
+String Function Fill(float afAmount, int aiHoles) Global
+	sr_inflateQuest q = Inflater()
+	If !q
+		return "the Fill Her Up quest is not running"
+	EndIf
+	Actor a = Target()
+	int id = q.QueueActor(a, true, aiHoles, afAmount, 3.0)
+	If id < 0
+		return "nothing queued (is FillHerUp.dll loaded?)"
+	EndIf
+	q.InflateQueued()
+	return "fill " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+EndFunction
+
+; The same for an expulsion (the cum leaves her, with the animation)
+String Function Expel(float afAmount, int aiHoles) Global
+	sr_inflateQuest q = Inflater()
+	If !q
+		return "the Fill Her Up quest is not running"
+	EndIf
+	Actor a = Target()
+	int id = q.QueueActor(a, false, aiHoles, afAmount, 3.0)
+	If id < 0
+		return "nothing queued (is FillHerUp.dll loaded?)"
+	EndIf
+	q.InflateQueued()
+	return "expel " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+EndFunction
+
+; Runs the check that frees executors and actors whose job died, then lists the queue
+String Function Heal() Global
+	sr_inflateQuest q = Inflater()
+	If !q
+		return "the Fill Her Up quest is not running"
+	EndIf
+	q.CheckThreads()
+	return Jobs()
 EndFunction

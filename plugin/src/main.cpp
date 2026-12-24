@@ -1,3 +1,4 @@
+#include "EngineState.h"
 #include "Env.h"
 #include "Menu.h"
 #include "Papyrus.h"
@@ -5,9 +6,10 @@
 #include "Settings.h"
 
 // FillHerUp.dll - the settings of Fill Her Up (FillHerUp.toml), the natives its
-// scripts read them through (Papyrus.h), the race tables and the optional in-game
-// menu. Nothing in here may take the game down: a step that fails only switches
-// its own feature off, and the scripts keep the values they last read.
+// scripts read them through (Papyrus.h), the race tables, the optional in-game
+// menu, and the engine's books: every actor's pools and the job queue, kept in
+// the co-save (EngineState.h). Nothing in here may take the game down: a step
+// that fails only switches its own feature off.
 
 namespace
 {
@@ -48,6 +50,7 @@ SKSEPluginLoad(const SKSE::LoadInterface* a_skse)
 	if (const auto* papyrus = SKSE::GetPapyrusInterface(); !papyrus || !papyrus->Register(Papyrus::Register)) {
 		logger::error("Papyrus natives could not be registered: the Fill Her Up scripts keep the settings they have");
 	}
+	EngineState::Install();
 	if (const auto* messaging = SKSE::GetMessagingInterface()) {
 		messaging->RegisterListener(OnMessage);
 	}

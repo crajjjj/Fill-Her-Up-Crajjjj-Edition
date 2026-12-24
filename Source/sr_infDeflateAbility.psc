@@ -322,9 +322,16 @@ Function RegisterFHUUpdate(int CumType)
 	RegisterForSingleUpdate(10.0)
 EndFunction
 
+; The expel key: cum leaves one hole for as long as the key is held and stamina lasts.
+; The pools are in FillHerUp.dll: this reads where they start, draws the belly going
+; down, and at the end takes what left out of the pool as it is by then.
 Function doPush(int type)
 	log("doPush")
 	Actor p = GetActorReference()
+	If !inflater.EngineReady()
+		log("FillHerUp.dll is not loaded: nothing can be expelled")
+		return
+	EndIf
 	If p.IsInFaction(inflater.inflaterAnimatingFaction)
 		return
 	endif
@@ -350,9 +357,9 @@ Function doPush(int type)
 	float currentInf
 	float cum
 
-	float vagCum = GetFloatValue(p, inflater.CUM_VAGINAL)
-	float analCum = GetFloatValue(p, inflater.CUM_ANAL)
-	float oralCum = GetFloatValue(p, inflater.CUM_ORAL)
+	float vagCum = inflater.GetVaginalCum(p)
+	float analCum = inflater.GetAnalCum(p)
+	float oralCum = inflater.GetOralCum(p)
 
 	float startVag = vagCum
 	float startAn = analCum
@@ -404,45 +411,35 @@ Function doPush(int type)
 	
 	log("Final cum: "+cum+", cum diff from original: " + diff + ", final inflation: " + currentInf)
 
-	if type == 1
-		vagCum = cum
-		if vagCum < 0.1
-			vagCum = 0.0
-			UnsetFloatValue(p, inflater.LAST_TIME_VAG)
-			UnsetFloatValue(p, inflater.CUM_VAGINAL)
-			inflater.EndImpregnation(p, 1)
-			sr_InjectorFormlist.revert()
-		Else
-			SetFloatValue(p, inflater.CUM_VAGINAL, vagCum)
-		EndIf
-	Elseif type == 2
-		analCum = cum
-		if analCum < 0.1
-			analCum = 0.0
-			UnsetFloatValue(p, inflater.LAST_TIME_ANAL)
-			UnsetFloatValue(p, inflater.CUM_ANAL)
-			FormListClear(p, "sr.inflater.analinjector")
-		Else
-			SetFloatValue(p, inflater.CUM_ANAL, analCum)
-		EndIf
-	elseif type == 3
-		oralCum = cum
-		if oralCum < 0.1
-			oralCum = 0.0
-			UnsetFloatValue(p, inflater.LAST_TIME_ORAL)
-			UnsetFloatValue(p, inflater.CUM_ORAL)
-		Else
-			SetFloatValue(p, inflater.CUM_ORAL, oralCum)
+	; What left comes out of the pool as it is now: swallowed cum that digested into the
+	; anal pool while the key was held stays in it. An emptied pool ends what it carried.
+	float[] d = FHUNative.Drain(p, type, diff)
+	inflater.Mirror(p)
+	If d && d.length >= 4
+		vagCum = d[1]
+		analCum = d[2]
+		oralCum = d[3]
+		If d[0] > 0.0
+			If type == 1
+				inflater.EndImpregnation(p, 1)
+				sr_InjectorFormlist.revert()
+			ElseIf type == 2
+				FormListClear(p, "sr.inflater.analinjector")
+			EndIf
 		EndIf
 	EndIf
 
+	If type == 1
+		cum = vagCum
+	ElseIf type == 2
+		cum = analCum
+	Else
+		cum = oralCum
+	EndIf
 	If type < 3
-		if ( analCum <= 0.0 && vagCum <= 0.0 )
-			UnsetFloatValue(p, inflater.INFLATION_AMOUNT)
-		else
-			currentInf = analCum + vagCum
-			SetFloatValue(p, inflater.INFLATION_AMOUNT, currentInf)
-		endif
+		currentInf = analCum + vagCum
+	Else
+		currentInf = oralCum
 	EndIf
 
 	log("Cum amounts after doPush, v: "+ vagCum +", a: "+ analCum +", t: "+ (analCum+vagCum) + ", o: " + oralCum)

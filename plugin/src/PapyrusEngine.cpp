@@ -1,0 +1,493 @@
+#include "Papyrus.h"
+
+#include "EngineState.h"
+
+// The engine natives of FHUNative.psc: pools, jobs and the hourly plan. They only
+// keep the books. Everything the player sees (ramps, animations, messages,
+// callbacks) is still done by the scripts, which also copy every pool change to
+// the StorageUtil keys other mods read.
+//
+// A native that is not bound (the DLL is missing) answers 0, false, None or an
+// empty array in Papyrus, so every "nothing" below is one of those: a script
+// loop over NextWake or NextDropped ends at once without the DLL.
+
+namespace Papyrus
+{
+	namespace
+	{
+		constexpr auto kScript = "FHUNative"sv;
+
+		using Tag = RE::StaticFunctionTag;
+		using EngineState::NowMs;
+		using EngineState::With;
+
+		Core::ActorId Id(const RE::Actor* a_actor)
+		{
+			return a_actor ? a_actor->GetFormID() : 0;
+		}
+
+		float Clean(float a_value)
+		{
+			return std::isfinite(a_value) ? a_value : 0.0f;
+		}
+
+		std::vector<float> Values(const Core::Pools& a_pools)
+		{
+			return { a_pools.vag, a_pools.anal, a_pools.oral, a_pools.shown, a_pools.lastVag, a_pools.lastAnal, a_pools.lastOral, a_pools.overflow };
+		}
+
+		Core::Pools PoolsOf(const RE::Actor* a_actor)
+		{
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Get(Id(a_actor)); });
+		}
+
+		// ---- pools ------------------------------------------------------------------
+
+		std::vector<float> GetPools(Tag*, RE::Actor* a_actor)
+		{
+			return Values(PoolsOf(a_actor));
+		}
+
+		float GetPool(Tag*, RE::Actor* a_actor, std::int32_t a_index)
+		{
+			const auto values = Values(PoolsOf(a_actor));
+			return a_index >= 0 && a_index < static_cast<std::int32_t>(values.size()) ? values[a_index] : 0.0f;
+		}
+
+		std::int32_t GetPoolSeq(Tag*, RE::Actor* a_actor)
+		{
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				return static_cast<std::int32_t>(a_pools.Seq(Id(a_actor)) & 0x7FFFFFFF);
+			});
+		}
+
+		void SetPools(Tag*, RE::Actor* a_actor, float a_vag, float a_anal, float a_oral, float a_shown, float a_lastVag, float a_lastAnal, float a_lastOral, float a_overflow)
+		{
+			if (!a_actor) {
+				return;
+			}
+			Core::Pools pools;
+			pools.vag = std::max(Clean(a_vag), 0.0f);
+			pools.anal = std::max(Clean(a_anal), 0.0f);
+			pools.oral = std::max(Clean(a_oral), 0.0f);
+			pools.shown = std::max(Clean(a_shown), 0.0f);
+			pools.lastVag = std::max(Clean(a_lastVag), 0.0f);
+			pools.lastAnal = std::max(Clean(a_lastAnal), 0.0f);
+			pools.lastOral = std::max(Clean(a_lastOral), 0.0f);
+			pools.overflow = std::max(Clean(a_overflow), 0.0f);
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				if (pools.Empty()) {
+					a_pools.Erase(Id(a_actor));
+				} else {
+					a_pools.Set(Id(a_actor), pools);
+				}
+			});
+		}
+
+		void ForgetActor(Tag*, RE::Actor* a_actor)
+		{
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Erase(Id(a_actor)); });
+		}
+
+		void ForgetAllActors(Tag*)
+		{
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Clear(); });
+		}
+
+		// An actor whose reference is gone (deleted, or a temporary one that was
+		// never seen again) and who was not filled for 30 game days is forgotten.
+		// Without this the store would only ever grow.
+		std::int32_t PruneActors(Tag*, float a_now)
+		{
+			constexpr float kDays = 30.0f;
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				std::int32_t pruned = 0;
+				for (const auto actor : a_pools.Actors()) {
+					const Core::Pools p = a_pools.Get(actor);
+					const float       last = std::max({ p.lastVag, p.lastAnal, p.lastOral });
+					if (last + kDays < a_now && !a_jobs.IsBusy(actor) && !RE::TESForm::LookupByID<RE::Actor>(actor)) {
+						a_pools.Erase(actor);
+						++pruned;
+					}
+				}
+				if (pruned > 0) {
+					logger::info("forgot {} actors whose reference is gone", pruned);
+				}
+				return pruned;
+			});
+		}
+
+		bool HasSaveData(Tag*)
+		{
+			return EngineState::HasSaveData();
+		}
+
+		void MarkSaveData(Tag*)
+		{
+			EngineState::MarkSaveData();
+		}
+
+		std::vector<float> Fill(Tag*, RE::Actor* a_actor, std::int32_t a_mask, float a_amount, std::int32_t a_belted, float a_now, float a_poolMax, float a_oralMax)
+		{
+			std::vector<float> out(10, 0.0f);
+			if (!a_actor) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const auto r = Core::Fill(p, a_mask, Clean(a_amount), a_belted, Clean(a_now), Clean(a_poolMax), Clean(a_oralMax));
+					out = { r.changed ? 1.0f : 0.0f, r.before.vag, r.before.anal, r.before.oral, p.vag, p.anal, p.oral, r.before.shown, r.target, r.bursting ? 1.0f : 0.0f };
+				});
+			});
+			return out;
+		}
+
+		std::vector<float> CommitFill(Tag*, RE::Actor* a_actor, float a_drawn, float a_poolMax)
+		{
+			std::vector<float> out(5, 0.0f);
+			if (!a_actor) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const bool redraw = Core::CommitFill(p, Clean(a_drawn), Clean(a_poolMax));
+					out = { redraw ? 1.0f : 0.0f, p.vag, p.anal, p.oral, p.shown };
+				});
+			});
+			return out;
+		}
+
+		std::vector<float> Drain(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_amount)
+		{
+			std::vector<float> out(4, 0.0f);
+			if (!a_actor || a_hole < 1 || a_hole > 3) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const bool emptied = Core::Drain(p, a_hole, std::max(Clean(a_amount), 0.0f));
+					out = { emptied ? 1.0f : 0.0f, p.vag, p.anal, p.oral };
+				});
+			});
+			return out;
+		}
+
+		std::vector<float> ResolveOverflow(Tag*, RE::Actor* a_actor, float a_now, float a_poolMax)
+		{
+			std::vector<float> out(4, 0.0f);
+			if (!a_actor) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				if (!a_pools.Has(Id(a_actor))) {
+					return;
+				}
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const auto r = Core::ResolveOverflow(p, Clean(a_now), Clean(a_poolMax));
+					out = { r.pending, r.moved, p.anal, p.vag };
+				});
+			});
+			return out;
+		}
+
+		std::vector<float> Digest(Tag*, RE::Actor* a_actor, float a_rate, float a_ratio, float a_now, float a_poolMax)
+		{
+			std::vector<float> out(5, 0.0f);
+			if (!a_actor) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				if (!a_pools.Has(Id(a_actor))) {
+					return;
+				}
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const auto r = Core::Digest(p, std::max(Clean(a_rate), 0.0f), std::clamp(Clean(a_ratio), 0.0f, 1.0f), Clean(a_now), Clean(a_poolMax));
+					out = { r.done ? 1.0f : 0.0f, r.toAnal, r.removed, p.anal, p.oral };
+				});
+			});
+			return out;
+		}
+
+		float FillGap(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_target, float a_poolMax, float a_oralMax)
+		{
+			return Core::FillGap(PoolsOf(a_actor), a_hole, Clean(a_target), Clean(a_poolMax), Clean(a_oralMax));
+		}
+
+		std::int32_t PlanTick(Tag*, RE::Actor* a_actor, std::int32_t a_plugged, float a_now, float a_minHours, std::int32_t a_mode, float a_poolMax, float a_oralMax)
+		{
+			if (!a_actor) {
+				return 0;
+			}
+			Core::TickRules rules;
+			rules.minHours = Clean(a_minHours);
+			rules.noDeflation = (a_mode & 1) != 0;
+			rules.absorb = (a_mode & 2) != 0;
+			rules.digest = (a_mode & 4) != 0;
+			rules.poolMax = Clean(a_poolMax);
+			rules.oralMax = Clean(a_oralMax);
+			return Core::PlanTick(PoolsOf(a_actor), a_plugged, Clean(a_now), rules, EngineState::Roll);
+		}
+
+		// ---- jobs -------------------------------------------------------------------
+
+		const char* Name(Core::JobKind a_kind)
+		{
+			switch (a_kind) {
+			case Core::JobKind::kFill:
+				return "fill";
+			case Core::JobKind::kExpel:
+				return "expel";
+			default:
+				return "absorb";
+			}
+		}
+
+		const char* Name(Core::JobState a_state)
+		{
+			switch (a_state) {
+			case Core::JobState::kQueued:
+				return "queued";
+			case Core::JobState::kReady:
+				return "waiting";
+			case Core::JobState::kAssigned:
+				return "assigned";
+			case Core::JobState::kRunning:
+				return "running";
+			case Core::JobState::kDropped:
+				return "dropped";
+			default:
+				return "reported";
+			}
+		}
+
+		void SetExecutors(Tag*, std::int32_t a_count)
+		{
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) {
+				a_jobs.SetExecutors(a_count);
+				a_jobs.Dispatch(NowMs());
+			});
+		}
+
+		std::int32_t Enqueue(Tag*, RE::Actor* a_actor, std::int32_t a_kind, std::int32_t a_mask, float a_amount, float a_time, RE::BSFixedString a_callback,
+			std::int32_t a_animate, bool a_canWait, std::int32_t a_hole, float a_target, bool a_started)
+		{
+			if (!a_actor || a_kind < 0 || a_kind > 2) {
+				return 0;
+			}
+			Core::JobSpec spec;
+			spec.actor = Id(a_actor);
+			spec.kind = static_cast<Core::JobKind>(a_kind);
+			spec.mask = a_mask;
+			spec.amount = Clean(a_amount);
+			spec.time = Clean(a_time);
+			spec.animate = a_animate;
+			spec.canWait = a_canWait;
+			spec.hole = a_hole;
+			spec.target = Clean(a_target);
+			spec.callback = a_callback.c_str() ? a_callback.c_str() : "";
+			const auto id = With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.Enqueue(spec, a_started, NowMs()); });
+			if (id == 0) {
+				logger::warn("a {} for {:08X} was refused: the queue is full", Name(spec.kind), spec.actor);
+			} else {
+				logger::debug("job {}: {} for {:08X}, mask {}, amount {:.2f}", id, Name(spec.kind), spec.actor, spec.mask, spec.amount);
+			}
+			return static_cast<std::int32_t>(id);
+		}
+
+		std::int32_t StartQueued(Tag*, std::int32_t a_group)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.StartQueued(a_group, NowMs()); });
+		}
+
+		void DispatchJobs(Tag*)
+		{
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { a_jobs.Dispatch(NowMs()); });
+		}
+
+		// executor index + 1, 0 = nobody to wake
+		std::int32_t NextWake(Tag*)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.NextWake() + 1; });
+		}
+
+		std::int32_t NextDropped(Tag*)
+		{
+			const auto id = With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.NextDropped(NowMs()); });
+			if (id != 0) {
+				logger::debug("job {} was dropped, its callback goes out", id);
+			}
+			return static_cast<std::int32_t>(id);
+		}
+
+		void ForgetJob(Tag*, std::int32_t a_job)
+		{
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { a_jobs.Forget(static_cast<std::uint32_t>(a_job)); });
+		}
+
+		std::int32_t TakeJob(Tag*, std::int32_t a_slot)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return static_cast<std::int32_t>(a_jobs.TakeJob(a_slot, NowMs())); });
+		}
+
+		void FinishJob(Tag*, std::int32_t a_slot, std::int32_t a_job)
+		{
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { a_jobs.FinishJob(a_slot, static_cast<std::uint32_t>(a_job), NowMs()); });
+		}
+
+		std::int32_t CancelJobs(Tag*, RE::Actor* a_actor)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.Cancel(Id(a_actor), NowMs()); });
+		}
+
+		void ReconcileSlot(Tag*, std::int32_t a_slot, std::int32_t a_job)
+		{
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) {
+				const auto before = a_jobs.Size();
+				a_jobs.Reconcile(a_slot, static_cast<std::uint32_t>(a_job), NowMs());
+				if (a_jobs.Size() < before) {
+					logger::warn("the job on executor {} had lost its script and was removed", a_slot);
+				}
+			});
+		}
+
+		void DisableSlot(Tag*, std::int32_t a_slot)
+		{
+			logger::warn("executor {} does not exist in the scripts", a_slot);
+			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { a_jobs.DisableSlot(a_slot, NowMs()); });
+		}
+
+		std::optional<Core::Job> JobById(std::int32_t a_job)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) -> std::optional<Core::Job> {
+				const auto* job = a_jobs.Find(static_cast<std::uint32_t>(a_job));
+				return job ? std::optional<Core::Job>{ *job } : std::nullopt;
+			});
+		}
+
+		RE::Actor* GetJobActor(Tag*, std::int32_t a_job)
+		{
+			const auto job = JobById(a_job);
+			return job ? RE::TESForm::LookupByID<RE::Actor>(job->actor) : nullptr;
+		}
+
+		RE::BSFixedString GetJobCallback(Tag*, std::int32_t a_job)
+		{
+			const auto job = JobById(a_job);
+			return RE::BSFixedString{ job ? job->callback : std::string{} };
+		}
+
+		// [0] kind (0 fill, 1 expel, 2 absorb) [1] mask [2] amount [3] seconds
+		// [4] animate [5] can wait [6] hole [7] target. Always 8 values.
+		std::vector<float> GetJobData(Tag*, std::int32_t a_job)
+		{
+			std::vector<float> out(8, 0.0f);
+			if (const auto job = JobById(a_job)) {
+				out = { static_cast<float>(job->kind), static_cast<float>(job->mask), job->amount, job->time,
+					static_cast<float>(job->animate), job->canWait ? 1.0f : 0.0f, static_cast<float>(job->hole), job->target };
+			}
+			return out;
+		}
+
+		bool IsJobCancelled(Tag*, std::int32_t a_job)
+		{
+			const auto job = JobById(a_job);
+			return job && job->cancelRequested;
+		}
+
+		bool IsActorBusy(Tag*, RE::Actor* a_actor)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.IsBusy(Id(a_actor)); });
+		}
+
+		std::int32_t GetJobCount(Tag*)
+		{
+			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return static_cast<std::int32_t>(a_jobs.Size()); });
+		}
+
+		// ---- for the console harness (no percent sign: the console prints these
+		// through a format call) -------------------------------------------------------
+
+		RE::BSFixedString DescribeJobs(Tag*)
+		{
+			std::vector<Core::Job> jobs;
+			int                    executors = 0;
+			std::size_t            actors = 0;
+			With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				jobs = a_jobs.Jobs();
+				executors = a_jobs.Executors();
+				actors = a_pools.Size();
+			});
+			std::string out = std::format("{} jobs, {} executors, {} actors hold cum", jobs.size(), executors, actors);
+			std::size_t shown = 0;
+			for (const auto& job : jobs) {
+				if (++shown > 12) {
+					out += " | ...";
+					break;
+				}
+				out += std::format(" | #{} {} {:08X} {}", job.id, Name(job.kind), job.actor, Name(job.state));
+				if (job.slot >= 0) {
+					out += std::format(" on {}", job.slot);
+				}
+			}
+			return RE::BSFixedString{ out };
+		}
+
+		RE::BSFixedString DescribePools(Tag*, RE::Actor* a_actor)
+		{
+			if (!a_actor) {
+				return RE::BSFixedString{ "no actor" };
+			}
+			Core::Pools p;
+			bool        busy = false;
+			With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				p = a_pools.Get(Id(a_actor));
+				busy = a_jobs.IsBusy(Id(a_actor));
+			});
+			return RE::BSFixedString{ std::format(
+				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, job running: {}",
+				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, busy ? "yes" : "no") };
+		}
+	}
+
+	void RegisterEngine(RE::BSScript::IVirtualMachine* a_vm)
+	{
+#define FHU_NATIVE(func) a_vm->RegisterFunction(#func##sv, kScript, func, true)
+		FHU_NATIVE(GetPools);
+		FHU_NATIVE(GetPool);
+		FHU_NATIVE(GetPoolSeq);
+		FHU_NATIVE(SetPools);
+		FHU_NATIVE(ForgetActor);
+		FHU_NATIVE(ForgetAllActors);
+		FHU_NATIVE(PruneActors);
+		FHU_NATIVE(HasSaveData);
+		FHU_NATIVE(MarkSaveData);
+		FHU_NATIVE(Fill);
+		FHU_NATIVE(CommitFill);
+		FHU_NATIVE(Drain);
+		FHU_NATIVE(ResolveOverflow);
+		FHU_NATIVE(Digest);
+		FHU_NATIVE(FillGap);
+		FHU_NATIVE(PlanTick);
+		FHU_NATIVE(SetExecutors);
+		FHU_NATIVE(Enqueue);
+		FHU_NATIVE(StartQueued);
+		FHU_NATIVE(DispatchJobs);
+		FHU_NATIVE(NextWake);
+		FHU_NATIVE(NextDropped);
+		FHU_NATIVE(ForgetJob);
+		FHU_NATIVE(TakeJob);
+		FHU_NATIVE(FinishJob);
+		FHU_NATIVE(CancelJobs);
+		FHU_NATIVE(ReconcileSlot);
+		FHU_NATIVE(DisableSlot);
+		FHU_NATIVE(GetJobActor);
+		FHU_NATIVE(GetJobCallback);
+		FHU_NATIVE(GetJobData);
+		FHU_NATIVE(IsJobCancelled);
+		FHU_NATIVE(IsActorBusy);
+		FHU_NATIVE(GetJobCount);
+		FHU_NATIVE(DescribeJobs);
+		FHU_NATIVE(DescribePools);
+#undef FHU_NATIVE
+	}
+}

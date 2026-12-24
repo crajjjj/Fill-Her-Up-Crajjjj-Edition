@@ -1,8 +1,9 @@
 set_xmakever("3.0.0")  -- the commonlibsse-ng submodule requires 3.0
 
 -- FillHerUp.dll: the settings store behind FillHerUp.toml, the natives the Fill
--- Her Up scripts read it through (FHUNative.psc), the race tables and the in-game
--- settings menu (SKSE Menu Framework pages).
+-- Her Up scripts read it through (FHUNative.psc), the race tables, the in-game
+-- settings menu (SKSE Menu Framework pages), and the engine's books: every
+-- actor's pools and the job queue, saved in the SKSE co-save.
 --
 -- Build from this folder, with XSE_TES5_MODS_PATH pointing at a scratch folder
 -- (see the install note on the target):
@@ -50,7 +51,7 @@ target(PROJECT_NAME)
     add_rules("commonlibsse-ng.plugin", {
         name = PROJECT_NAME,
         author = PROJECT_AUTHOR,
-        description = "Fill Her Up settings store, race tables and in-game settings menu."
+        description = "Fill Her Up engine: pools, job queue, settings, race tables and in-game menu."
     })
     add_packages("toml++")
     add_files("src/**.cpp")
@@ -87,8 +88,9 @@ target(PROJECT_NAME)
     end)
 target_end()
 
--- The pure core (no game, no SKSE: the settings file reader and writer) run
--- against the shipped FillHerUp.defaults.toml and FillHerUp_Menu.toml.
+-- The pure core (no game, no SKSE): the settings file reader and writer, run
+-- against the shipped FillHerUp.defaults.toml and FillHerUp_Menu.toml, and the
+-- engine (pool math, job queue, hourly plan, save bytes).
 target("core-tests")
     set_kind("binary")
     set_default(false)

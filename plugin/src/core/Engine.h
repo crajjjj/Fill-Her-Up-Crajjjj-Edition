@@ -1,0 +1,297 @@
+#pragma once
+
+// The Fill Her Up engine without the game: what each actor holds (Pools, and the
+// math that fills and drains them), the job queue that decides who animates when,
+// the hourly plan, and the bytes both are saved as. No game types in here: an
+// actor is its form ID and time is passed in, so all of it runs in core-tests.
+//
+// Nothing in here locks. The plugin calls it under one mutex (src/Engine.cpp).
+
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace Core
+{
+	using ActorId = std::uint32_t;
+
+	// pool mask bits, as sr_inflateQuest names them
+	constexpr int kVaginal = 1;
+	constexpr int kAnal = 2;
+	constexpr int kOral = 4;
+
+	constexpr float kBurstMult = 1.2f;   // the two belly pools fill up to max * this
+	constexpr float kEmptyBelow = 0.1f;  // a pool drained below this is empty
+	constexpr float kOralKept = 0.75f;   // the share of an oral fill that stays down
+
+	struct Pools
+	{
+		float vag = 0.0f;
+		float anal = 0.0f;
+		float oral = 0.0f;
+		float shown = 0.0f;  // the vaginal + anal belly as last drawn; behind the pools while a fill ramps
+		float lastVag = 0.0f;  // game days of the last fill, 0 = no timer running
+		float lastAnal = 0.0f;
+		float lastOral = 0.0f;
+		float overflow = 0.0f;  // oral cum the mouth could not hold, moved on at scene end
+
+		[[nodiscard]] bool Empty() const
+		{
+			return vag <= 0.0f && anal <= 0.0f && oral <= 0.0f && shown <= 0.0f && overflow <= 0.0f;
+		}
+	};
+
+	// ---- pool math ------------------------------------------------------------------
+
+	struct FillResult
+	{
+		bool  changed = false;  // false: a blocked or empty fill, nothing to animate or report
+		Pools before;
+		float target = 0.0f;    // the vaginal + anal belly to ramp to
+		bool  bursting = false; // the whole belly is past the pool size
+	};
+
+	// One fill. a_mask says which holes take a share (already settled for the
+	// actor's sex), a_belted which of them a device blocks: a blocked hole takes
+	// nothing and its share is lost, the oral share still lands. Anal cum past the
+	// burst zone backs up into the mouth, oral cum past the oral pool is kept as
+	// overflow. `shown` is left alone until CommitFill.
+	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax);
+
+	// After the ramp: `shown` catches up with the pools. True when they moved while
+	// it ran (overflow resolved at scene end, digestion, a reset), so the belly the
+	// ramp drew to (a_drawn) is not what she holds and has to be drawn again.
+	bool CommitFill(Pools& a_pools, float a_drawn, float a_poolMax);
+
+	// Take a_amount out of one hole (1 vaginal, 2 anal, 3 oral). True when the pool
+	// ended empty (below kEmptyBelow counts, and stops its timer).
+	bool Drain(Pools& a_pools, int a_hole, float a_amount);
+
+	struct OverflowResult
+	{
+		float pending = 0.0f;  // what was waiting
+		float moved = 0.0f;    // what the anal pool had room for; the rest is gone
+	};
+	OverflowResult ResolveOverflow(Pools& a_pools, float a_now, float a_poolMax);
+
+	struct DigestResult
+	{
+		bool  done = false;   // false: nothing in the mouth pool
+		float toAnal = 0.0f;
+		float removed = 0.0f; // what left the oral pool: absorbed + toAnal
+	};
+	// One digestion step: a_rate of the oral pool is processed, a_ratio of that
+	// moves on to the anal pool as far as it has room below the pool size (the
+	// rest backs up), the remainder is absorbed.
+	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax);
+
+	// How much hole a_hole (1, 2, 3) takes to reach a_target; a_target <= 0 = as far
+	// as the belly goes without bursting. <= 0: it is there already.
+	float FillGap(const Pools& a_pools, int a_hole, float a_target, float a_poolMax, float a_oralMax);
+
+	// ---- the hourly plan --------------------------------------------------------------
+
+	enum TickBits : int
+	{
+		kTickFertility = 1 << 0,    // vaginal cum is due: the fertility mods get their chance
+		kTickExpelVag = 1 << 1,
+		kTickAbsorbVag = 1 << 2,
+		kTickPluggedVag = 1 << 3,   // due but plugged, and the notice roll passed
+		kTickExpelAnal = 1 << 4,
+		kTickAbsorbAnal = 1 << 5,
+		kTickPluggedAnal = 1 << 6,
+		kTickDigestOral = 1 << 7,
+		kTickExpelOral = 1 << 8,
+	};
+
+	struct TickRules
+	{
+		float minHours = 0.0f;     // a fill stays this long before it starts to leave
+		bool  noDeflation = false; // nothing is expelled on its own
+		bool  absorb = false;      // with noDeflation: the body takes the cum up instead
+		bool  digest = false;      // swallowed cum is digested, not thrown up
+		float poolMax = 1.0f;
+		float oralMax = 1.0f;
+	};
+
+	// What happens to one actor this hour. a_plugged: 0 none, 1 vaginal, 2 anal,
+	// 3 both. a_roll answers 0..99.
+	int PlanTick(const Pools& a_pools, int a_plugged, float a_now, const TickRules& a_rules, const std::function<int()>& a_roll);
+
+	// ---- every actor's pools --------------------------------------------------------
+
+	// Maps a form ID read from a save to the one it has now, 0 = the form is gone
+	using Resolver = std::function<ActorId(ActorId)>;
+
+	class PoolStore
+	{
+	public:
+		[[nodiscard]] Pools         Get(ActorId a_actor) const;
+		[[nodiscard]] bool          Has(ActorId a_actor) const;
+		// Changes with every write to this actor's pools, 0 = no entry
+		[[nodiscard]] std::uint32_t Seq(ActorId a_actor) const;
+
+		// Run a_change on the actor's pools. An entry that ends empty is dropped,
+		// so the store only holds actors who hold something.
+		template <class F>
+		auto Change(ActorId a_actor, F&& a_change)
+		{
+			Pools pools = Get(a_actor);
+			struct Commit
+			{
+				PoolStore& store;
+				ActorId    actor;
+				Pools&     pools;
+				~Commit() { store.Set(actor, pools); }
+			} commit{ *this, a_actor, pools };
+			return a_change(pools);
+		}
+
+		void Set(ActorId a_actor, const Pools& a_pools);
+		void Erase(ActorId a_actor);
+		void Clear();
+
+		[[nodiscard]] std::size_t          Size() const { return m_entries.size(); }
+		[[nodiscard]] std::vector<ActorId> Actors() const;
+
+		void Save(std::vector<std::uint8_t>& a_out) const;
+		// Replaces what the store holds. False: the bytes are not a pool record.
+		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve);
+
+	private:
+		struct Entry
+		{
+			Pools         pools;
+			std::uint32_t seq = 0;
+		};
+		std::unordered_map<ActorId, Entry> m_entries;
+		std::uint32_t                      m_seq = 0;
+	};
+
+	// ---- the job queue --------------------------------------------------------------
+
+	enum class JobKind : std::uint8_t
+	{
+		kFill = 0,
+		kExpel = 1,
+		kAbsorb = 2,
+	};
+
+	enum class JobState : std::uint8_t
+	{
+		kQueued = 0,    // set up, waits for its start call (InflateQueued / AbsorptionQueued)
+		kReady = 1,     // started, waits for its actor to be free and for an executor
+		kAssigned = 2,  // an executor was woken for it
+		kRunning = 3,   // the executor took it: the actor is this job's until FinishJob
+		kDropped = 4,   // never ran; its callback is still owed
+		kReported = 5,  // dropped and handed to the scripts, which forget it after the callback
+	};
+
+	struct JobSpec
+	{
+		ActorId     actor = 0;
+		JobKind     kind = JobKind::kFill;
+		int         mask = 0;
+		float       amount = 0.0f;
+		float       time = 0.0f;
+		int         animate = 0;
+		bool        canWait = false;  // false: dropped when its actor is busy at its turn
+		int         hole = 0;         // > 0: fill this hole up to target (measured when it starts)
+		float       target = -1.0f;
+		std::string callback;
+	};
+
+	struct Job : JobSpec
+	{
+		std::uint32_t id = 0;
+		JobState      state = JobState::kQueued;
+		int           slot = -1;                // the executor, from kAssigned on
+		bool          cancelRequested = false;  // Reset Actors hit a job its executor had already taken
+		std::uint64_t stamp = 0;                // when it entered its state, ms
+		std::uint64_t orphanSince = 0;          // see Reconcile
+	};
+
+	class JobQueue
+	{
+	public:
+		static constexpr std::uint64_t kStartTimeoutMs = 15'000;   // a job nobody started is forgotten
+		static constexpr std::uint64_t kRewakeMs = 2'000;          // an executor that did not come for its job is woken again
+		static constexpr std::uint64_t kReportTimeoutMs = 60'000;  // a dropped job whose callback script died
+		static constexpr std::uint64_t kOrphanMs = 30'000;         // see Reconcile
+		static constexpr std::size_t   kMaxJobs = 512;
+
+		void              SetExecutors(int a_count);
+		[[nodiscard]] int Executors() const { return m_executors; }
+
+		// Returns the job's id, or the id of the waiting fill it was added to;
+		// 0 = refused (no actor, or the queue is full). a_started: no start call
+		// is coming, it is ready at once.
+		std::uint32_t Enqueue(const JobSpec& a_spec, bool a_started, std::uint64_t a_now);
+
+		// The start call for every queued job of one group: 0 = fills and
+		// expulsions, 1 = absorptions. Returns how many it started.
+		int StartQueued(int a_group, std::uint64_t a_now);
+
+		// Hand ready jobs to free executors, in the order they were queued and one
+		// at a time per actor. Every call that can free an actor or an executor
+		// runs it; calling it again is harmless.
+		void Dispatch(std::uint64_t a_now);
+
+		// The next executor to wake, -1 = none
+		int NextWake();
+
+		// The next dropped job whose callback has to be sent, 0 = none. The job
+		// stays readable until Forget.
+		std::uint32_t NextDropped(std::uint64_t a_now);
+		void          Forget(std::uint32_t a_id);
+
+		// The executor came: its assigned job becomes running. 0 = nothing for it.
+		std::uint32_t TakeJob(int a_slot, std::uint64_t a_now);
+
+		// The job is over, however it ended. Frees its actor and its executor.
+		void FinishJob(int a_slot, std::uint32_t a_id, std::uint64_t a_now);
+
+		// Jobs that have not been taken yet are dropped, taken ones are marked
+		// (the executor drops them if they are still waiting). a_actor 0 = all.
+		int Cancel(ActorId a_actor, std::uint64_t a_now);
+
+		// An executor says which job it is on (0 = none). A job the queue holds as
+		// running on that executor while the executor denies it, twice and at
+		// least kOrphanMs apart, has lost its script: it is removed.
+		void Reconcile(int a_slot, std::uint32_t a_running, std::uint64_t a_now);
+
+		// The scripts have no executor at this index (a missing alias). It gets no
+		// more jobs until SetExecutors is called again, and the job it was woken
+		// for goes back to waiting.
+		void DisableSlot(int a_slot, std::uint64_t a_now);
+
+		[[nodiscard]] const Job*       Find(std::uint32_t a_id) const;
+		[[nodiscard]] bool             IsBusy(ActorId a_actor) const;  // a job is assigned or running on it
+		[[nodiscard]] std::size_t      Size() const { return m_jobs.size(); }
+		[[nodiscard]] std::vector<Job> Jobs() const;
+		void                           Clear();
+
+		void Save(std::vector<std::uint8_t>& a_out) const;
+		// Replaces the queue. Stamps start over at a_now. False: not a job record.
+		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint64_t a_now);
+
+	private:
+		void              Drop(Job& a_job, std::uint64_t a_now);
+		[[nodiscard]] int FreeSlot() const;
+		void              Wake(int a_slot);
+
+		std::map<std::uint32_t, Job> m_jobs;  // by id = in queueing order
+		std::vector<int>             m_wake;
+		std::vector<int>             m_dead;  // executors the scripts do not have
+		std::uint32_t                m_nextId = 1;
+		int                          m_executors = 0;
+	};
+
+	// Callback names are Papyrus strings: equal without regard to case
+	[[nodiscard]] bool SameName(std::string_view a_left, std::string_view a_right);
+}
