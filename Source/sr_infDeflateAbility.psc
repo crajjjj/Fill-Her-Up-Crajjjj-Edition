@@ -7,7 +7,6 @@ sr_inflateQuest Property inflater auto
 Quest Property sr_inflateExternalEventManager Auto
 bool keydown = false
 bool spermout = false
-bool bAnimController = true
 
 Globalvariable Property sr_OnEventNoDeflation Auto
 Globalvariable Property sr_ExpelFaliure Auto
@@ -237,73 +236,6 @@ Function SpermOutStop()
 	EndIf
 EndFunction
 
-Function doPushDeflate(String pool, Actor p, float currentInf, float startVag, float startAn, float startOral)
-       If !config.bellyScale
-               return
-       EndIf
-       If currentInf <= 0
-               currentInf = 0
-       EndIf
-
-	if inflater.UseSlifNG()
-		; one ramped key write per apply period; the engine smooths between them
-		if pool == inflater.CUM_VAGINAL || pool == inflater.CUM_ANAL
-			inflater.SlifBelly(p, currentInf + startOral, inflater.config.BodyMorphApplyPeriod)
-		else
-			inflater.SlifBelly(p, currentInf + startVag + startAn, inflater.config.BodyMorphApplyPeriod)
-		endif
-		return
-	endif
-
-	if bAnimController ;Prevents serious FPS drop due to heavy code stacks.
-		bAnimController = false
-		if config.BodyMorph
-            if (pool == inflater.CUM_VAGINAL || pool == inflater.CUM_ANAL)
-					; to cover same morph for oral and vag/anal
-				If (inflater.InflateMorph == inflater.InflateMorph4)
-					inflater.SetBellyMorphValue(p, currentInf + inflater.GetOralCum(p), inflater.InflateMorph)
-				else
-					;inflater.SetBellyMorphValue(p, currentInf, "PregnancyBelly")
-					inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph)
-				endif
-				;log("deflate SetBellyMorphValue currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-				if inflater.InflateMorph2 != ""
-					;log("deflate SetBellyMorphValue2 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-					inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph2)
-				endIf
-				if inflater.InflateMorph3 != ""
-					;log("deflate SetBellyMorphValue3 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-					inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph3)
-				endif
-			elseif (pool == inflater.CUM_ORAL)
-			; to cover same morph for oral and vag/anal
-				If (inflater.InflateMorph == inflater.InflateMorph4)
-					inflater.SetBellyMorphValue(p, currentInf + inflater.GetInflation(p), inflater.InflateMorph)
-				elseif inflater.InflateMorph4 != ""
-					inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph4)
-					;log("deflate SetBellyMorphValue4 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-				endif
-			endif
-			inflater.FinishBellyMorphs(p)
-		endif
-
-		if !config.BodyMorph ;SLIF: oralcum now inflates belly node also. Should be capped by cum condition in deflate function
-			; ( add by 15, sent to SLIF sum of all pools
-			if pool == inflater.CUM_VAGINAL || pool == inflater.CUM_ANAL
-				;log(" deflate SetNodeScale currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-				inflater.SetNodeScale(p, "NPC Belly", currentInf + startOral)
-			elseif pool == inflater.CUM_ORAL
-				;log("deflate SetNodeScale currentInf:" + currentInf + inflater.GetInflation(p) + ".Cum:" + cum )
-				inflater.SetNodeScale(p, "NPC Belly", currentInf + startVag + startAn)
-			endif
-			; by 15 )
-		endif
-	else
-		bAnimController = true
-	endif
-       
-EndFunction
-
 bool updateFHU = false
 int updateCumType
 Event OnUpdate()
@@ -341,14 +273,6 @@ Function doPush(int type)
 		;Game.DisablePlayerControls()
 		;Game.ForceThirdPerson()
 	;int spermtype = inflater.GetSpermLastActor(p)
-	String pool = ""
-	If type == 1
-		pool = inflater.CUM_VAGINAL
-	elseif type == 2
-		pool = inflater.CUM_ANAL
-	else
-		pool = inflater.CUM_ORAL
-	EndIf
 	inflater.StartLeakage(p, type, 1)
 	RegisterFHUUpdate(type)
 	float baseStamina = p.GetBaseActorValue("Stamina")
@@ -356,43 +280,40 @@ Function doPush(int type)
 	;float dps = ((p.GetActorValue("Stamina") / p.GetActorValuePercentage("Stamina")) * 0.01)
 	float currentInf
 	float cum
+	float rest ; the part of the belly this push leaves alone
 
 	float vagCum = inflater.GetVaginalCum(p)
 	float analCum = inflater.GetAnalCum(p)
 	float oralCum = inflater.GetOralCum(p)
 
-	float startVag = vagCum
-	float startAn = analCum
-	float startOral = oralCum
-	
 	if type == 1
 		currentInf = inflater.GetInflation(p)
 		cum = vagCum
+		rest = oralCum
 		log("doPush Vaginal = "+vagCum)
 	elseif type == 2
 		currentInf = inflater.GetInflation(p)
 		cum = analCum
+		rest = oralCum
 		log("doPush Anal = "+analCum)
 	elseif type == 3
 		currentInf = inflater.GetOralCum(p)
 		cum = oralCum
+		rest = vagCum + analCum
 		log("doPush Oral = "+oralCum)
 	endif
 
 	float originalCum = cum
-	float originalInf = currentInf
-	float deflationTick = inflater.config.BodyMorphApplyPeriod
-	float elapsed = deflationTick + 1.0 ; Ensure first run triggers deflation	
-;	log("Starting: inf: " + currentInf +", cum: " +cum + ", pool: " + pool)
+	float elapsed = inflater.BELLY_SECONDS ; the first pass sends the belly at once
 	float delta = 0.05 * (1.0 / inflater.config.animMult)
 	;Cumout(actor p, currentInf);While Script
 	While (keydown || p.HasMagicEffect(sr_ExpelCumMGEF)) && p.GetActorValuePercentage("Stamina") > 0.02 && cum > 0.02
 		currentInf -= delta
 		cum -= delta
 
-		; Run deflation immediately on first tick, then after intervals
-		if elapsed >= deflationTick
-			doPushDeflate(pool, p, currentInf, startVag, startAn, startOral)
+		; one value per interval: SLIF NG smooths what lies between
+		if elapsed >= inflater.BELLY_SECONDS
+			inflater.SlifBelly(p, currentInf + rest, inflater.BELLY_SECONDS)
 			elapsed = 0.0
 		endif
 
@@ -405,11 +326,8 @@ Function doPush(int type)
 		cum = 0.0
 	EndIf
 	
-	; try to get around some rounding errors and match the values
 	float diff = originalCum - cum
-	currentInf = originalInf - diff
-	
-	log("Final cum: "+cum+", cum diff from original: " + diff + ", final inflation: " + currentInf)
+	log("Final cum: "+cum+", cum diff from original: " + diff)
 
 	; What left comes out of the pool as it is now: swallowed cum that digested into the
 	; anal pool while the key was held stays in it. An emptied pool ends what it carried.
@@ -436,15 +354,10 @@ Function doPush(int type)
 	Else
 		cum = oralCum
 	EndIf
-	If type < 3
-		currentInf = analCum + vagCum
-	Else
-		currentInf = oralCum
-	EndIf
 
 	log("Cum amounts after doPush, v: "+ vagCum +", a: "+ analCum +", t: "+ (analCum+vagCum) + ", o: " + oralCum)
 
-	doPushDeflate(pool, p, currentInf, startVag, startAn, startOral)
+	inflater.ApplyBellyMorphs(p)
 	
 	Utility.Wait(0.1)
 	inflater.StopLeakage(p, type)

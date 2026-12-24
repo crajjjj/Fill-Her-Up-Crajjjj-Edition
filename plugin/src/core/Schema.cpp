@@ -47,20 +47,6 @@ namespace Core
 			}
 			return Control::Auto;  // unknown word: fall back to the value's type
 		}
-
-		Needs ParseNeeds(std::string_view a_name)
-		{
-			if (a_name == "slif") {
-				return Needs::Slif;
-			}
-			if (a_name == "own_belly") {
-				return Needs::OwnBelly;
-			}
-			if (a_name == "old_slif") {
-				return Needs::OldSlif;
-			}
-			return Needs::Nothing;
-		}
 	}
 
 	const char* ControlName(Control a_control)
@@ -142,7 +128,6 @@ namespace Core
 					spec.tip = Str(*table, "tip");
 					spec.unit = Str(*table, "unit");
 					spec.control = ParseControl(Str(*table, "control"));
-					spec.needs = ParseNeeds(Str(*table, "requires"));
 					spec.min = Num(*table, "min");
 					spec.max = Num(*table, "max");
 					spec.step = Num(*table, "step");

@@ -25,7 +25,6 @@ namespace
 				Menu::Register();
 				break;
 			case SKSE::MessagingInterface::kDataLoaded:
-				Env::DetectPlugins();
 				Races::Scan();
 				break;
 			case SKSE::MessagingInterface::kPostLoadGame:

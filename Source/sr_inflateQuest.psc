@@ -123,7 +123,7 @@ Actor[] busyActors ; by thread index: whom each thread is working on, see ClaimA
 ;Bool TongueOut
 
 GlobalVariable Property sr_CumMultiplier Auto
-GlobalVariable Property sr_SLIF Auto ;deprecated
+GlobalVariable Property sr_SLIF Auto ; not used any more; filled in the plugin, so it stays declared
 float Property cumMult hidden
 	float Function Get()
 		return sr_CumMultiplier.GetValue()
@@ -156,22 +156,15 @@ String Property ORAL_OVERFLOW = "sr.inflater.oraloverflow" autoreadonly hidden
 
 String Property CUM_LUMP_VAGINAL = "sr.inflater.lump.vaginal" autoreadonly hidden
 
-String Property InflateMorph = "PregnancyBelly" Auto
-String property InflateMorph2 = "" Auto
-String property InflateMorph3 = "" Auto
-String property InflateMorph4 = "" Auto
-String property PregnancyBelly = "PregnancyBelly" AutoReadOnly hidden
-String Property BELLY_NODE = "NPC Belly" autoreadonly hidden
-; SLIF NG: one canonical key for the whole belly, resolved per actor through the body
-; profile (3BA, BHUNP, UBE each pick their own sliders). The old direct PregnancyBelly
-; morph was amount/10; the 3BA profile maps a node deviation d to d/7.5 of the same
+; The belly: one value on SLIF NG's canonical key for all of it, resolved per actor
+; through the body profile (3BA, BHUNP, UBE each pick their own sliders). FHU's old
+; slider value was amount/10; the 3BA profile maps a deviation d to d/7.5 of the same
 ; slider, so 0.75 keeps the look on 3BA and lets other bodies apply their correction.
 String Property SLIF_MOD = "Fill Her Up" autoreadonly hidden
 String Property SLIF_BELLY = "slif_belly" autoreadonly hidden
 float Property SLIF_UNIT = 0.75 autoreadonly hidden
-String Property SLIFNG_MIGRATED = "sr.inflater.slifng.migrated" autoreadonly hidden
-bool hasSlif ; SexLab Inflation Framework.esp is present (old SLIF or SLIF NG); set in maintenance
-bool hasSlifNG ; the SLIF NG engine (SKSE plugin "SLIFNG") is loaded; set in maintenance
+; how long a change without a time of its own takes, and how often the expel key sends one
+float Property BELLY_SECONDS = 1.0 autoreadonly hidden
 bool hasNative ; FillHerUp.dll is loaded and matches these scripts; set in maintenance
 String Property ANIMATING = "sr.inflater.animating" autoreadonly hidden
 String Property ANIMATE_NUM = "sr.inflater.animate.num" autoreadonly hidden
@@ -271,6 +264,8 @@ Race Property DLC2ExpSpiderPackmuleRace Auto
 ;int Property spermtype Auto ; deprecated
 ;Bool AnalDeflation
 
+; The ten below are not played any more (AudioUtil plays the same recordings, see
+; FHU_sounds.toml); they are filled in the plugin, so they stay declared.
 Sound Property sr_FHUMoanMildMarker  Auto  
 Sound Property sr_FHUMoanHardMarker  Auto  
 Sound Property sr_FHUMoanDenialMarker  Auto  
@@ -556,12 +551,10 @@ Function maintenance()
 	; a suspend whose resume never came (scene interrupted, then saved) would
 	; otherwise hold auto-deflation for the rest of the save
 	dhlpSuspend = false
-	hasSlif = Game.GetModByName("SexLab Inflation Framework.esp") != 255
-	hasSlifNG = SKSE.GetPluginVersion("SLIFNG") != -1
 	hasNative = FHUNative.IsLoaded()
-	If hasSlifNG
-		SlifMigrate()
-	EndIf
+	Require(hasNative, "FillHerUp.dll is not loaded. Nothing fills or drains until it is.")
+	Require(SKSE.GetPluginVersion("SLIFNG") != -1, "SLIF NG is not installed. No belly grows without it.")
+	Require(SKSE.GetPluginVersion("AudioUtil") != -1, "AudioUtil is not installed. There are no moans without it.")
 
 	RegisterSexLabEvents()
 	BaboAnimsSet()
@@ -572,11 +565,6 @@ Function maintenance()
 	bDeflateAnimation = false
 	If hasNative
 		StartEngine()
-	Else
-		warn("FillHerUp.dll is not loaded, or is not the build of these scripts: nothing is filled or drained.")
-		If config.enabled
-			Debug.Notification("Fill Her Up: FillHerUp.dll is not loaded. Nothing fills or drains until it is.")
-		EndIf
 	EndIf
 	CheckThreads()
 
@@ -588,6 +576,18 @@ Function maintenance()
 	; a fill that landed while this ran could not start the hourly monitor
 	If GetState() == "" && (FormListCount(self, INFLATED_ACTORS) > 0 || RelistActors())
 		GoToState("MonitoringInflation")
+	EndIf
+EndFunction
+
+; What FHU cannot do its work without. Said on every load, because nothing else shows it:
+; a call into a mod that is not there only leaves a line in the Papyrus log.
+Function Require(bool there, String loss)
+	If there
+		return
+	EndIf
+	warn(loss)
+	If config.enabled
+		Debug.Notification("Fill Her Up: " + loss)
 	EndIf
 EndFunction
 
@@ -921,125 +921,57 @@ EndFunction
 
 Function FHUmoanSoundEffect(ObjectReference aksource, int type, int CumType); looping
 {type 1 = mild, type 2 = hard, type 3 = deflation fail}
-;log("FHUmoanSoundEffect for " + aksource + " " +sr_MoanSound.getvalue())
-if sr_MoanSound.getvalue() == 1
-	;if aksource == Player as objectreference && type < 3
-	;DeflateActor = aksource as actor
-	;RegisterFHUUpdate()
-	;endif
-	;MoanType = Type
+	Actor a = aksource as Actor
+	if !a || sr_MoanSound.getvalue() != 1
+		return
+	endif
 	if sr_SexlabMoanSound.getvalue() == 1
-		if type == 1
-			UseSexlabVoice(aksource as actor, 50, true)
-		elseif type == 2
-			UseSexlabVoice(aksource as actor, 90, true)
-		elseif type == 3;deflate fail
-			UseSexlabVoice(aksource as actor, 50, true)
+		; the moans of her own voice pack
+		if type == 2
+			sr_IntAudioUtil.PlayMoan(a, 90)
 		else
-			UseSexlabVoice(aksource as actor, 40, false)
+			sr_IntAudioUtil.PlayMoan(a, 50)
+		endif
+		return
+	endif
+	String line = "FHU_CumDenial"
+	if CumType == 1;Vaginal
+		if type == 1
+			line = "FHU_DeflateVaginalMild"
+		elseif type == 2
+			line = "FHU_DeflateVaginalHard"
+		endif
+	elseif CumType == 2
+		if type == 1
+			line = "FHU_DeflateAnalMild"
+		elseif type == 2
+			line = "FHU_DeflateAnalHard"
+		endif
+	elseif CumType == 3
+		line = "FHU_DeflateOral"
+		if type == 3
+			line = "FHU_DeflateOralFail"
 		endif
 	else
-		if CumType == 1;Vaginal
-			if type == 1
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateVaginalMild")
-					sr_FHUCumDeflationVaginalMildMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Vaginal 1 " + aksource)
-			elseif type == 2
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateVaginalHard")
-					sr_FHUCumDeflationVaginalHardMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Vaginal 2 " + aksource)
-			else
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_CumDenial")
-					sr_FHUMoanDenialMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Vaginal 3 " + aksource)
-			endif
-			;sr_FHUMoanMildMarker.play(aksource);No longer used. Save it for another update. Burst effect maybe
-		elseif CumType == 2
-			;sr_FHUMoanHardMarker.play(aksource);No longer used. Save it for another update. Burst effect maybe
-			if type == 1
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateAnalMild")
-					sr_FHUCumDeflationAnalMildMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Anal 1 " + aksource)
-			elseif type == 2
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateAnalHard")
-					sr_FHUCumDeflationAnalHardMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Anal 2 " + aksource)
-			else
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_CumDenial")
-					sr_FHUMoanDenialMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Anal 3 " + aksource)
-			endif
-		elseif CumType == 3
-			;sr_FHUMoanOralMarker.play(aksource)
-			if type == 1
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateOral")
-					sr_FHUCumDeflationOralMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Oral 1 " + aksource)
-			elseif type == 2
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateOral")
-					sr_FHUCumDeflationOralMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Oral 2 " + aksource)
-			else
-				if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateOralFail")
-					sr_FHUCumDeflationOralFailMarker.play(aksource)
-				endif
-				log("FHUmoanSoundEffect Oral 3 " + aksource)
-			endif
-		endif
+		return
 	endif
-endif
+	log("FHUmoanSoundEffect " + line + " " + aksource)
+	sr_IntAudioUtil.PlayLine(a, line)
 EndFunction
 
 Function FHUmoanSoundAfterEffect(ObjectReference aksource, int type, int CumType);No loop
-if sr_MoanSound.getvalue() == 1
-	if sr_SexlabMoanSound.getvalue() == 1
-		if CumType == 3
-			; voiced reaction after oral deflation; PlayVoice falls back to the
-			; FHU_DeflateOralAfter sfx pool if no pack ships the category (no-op without the DLL)
-			sr_IntAudioUtil.TryVoice(aksource as actor, "FHU_DeflateOralAfter")
-		endif
-	else
-		if CumType == 3
-			if !sr_IntAudioUtil.TryVoice(aksource as Actor, "FHU_DeflateOralAfter")
-				sr_FHUCumDeflationOralAfterMarker.play(aksource)
-			endif
-		endif
+	if CumType == 3 && sr_MoanSound.getvalue() == 1
+		; the gasps afterwards, whichever moans are chosen
+		sr_IntAudioUtil.PlayLine(aksource as Actor, "FHU_DeflateOralAfter")
 	endif
-endif
-
-Utility.wait(6.0)
-MfgConsoleFuncExt.ResetMfg(aksource as Actor)
+	Utility.wait(6.0)
+	MfgConsoleFuncExt.ResetMfg(aksource as Actor)
 EndFunction
 
 ; SexLab P+ reports 2.x; classic SexLab 1.6x
 bool Function IsSexLabPPlus()
 	String ver = SexLabUtil.GetStringVer()
 	return StringUtil.Find(ver, "2.") == 0
-EndFunction
-
-Function UseSexlabVoice(actor ActorRef, int Strength, bool isvictim)
-	if !ActorRef
-		return
-	endif
-	if sr_IntAudioUtil.TryMoan(ActorRef, Strength)
-		return ; played through the actor's AudioUtil voice pack (gag-muffled when gagged)
-	endif
-	; legacy SexLab PlayMoan is unsafe / non-functional on SexLab P+ outside scenes (Baka 2.11 guard)
-	if IsSexLabPPlus()
-		return
-	endif
-	sslBaseVoice voice = SexLab.GetVoice(ActorRef)
-	if voice
-		voice.PlayMoan(ActorRef, Strength, isvictim, true)
-	endif
 EndFunction
 
 float Function GetCumAmountForActor(Actor a, Actor[] all)
@@ -2220,7 +2152,7 @@ Function RestoreActors()
 			; stale/deleted entry cleaned up above - skip the rest so we don't deref None
 		Else
 		log("Restoring inflation for " + a.GetLeveledActorBase().GetName() + "...")
-		ApplyBellyMorphs(a) ; same routine as every other re-apply (SLIF NG key, morphs or node)
+		ApplyBellyMorphs(a)
 		UpdateFaction(a)
 		UpdateOralFaction(a)
 		EncumberActor(a)
@@ -2295,6 +2227,7 @@ bool Function TakeOver(Actor a, bool mine = false)
 		return false
 	EndIf
 	If FHUNative.ImportPools(a, vag, an, ora, GetFloatValue(a, INFLATION_AMOUNT), GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW))
+		DropOldBelly(a)
 		; an actor who is out of memory at an hourly tick is taken off the list with her cum
 		; still in her: put her back, or it would never leave
 		FormListAdd(self, INFLATED_ACTORS, a, false)
@@ -2967,25 +2900,8 @@ Function ResetActorState(Form f)
 			name = a.GetLeveledActorBase().GetName()
 		EndIf
         log("Resetting " + name + ": " + f + "...")
-        if a && config.bellyScale
-			If UseSlifNG()
-				SLIFNG.UnregisterMod(a, SLIF_MOD)
-			elseif config.Bodymorph
-				;SetBellyMorphValue(a, 0.0, "PregnancyBelly")
-				SetBellyMorphValue(a, 0.0, InflateMorph)
-				if InflateMorph2 != ""
-						SetBellyMorphValue(a, 0.0, InflateMorph2)
-				endIf
-				if InflateMorph3 != ""
-						SetBellyMorphValue(a, 0.0, InflateMorph3)
-				endif
-				if InflateMorph4 != ""
-						SetBellyMorphValue(a, 0.0, InflateMorph4)
-				endif
-				FinishBellyMorphs(a)
-			Else
-				RemoveNodeScale(a, BELLY_NODE)
-			Endif
+        if a
+			SLIFNG.UnregisterMod(a, SLIF_MOD)
         EndIf
         FormListClear(f, "sr.inflater.injector")
         FormListClear(f, "sr.inflater.analinjector")
@@ -3490,14 +3406,9 @@ Function EncumberAllActors()
 EndFunction
 
 
+; a moan of her own voice pack, stronger the fuller she is
 Function Moan(Actor akActor)
-	int fullness = ( GetInflationPercentage(akActor) + 0.5 ) as int
-	if sr_IntAudioUtil.TryMoan(akActor, fullness)
-		return
-	endif
-	sslBaseVoice voice = sexlab.GetVoice(akActor)
-	bool isVictim = fullness > 50 && fullness <= 75 ; to play the medium sound
-	voice.PlayMoan(akActor, fullness, isVictim)
+	sr_IntAudioUtil.PlayMoan(akActor, ( GetInflationPercentage(akActor) + 0.5 ) as int)
 EndFunction
 
 ; -------
@@ -3543,39 +3454,7 @@ float Function GetOralPercentage(Actor a)
 	return GetOralCum(a) / GetOralPoolSize(a)
 EndFunction
 
-; ---- a belly setting changed while actors are inflated ---------------------------
-; Take FHU's belly off one actor the way the settings that are still in force put it
-; on; the pools are not touched. sr_inflateConfig calls ClearAllBellies BEFORE it
-; replaces a belly setting and ApplyAllBellies after, so nothing of the old method is
-; left behind and nobody has to be reset first.
-Function ClearBelly(Actor a)
-	If !a || !config.bellyScale
-		return
-	EndIf
-	If UseSlifNG()
-		SLIFNG.UnregisterMod(a, SLIF_MOD)
-	ElseIf config.Bodymorph
-		SetBellyMorphValue(a, 0.0, InflateMorph)
-		SetBellyMorphValue(a, 0.0, InflateMorph2)
-		SetBellyMorphValue(a, 0.0, InflateMorph3)
-		SetBellyMorphValue(a, 0.0, InflateMorph4)
-		FinishBellyMorphs(a)
-	Else
-		RemoveNodeScale(a, BELLY_NODE)
-	EndIf
-EndFunction
-
-Function ClearAllBellies()
-	int n = FormListCount(self, INFLATED_ACTORS)
-	while n > 0
-		n -= 1
-		ClearBelly(FormListGet(self, INFLATED_ACTORS, n) as Actor)
-	endWhile
-	If FormListFind(self, INFLATED_ACTORS, player) < 0
-		ClearBelly(player)
-	EndIf
-EndFunction
-
+; belly growth was switched on or off: bring everyone in line, nobody has to be reset
 Function ApplyAllBellies()
 	Actor a
 	int n = FormListCount(self, INFLATED_ACTORS)
@@ -3591,38 +3470,9 @@ Function ApplyAllBellies()
 	EndIf
 EndFunction
 
-; Refresh an actor's belly morphs / node scale from their currently stored pools.
-; Mirrors the morph block in RestoreActors so pool changes made outside the
-; inflate/deflate threads (e.g. digestion) still update the visible belly.
+; Bring the belly in line with what is in her now.
 Function ApplyBellyMorphs(Actor a)
-	If !config.bellyScale
-		return
-	EndIf
-	If UseSlifNG()
-		SlifBelly(a, GetInflation(a) + GetOralCum(a), config.BodyMorphApplyPeriod)
-		return
-	EndIf
-	if config.Bodymorph
-		if InflateMorph2 != ""
-			SetBellyMorphValue(a, GetInflation(a), InflateMorph2)
-		endIf
-		if InflateMorph3 != ""
-			SetBellyMorphValue(a, GetInflation(a), InflateMorph3)
-		endif
-		if InflateMorph4 != ""
-			If InflateMorph == InflateMorph4
-				SetBellyMorphValue(a, GetInflation(a) + GetOralCum(a), InflateMorph)
-			Else
-				SetBellyMorphValue(a, GetInflation(a), InflateMorph)
-				SetBellyMorphValue(a, GetOralCum(a), InflateMorph4)
-			EndIf
-		Else
-			SetBellyMorphValue(a, GetInflation(a), InflateMorph)
-		endif
-		FinishBellyMorphs(a)
-	Else
-		SetNodeScale(a, BELLY_NODE, GetInflation(a) + GetOralCum(a))
-	Endif
+	SlifBelly(a, GetInflation(a) + GetOralCum(a), BELLY_SECONDS)
 EndFunction
 
 ; Resolve oral cum that overflowed the oral pool this scene (queued in ORAL_OVERFLOW).
@@ -3996,27 +3846,20 @@ Function error(String msg)
 	log(" ================================================================")
 EndFunction
 
-; ---- SLIF NG --------------------------------------------------------------------
-; With the SLIF NG engine present the belly is ONE value on the canonical slif_belly
-; key: the engine ramps changes natively (its incremental inflation, a quarter-second
-; cadence off the VM) and the actor's body profile turns the value into that body's
-; sliders. FHU sends a final value once per change instead of stepping its own morphs
-; every 0.2 s (SLIF NG write API: "send your final intended value once").
-bool Function HasSlifNG()
-	return hasSlifNG
-EndFunction
+; ---- the belly --------------------------------------------------------------------
+; SLIF NG shapes it (required since 1.1.0). FHU sends ONE value on the slif_belly key,
+; once per change: the engine ramps it there by itself, off the VM, and turns it into the
+; sliders of that actor's body. It also keeps the value of an actor who is not here and
+; applies it when she comes back.
 
-bool Function UseSlifNG()
-	return hasSlifNG && config.FHUSLIF
-EndFunction
-
-; amount = the pool total in FHU units (vaginal + anal + oral); seconds = how long the
-; change should take (0 = land at once). Nothing left = drop FHU's row.
+; amount = all that is in her (vaginal + anal + oral); seconds = how long the change
+; should take (0 = land at once). Nothing left, or belly growth switched off: FHU's value
+; is taken away.
 Function SlifBelly(Actor a, float amount, float seconds)
 	If !a
 		return
 	EndIf
-	If amount <= 0.0
+	If amount <= 0.0 || !config.bellyScale
 		SLIFNG.UnregisterNode(a, SLIF_BELLY, SLIF_MOD)
 		return
 	EndIf
@@ -4024,193 +3867,41 @@ Function SlifBelly(Actor a, float amount, float seconds)
 	float increment = 100.0 ; one step covers the whole distance
 	If seconds > 0.0
 		float delta = Math.abs(target - SLIFNG.GetValue(a, SLIF_MOD, SLIF_BELLY, 1.0))
-		If delta > 0.0
-			increment = delta / (seconds * 4.0) ; the engine steps once per quarter second
-			If increment < 0.01
-				increment = 0.01
-			EndIf
+		If delta < 0.01
+			return ; it is there already, or on its way there
+		EndIf
+		increment = delta / (seconds * 4.0) ; the engine steps once per quarter second
+		If increment < 0.01
+			increment = 0.01
 		EndIf
 	EndIf
 	SLIFNG.Inflate(a, SLIF_MOD, SLIF_BELLY, target, -1.0, -1.0, -1.0, increment, "")
 EndFunction
 
-; One shot per save: FHU used to write its sliders as direct morphs under the same mod
-; name, and within one mod the direct layer ADDS to the key, so those rows must go
-; before the key takes over. Node rows need no cleanup: "NPC Belly" and slif_belly are
-; the same ledger target, the new write replaces them.
-Function SlifMigrate()
-	If GetIntValue(self, SLIFNG_MIGRATED) == 1
-		return
-	EndIf
-	int n = FormListCount(self, INFLATED_ACTORS)
-	while n > 0
-		n -= 1
-		Actor a = FormListGet(self, INFLATED_ACTORS, n) as Actor
-		If a
-			SlifDropMorphs(a)
-			ApplyBellyMorphs(a)
-		EndIf
-	endWhile
-	SetIntValue(self, SLIFNG_MIGRATED, 1)
-	log("SLIF NG: belly moved to the slif_belly key")
-EndFunction
-
-Function SlifDropMorphs(Actor a)
-	SLIFNG.UnregisterMorph(a, InflateMorph, SLIF_MOD)
-	If InflateMorph2 != ""
-		SLIFNG.UnregisterMorph(a, InflateMorph2, SLIF_MOD)
-	EndIf
-	If InflateMorph3 != ""
-		SLIFNG.UnregisterMorph(a, InflateMorph3, SLIF_MOD)
-	EndIf
-	If InflateMorph4 != ""
-		SLIFNG.UnregisterMorph(a, InflateMorph4, SLIF_MOD)
-	EndIf
-EndFunction
-
-Function SLIF_inflate(Actor kActor, String sKey, float value)
-	int SLIF_event = ModEvent.Create("SLIF_inflate")
-	If (SLIF_event)
-		ModEvent.PushForm(SLIF_event, kActor)
-		ModEvent.PushString(SLIF_event, "Fill Her Up")
-		ModEvent.PushString(SLIF_event, sKey)
-		ModEvent.PushFloat(SLIF_event, value)
-		ModEvent.PushString(SLIF_event, FHU_MODKEY)
-		ModEvent.Send(SLIF_event)
-	EndIf
-EndFunction
-
-Function SLIF_unregisterNode(Actor kActor, String sKey)
-	int SLIF_event = ModEvent.Create("SLIF_unregisterNode")
-	If (SLIF_event)
-		ModEvent.PushForm(SLIF_event, kActor)
-		ModEvent.PushString(SLIF_event, "Fill Her Up")
-		ModEvent.PushString(SLIF_event, sKey)
-		ModEvent.Send(SLIF_event)
-	EndIf
-EndFunction
-
-;Quick thing that I added to help NIO and other framework mods
-
-String Property FHU_MODKEY = "FHU_MODKEY" autoreadonly
-
-;This is a copy/paste of the lovely SetNodeScale function from XPMSElib. I copy/pasted it here to avoid any additional dependencies.
-;(Actually, at this point it's hardly the same function, but credit where it's due)
-
-; Sets a transformation with the given key in 3rd and 1st person skeleton to the given scale (Quicker, Recommended if not 3rd or 1st person dependent)
-Function SetNodeScale(Actor akActor, string nodeName, float value)
-	if (akActor)
-		if hasSlif
-			SLIF_inflate(akActor, nodeName, value)
-		else
-			bool isFemale = akActor.GetLeveledActorBase().GetSex() == 1
-			bool isPlayer = akActor == player
-			If value > 1.0
-				NiOverride.AddNodeTransformScale(akActor, false, isFemale, nodeName, FHU_MODKEY, value)
-				if (isPlayer)
-					NiOverride.AddNodeTransformScale(akActor, true, isFemale, nodeName, FHU_MODKEY, value)
-				endIf
-			Else
-				NiOverride.RemoveNodeTransformScale(akActor, false, isFemale, nodeName, FHU_MODKEY)
-				if (isPlayer)
-					NiOverride.RemoveNodeTransformScale(akActor, true, isFemale, nodeName, FHU_MODKEY)
-				endIf
-			Endif
-			NiOverride.UpdateNodeTransform(akActor, false, isFemale, nodeName)
-			bool hasScale = NiOverride.HasNodeTransformScale(akActor, true, isFemale, nodeName, FHU_MODKEY)
-			if (!isPlayer && hasScale)
-				NiOverride.RemoveNodeTransformScale(akActor, true, isFemale, nodeName, FHU_MODKEY)
-			endIf
-			if (isPlayer || hasScale)
-				NiOverride.UpdateNodeTransform(akActor, true, isFemale, nodeName)
-			endIf
-		endIf
-	endIf
-EndFunction
-
-Function RemoveNodeScale(Actor akActor, string nodeName)
-	if (akActor)
-		if hasSlif
-			SLIF_unregisterNode(akActor, nodeName)
-		endIf
-		bool isFemale = akActor.GetLeveledActorBase().GetSex() == 1
-		bool isPlayer = akActor == player
-		NiOverride.RemoveNodeTransformScale(akActor, false, isFemale, nodeName, FHU_MODKEY)
-		if (isPlayer)
-			NiOverride.RemoveNodeTransformScale(akActor, true, isFemale, nodeName, FHU_MODKEY)
-		endIf
-		NiOverride.UpdateNodeTransform(akActor, false, isFemale, nodeName)
-		if (isPlayer)
-			NiOverride.UpdateNodeTransform(akActor, true, isFemale, nodeName)
-		endIf
-	endIf
-EndFunction
-
-
-;Added Function that uses morphs instead of node scaling
-;Added SLIF compatibility + .esp key so nioverride will auto remove morphs if FHU is unistalled
-
+; Up to 1.0.7 FHU could also shape the belly by itself, with RaceMenu sliders or a scaled
+; belly bone under the two keys below, or send its sliders to SLIF one by one. All of that
+; would add to the value above, so it goes when an actor is taken over from there.
 String Property FHU_KEY = "sr_FillHerUp.esp" autoreadonly
- 
-Function SetBellyMorphValue(Actor akActor, float value, string MorphName)
-	if MorphName == ""
-		return
-	endif
-	
-	If value != 0.0
-		if config.FHUSLIF
-			if MorphName == InflateMorph && config.FHUMorphSLIF
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph2 && config.FHUMorphSLIF2
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph3 && config.FHUMorphSLIF3
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph4 && config.FHUMorphSLIF4
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			;else
-			;	NiOverride.SetBodyMorph(akActor, MorphName, FHU_KEY, value/10)
-			endif
-		else
-			NiOverride.SetBodyMorph(akActor, MorphName, FHU_KEY, value/10)
-		endif
-	Else
-		if config.FHUSLIF
-			if MorphName == InflateMorph && config.FHUMorphSLIF
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph2 && config.FHUMorphSLIF2
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph3 && config.FHUMorphSLIF3
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			elseif MorphName == InflateMorph4 && config.FHUMorphSLIF4
-				SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value/10, FHU_KEY)
-			else;just in case
-				NiOverride.SetBodyMorph(akActor, MorphName, FHU_KEY, value/10)
-				NiOverride.ClearBodyMorph(akActor, MorphName, FHU_KEY)
-			endif
-		else
-			NiOverride.SetBodyMorph(akActor, MorphName, FHU_KEY, value/10)
-			NiOverride.ClearBodyMorph(akActor, MorphName, FHU_KEY)
-		endif
+String Property FHU_MODKEY = "FHU_MODKEY" autoreadonly
+String Property BELLY_NODE = "NPC Belly" autoreadonly hidden
+
+Function DropOldBelly(Actor a)
+	If NiOverride.HasBodyMorphKey(a, FHU_KEY)
+		NiOverride.ClearBodyMorphKeys(a, FHU_KEY)
+		NiOverride.UpdateModelWeight(a)
 	EndIf
+	bool female = a.GetLeveledActorBase().GetSex() == 1
+	DropOldBellyBone(a, false, female)
+	DropOldBellyBone(a, true, female)
+	SLIFNG.UnregisterMod(a, SLIF_MOD)
+	SlifBelly(a, GetInflation(a) + GetOralCum(a), 0.0)
 EndFunction
 
-; One model rebuild per batch of slider writes. It used to run inside every
-; SetBellyMorphValue, four times a tick with four sliders; callers finish with it.
-Function FinishBellyMorphs(Actor akActor)
-	NiOverride.UpdateModelWeight(akActor);Pregnancy Swapper
-	int eid = ModEvent.Create("PNSUpdateRequest")
-	ModEvent.PushForm(eid, akActor)
-	ModEvent.Send(eid)
-EndFunction
-
-
-
-Function SLIF_morph(Actor akActor, String MorphName, float value)
-	SLIF_Morph.morph(akActor, "Fill Her Up", morphName, value, FHU_KEY)
-EndFunction
-
-Function SLIF_unregisterMorph(Actor akActor, String MorphName)
-;Null
+Function DropOldBellyBone(Actor a, bool firstPerson, bool female)
+	If NiOverride.HasNodeTransformScale(a, firstPerson, female, BELLY_NODE, FHU_MODKEY)
+		NiOverride.RemoveNodeTransformScale(a, firstPerson, female, BELLY_NODE, FHU_MODKEY)
+		NiOverride.UpdateNodeTransform(a, firstPerson, female, BELLY_NODE)
+	EndIf
 EndFunction
 
 bool Function isAnimating(Actor akActor) ; TODO too many dependency

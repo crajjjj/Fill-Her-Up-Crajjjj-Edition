@@ -24,16 +24,6 @@ namespace Core
 		Key       // int: a DirectInput scan code, set by pressing the key (-1 = none)
 	};
 
-	// "requires" in the schema: the setting only does something on some installs.
-	// A hint for the menu (it dims the row and says why), never a lock.
-	enum class Needs
-	{
-		Nothing,
-		Slif,      // SLIF NG or the old SL Inflation Framework is installed
-		OwnBelly,  // Fill Her Up shapes the belly itself (SLIF NG is not doing it)
-		OldSlif    // the old SL Inflation Framework shapes it (no SLIF NG)
-	};
-
 	struct SettingSpec
 	{
 		std::string           key;
@@ -42,7 +32,6 @@ namespace Core
 		std::string           tip;
 		std::string           unit;  // shown after the number, e.g. "%" or "s"
 		Control               control = Control::Auto;
-		Needs                 needs = Needs::Nothing;
 		std::optional<double> min;
 		std::optional<double> max;
 		std::optional<double> step;

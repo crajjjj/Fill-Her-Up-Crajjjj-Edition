@@ -26,7 +26,6 @@ namespace Core
 		std::string           tip;
 		std::string           unit;
 		Control               control = Control::Auto;  // resolved: never Auto after Load
-		Needs                 needs = Needs::Nothing;
 		std::optional<double> min;
 		std::optional<double> max;
 		std::optional<double> step;

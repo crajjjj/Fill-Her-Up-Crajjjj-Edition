@@ -5,10 +5,7 @@
 #              parent  = draw this section on another section's page instead
 #              control = how to draw keys of the section that are not listed here
 # [[setting]]  key, group, label, tip, control (flag / int / percent / float /
-#              text / key), min, max, step, unit, requires
-# requires:    slif      - needs SLIF NG or the old SL Inflation Framework
-#              own_belly - only read while SLIF NG is not shaping the belly
-#              old_slif  - only read with the old SL Inflation Framework
+#              text / key), min, max, step, unit
 
 [[page]]
 section = "general"
@@ -18,10 +15,6 @@ title = "General"
 section = "inflation"
 title = "Cum and capacity"
 note = "How much goes in and how much fits. The amount per race is on the Races page."
-
-[[page]]
-section = "belly"
-title = "Belly"
 
 [[page]]
 section = "deflation"
@@ -169,6 +162,13 @@ min = 0.1
 max = 5.0
 
 [[setting]]
+key = "inflation.grow_belly"
+group = "Capacity"
+label = "Grow the belly"
+control = "flag"
+tip = "SLIF NG shapes it, with the sliders that fit each actor's body. Off: Fill Her Up tracks the cum but never touches the body. A change is applied to everyone who is inflated right now."
+
+[[setting]]
 key = "inflation.min_time"
 group = "Capacity"
 label = "Hours before cum starts to leave"
@@ -189,101 +189,6 @@ key = "inflation.cum_ingredients"
 group = "Variety"
 label = "Expelling yields cum ingredients"
 control = "flag"
-
-# ---- Belly ------------------------------------------------------------------
-
-[[setting]]
-key = "belly.scale"
-group = "Belly"
-label = "Grow the belly"
-control = "flag"
-tip = "Off: Fill Her Up tracks the cum but never touches the body."
-
-[[setting]]
-key = "belly.use_slif"
-group = "Belly"
-label = "Let the inflation framework shape it"
-control = "flag"
-requires = "slif"
-tip = "With SLIF NG installed Fill Her Up sends one belly size and SLIF NG picks the right sliders for each actor's body. Nothing else on this page is needed then."
-
-[[setting]]
-key = "belly.body_morph"
-group = "Without SLIF NG"
-label = "Use body morph sliders"
-control = "flag"
-requires = "own_belly"
-tip = "On: the sliders named below grow. Off: the belly bone is scaled instead, which needs no sliders but looks rougher."
-
-[[setting]]
-key = "belly.morph1"
-group = "Without SLIF NG"
-label = "Belly slider 1"
-control = "text"
-requires = "own_belly"
-tip = "A BodySlide slider that grows with vaginal and anal cum."
-
-[[setting]]
-key = "belly.morph2"
-group = "Without SLIF NG"
-label = "Belly slider 2"
-control = "text"
-requires = "own_belly"
-tip = "A second slider that grows with it. Leave empty for none."
-
-[[setting]]
-key = "belly.morph3"
-group = "Without SLIF NG"
-label = "Belly slider 3"
-control = "text"
-requires = "own_belly"
-tip = "A third slider that grows with it. Leave empty for none."
-
-[[setting]]
-key = "belly.morph_oral"
-group = "Without SLIF NG"
-label = "Slider for swallowed cum"
-control = "text"
-requires = "own_belly"
-tip = "Grows with oral cum. Leave empty for none, or repeat the name of slider 1 to have swallowed cum add to the same belly."
-
-[[setting]]
-key = "belly.apply_period"
-group = "Without SLIF NG"
-label = "Seconds between belly steps"
-control = "float"
-min = 0.2
-max = 2.0
-tip = "How often the belly is updated while it grows or shrinks. Shorter is smoother and costs more frame time."
-
-[[setting]]
-key = "belly.morph1_slif"
-group = "Old SL Inflation Framework"
-label = "Send slider 1 through it"
-control = "flag"
-requires = "old_slif"
-tip = "On when another mod uses the same slider, so the framework can add the two together."
-
-[[setting]]
-key = "belly.morph2_slif"
-group = "Old SL Inflation Framework"
-label = "Send slider 2 through it"
-control = "flag"
-requires = "old_slif"
-
-[[setting]]
-key = "belly.morph3_slif"
-group = "Old SL Inflation Framework"
-label = "Send slider 3 through it"
-control = "flag"
-requires = "old_slif"
-
-[[setting]]
-key = "belly.morph_oral_slif"
-group = "Old SL Inflation Framework"
-label = "Send the oral slider through it"
-control = "flag"
-requires = "old_slif"
 
 # ---- Expelling --------------------------------------------------------------
 
@@ -661,11 +566,13 @@ control = "flag"
 [[setting]]
 key = "messages.moan"
 group = "Sound"
-label = "Moan while expelling"
+label = "Sounds while cum leaves"
 control = "flag"
+tip = "Moans when it is pushed out, leaks or is absorbed. AudioUtil plays them."
 
 [[setting]]
-key = "messages.sexlab_moan"
+key = "messages.voice_pack_moans"
 group = "Sound"
-label = "Use the SexLab voice for it"
+label = "Moans from the actor's voice pack"
 control = "flag"
+tip = "On: the moans the actor also has in scenes, as loud as the voice pack's mod sets them. Off: Fill Her Up's own recordings, made for expelling. Their volume is fhu in SKSE\\Plugins\\AudioUtil\\config\\FHU_sounds.toml."

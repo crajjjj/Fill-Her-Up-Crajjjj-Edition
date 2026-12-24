@@ -1,16 +1,13 @@
+V1.1.0 (crajjj edition)
+- Hard dependencies: SLIF NG (shapes the belly) and AudioUtil (plays the moans)
+- The old SL Inflation Framework is no longer supported: SLIF NG replaces it
+
 V1.96.2 & 2.0.3.2
 - Hard Dependency: MfgFix NG
 
 V1.96.1 & V2.0.3.1 (vs 2.03)
 - Soft dependency: Hentairim
 - Various typo fixes
-
-Note on morphs:
-Generally there are 4 variants:
-1. Bodymorph ENABLED    + SLIF DISABLED        - Racemenu bodymorph
-2. Bodymorph ENABLED    + SLIF ENABLED         - SLIF morph  
-3. Bodymorph DISABLED   + SLIF NOT Installed   - Racemenu NodeTransform
-4. Bodymorph DISABLED   + SLIF Installed       - SLIF mod event for scale Node
 
 -------------------------
 (Some features dropped whem moving to 2.0.3.1)

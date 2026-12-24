@@ -81,7 +81,6 @@ bool property followerComments auto hidden
 bool property npcComments auto hidden
 bool property npcCommentsDefault = true autoreadonly hidden
 bool property followerCommentsDefault = true autoreadonly hidden
-bool property FHUMorphSLIFDefault = true autoreadonly hidden
 
 bool property bellyScale auto hidden
 bool property bellyScaleDefault = true autoreadonly hidden
@@ -99,10 +98,6 @@ bool property femaleEnabled = true auto hidden
 
 bool property maleEnabled = true auto hidden
 
-String Property FHUMorphString = "PregnancyBelly" Auto
-String Property FHUMorphString2 = "" Auto
-String Property FHUMorphString3 = "" Auto
-String Property FHUMorphString4 = "" Auto
 String RACE_LIST = "sr.inflater.race.list"
 String CREATURERACE_LIST = "sr.inflater.creaturerace.list"
 
@@ -133,16 +128,6 @@ bool Property debugVaginalPool auto hidden
 bool Property debugAnalPool auto hidden
 bool Property debugOralPool auto hidden
 
-bool property FHUMorphSLIF auto hidden
-bool property FHUMorphSLIF2 auto hidden
-bool property FHUMorphSLIF3 auto hidden
-bool property FHUMorphSLIF4 auto hidden
-
-float property BodyMorphApplyPeriod auto hidden
-float property BodyMorphApplyPeriodDefault = 1.0 autoreadonly hidden
-
-bool property BodyMorph = true Auto hidden
-bool property BodyMorphdefault = true Auto hidden
 
 GlobalVariable Property sr_CumEffectsEnabled auto 
 bool property cumEffects hidden
@@ -190,13 +175,11 @@ GlobalVariable Property sr_InfReInit auto ; obsolete
 GlobalVariable Property sr_EstrusChaurus auto
 GlobalVariable Property sr_Fertility auto
 GlobalVariable Property sr_BeeingFemale auto
-GlobalVariable Property sr_SLIF auto
+GlobalVariable Property sr_SLIF auto ; not used any more; filled in the plugin, so it stays declared
 
 bool EstrusChaurus_Installed
 bool Fertility_Installed
 bool BeeingFemale_Installed
-bool SLIF_Installed
-bool Property FHUSLIF = true Auto hidden
 
 Faction Property zadAnimatingFaction auto 
 Faction Property DefeatFaction auto 
@@ -226,7 +209,6 @@ int resetOID
 int resetquestOID
 Int LoadConfigOID
 int settingsInfoOID
-int slifInfoOID
 int debugResetOID
 int debugAmountOID
 int debugVaginalPoolOID
@@ -277,12 +259,6 @@ Function VerifyMods()
 		sr_EstrusChaurus.setvalue(0)
 	Endif
 
-	If Quest.GetQuest("SLIF_Menu")
-		SLIF_Installed = true
-	Else
-		SLIF_Installed = false
-	Endif
-	
 	If Game.GetModByName("Devious Devices - Integration.esm") != 255
 		zadAnimatingFaction		= Game.GetFormFromFile(0x00029567, "Devious Devices - Integration.esm") as Faction
 	EndIf
@@ -302,6 +278,15 @@ Function VerifyMods()
 
 EndFunction
 
+; A line of the status page about a mod FHU needs, by the name it gives SKSE
+Function AddRequirement(String label, String plugin)
+	If SKSE.GetPluginVersion(plugin) != -1
+		AddTextOption(label, "$Installed")
+	Else
+		AddTextOption(label, "$NotInstalled")
+	EndIf
+EndFunction
+
 Function SetDefaults()
 	minInflationTime = minInflationTimeDefault
 	maxInflation = maxInflationDefault
@@ -310,7 +295,6 @@ Function SetDefaults()
 	logging = loggingDefault
 	animDeflate = animDeflateDefault
 	animMult = animMultDefault
-	BodyMorphApplyPeriod = BodyMorphApplyPeriodDefault
 	encumber = encumberDefault
 	enabled = true
 	femaleEnabled = true
@@ -333,7 +317,6 @@ Function SetDefaults()
 	sr_SendingSpermDataCriterion.setvalue(SendeventCriterion)
 	events = eventsDefault
 	bellyScale = bellyScaleDefault
-	BodyMorph = true
 	MoanSound = true
 	sr_MoanSound.setvalue(1)
 	SexlabMoanSound = true
@@ -342,31 +325,15 @@ Function SetDefaults()
 	sr_ExpelFaliure.setvalue(Deflatechance)
 	VariousCum = VariousCumDefault
 	VariousCumIngredients = VariousCumIngredientsDefault
-	FHUMorphSLIF = FHUMorphSLIFDefault
-	FHUMorphSLIF2 = FHUMorphSLIFDefault
-	FHUMorphSLIF3 = FHUMorphSLIFDefault
-	FHUMorphSLIF4 = FHUMorphSLIFDefault
 	SpermRemovalAmountVag = SpermRemovalAmountVagDefault
 	SpermRemovalAmountAnal = SpermRemovalAmountAnalDefault
 	SpermRemovalAmountOral = SpermRemovalAmountOralDefault
 	digestionRatio = digestionRatioDefault
 	allowFFCum = false
-
-	if SLIF_Installed
-		FHUSLIF = true
-	else
-		FHUSLIF = false
-	endif
 EndFunction
 
 Function ApplyConfig()
-	sr_SLIF.SetValueInt(FHUSLIF as int)
-
 	inflater.RubAnimation = eventAnimation
-	inflater.InflateMorph = FHUMorphString
-	inflater.InflateMorph2 = FHUMorphString2
-	inflater.InflateMorph3 = FHUMorphString3
-	inflater.InflateMorph4 = FHUMorphString4
 
 	If bellyScale && enabled
 		StorageUtil.SetIntValue(Game.GetPlayer(), "CI_CumInflation_ON", 1)
@@ -400,9 +367,9 @@ Event OnFHUSettingsChanged(string eventName, string strArg, float numArg, Form s
 EndEvent
 
 ; Read every setting from FillHerUp.toml into this script's properties and globals,
-; and do what a change asks for (empty everyone when the mod is switched off, re-shape
-; the bellies when the belly method changed, ...). Without FillHerUp.dll nothing is
-; read: an unbound native answers 0, which would switch everything off.
+; and do what a change asks for (empty everyone when the mod is switched off, take the
+; bellies away when they are not to grow, ...). Without FillHerUp.dll nothing is read:
+; an unbound native answers 0, which would switch everything off.
 Function SyncFromNative()
 	If !FHUNative.IsLoaded()
 		return
@@ -430,57 +397,6 @@ Function SyncFromNative()
 EndFunction
 
 Function ReadSettings()
-	; ---- belly --------------------------------------------------------------------
-	; Read first and compared with what is in force: when the method changes, the old
-	; shape is taken off everyone BEFORE the settings that made it are replaced, and
-	; the new one put on after. That is why nobody has to be reset first any more.
-	bool newScale = FHUNative.GetBool("belly.scale", true)
-	bool newSlif = FHUNative.GetBool("belly.use_slif", true) && SLIF_Installed
-	bool newBodyMorph = FHUNative.GetBool("belly.body_morph", true)
-	float newPeriod = FHUNative.GetFloat("belly.apply_period", 1.0)
-	String m1 = FHUNative.GetString("belly.morph1", "PregnancyBelly")
-	String m2 = FHUNative.GetString("belly.morph2", "")
-	String m3 = FHUNative.GetString("belly.morph3", "")
-	String m4 = FHUNative.GetString("belly.morph_oral", "")
-	; a repeated name is ignored (the menu says so); only the oral slider may repeat
-	; slider 1, which adds swallowed cum to the same belly
-	If m2 != "" && m2 == m1
-		m2 = ""
-	EndIf
-	If m3 != "" && (m3 == m1 || m3 == m2)
-		m3 = ""
-	EndIf
-	If m4 != "" && (m4 == m2 || m4 == m3)
-		m4 = ""
-	EndIf
-	bool s1 = FHUNative.GetBool("belly.morph1_slif", true)
-	bool s2 = FHUNative.GetBool("belly.morph2_slif", true)
-	bool s3 = FHUNative.GetBool("belly.morph3_slif", true)
-	bool s4 = FHUNative.GetBool("belly.morph_oral_slif", true)
-
-	bool bellyChanged = newScale != bellyScale || newSlif != FHUSLIF || newBodyMorph != BodyMorph
-	If !bellyChanged
-		bellyChanged = m1 != inflater.InflateMorph || m2 != inflater.InflateMorph2 || m3 != inflater.InflateMorph3 || m4 != inflater.InflateMorph4
-	EndIf
-	If !bellyChanged
-		bellyChanged = s1 != FHUMorphSLIF || s2 != FHUMorphSLIF2 || s3 != FHUMorphSLIF3 || s4 != FHUMorphSLIF4
-	EndIf
-	If bellyChanged
-		inflater.ClearAllBellies()
-	EndIf
-	bellyScale = newScale
-	FHUSLIF = newSlif
-	BodyMorph = newBodyMorph
-	BodyMorphApplyPeriod = newPeriod
-	FHUMorphString = m1
-	FHUMorphString2 = m2
-	FHUMorphString3 = m3
-	FHUMorphString4 = m4
-	FHUMorphSLIF = s1
-	FHUMorphSLIF2 = s2
-	FHUMorphSLIF3 = s3
-	FHUMorphSLIF4 = s4
-
 	; ---- general ------------------------------------------------------------------
 	bool wasEnabled = enabled
 	bool wasEncumber = encumber
@@ -498,6 +414,8 @@ Function ReadSettings()
 	consolePrint = FHUNative.GetBool("general.console_print", true)
 
 	; ---- cum and capacity ---------------------------------------------------------
+	bool hadBelly = bellyScale
+	bellyScale = FHUNative.GetBool("inflation.grow_belly", true)
 	inflater.cumMult = FHUNative.GetFloat("inflation.cum_mult", 1.0)
 	maxInflation = FHUNative.GetFloat("inflation.max_inflation", maxInflationDefault)
 	OralmaxInflation = FHUNative.GetFloat("inflation.max_oral", OralmaxInflationDefault)
@@ -577,12 +495,12 @@ Function ReadSettings()
 	EndIf
 	MoanSound = FHUNative.GetBool("messages.moan", true)
 	sr_MoanSound.SetValueInt(MoanSound as int)
-	SexlabMoanSound = FHUNative.GetBool("messages.sexlab_moan", true)
+	SexlabMoanSound = FHUNative.GetBool("messages.voice_pack_moans", true)
 	sr_SexlabMoanSound.SetValueInt(SexlabMoanSound as int)
 
 	; ---- what a change asks for ---------------------------------------------------
-	ApplyConfig() ; the inflater's copies: morph names, event animations, the SLIF switch
-	If bellyChanged
+	ApplyConfig()
+	If bellyScale != hadBelly
 		inflater.ApplyAllBellies()
 	EndIf
 	If enabled != wasEnabled
@@ -633,27 +551,12 @@ Function PushToNative()
 	FHUNative.SetBool("general.console_print", consolePrint)
 
 	FHUNative.SetFloat("inflation.cum_mult", inflater.cumMult)
+	FHUNative.SetBool("inflation.grow_belly", bellyScale)
 	FHUNative.SetFloat("inflation.max_inflation", maxInflation)
 	FHUNative.SetFloat("inflation.max_oral", OralmaxInflation)
 	FHUNative.SetInt("inflation.min_time", minInflationTime)
 	FHUNative.SetBool("inflation.various_cum", sr_Cumvariation.GetValueInt() != 0)
 	FHUNative.SetBool("inflation.cum_ingredients", sr_Cumvariationingredients.GetValueInt() != 0)
-
-	FHUNative.SetBool("belly.scale", bellyScale)
-	If SLIF_Installed
-		; without SLIF the switch was forced off: that is not the player's choice
-		FHUNative.SetBool("belly.use_slif", FHUSLIF)
-	EndIf
-	FHUNative.SetBool("belly.body_morph", BodyMorph)
-	FHUNative.SetFloat("belly.apply_period", BodyMorphApplyPeriod)
-	FHUNative.SetString("belly.morph1", FHUMorphString)
-	FHUNative.SetString("belly.morph2", FHUMorphString2)
-	FHUNative.SetString("belly.morph3", FHUMorphString3)
-	FHUNative.SetString("belly.morph_oral", FHUMorphString4)
-	FHUNative.SetBool("belly.morph1_slif", FHUMorphSLIF)
-	FHUNative.SetBool("belly.morph2_slif", FHUMorphSLIF2)
-	FHUNative.SetBool("belly.morph3_slif", FHUMorphSLIF3)
-	FHUNative.SetBool("belly.morph_oral_slif", FHUMorphSLIF4)
 
 	FHUNative.SetBool("deflation.animate", animDeflate)
 	FHUNative.SetFloat("deflation.anim_mult", animMult)
@@ -693,7 +596,7 @@ Function PushToNative()
 	FHUNative.SetBool("messages.npc_comments", npcComments)
 	FHUNative.SetBool("messages.follower_comments", followerComments)
 	FHUNative.SetBool("messages.moan", MoanSound)
-	FHUNative.SetBool("messages.sexlab_moan", SexlabMoanSound)
+	FHUNative.SetBool("messages.voice_pack_moans", SexlabMoanSound)
 EndFunction
 
 ; The race amounts of the old system: a list of registered races on this quest and
@@ -849,13 +752,8 @@ Event OnPageReset(String page)
 
 		AddEmptyOption()
 		AddHeaderOption("$FHU_Compatibility")
-		If inflater.HasSlifNG()
-			slifInfoOID = AddTextOption("$FHU_SLIFNG", "$Installed")
-		ElseIf SLIF_Installed
-			slifInfoOID = AddTextOption("$FHU_SLIF", "$Installed")
-		Else
-			slifInfoOID = AddTextOption("$FHU_SLIFNG", "$NotInstalled")
-		EndIf
+		AddRequirement("SLIF NG", "SLIFNG")
+		AddRequirement("AudioUtil", "AudioUtil")
 		If BeeingFemale_Installed
 			AddTextOption("$FHU_BeeingFemale", "$Installed")
 		Else
@@ -1061,15 +959,9 @@ State settings
 			If !FHUNative.IsLoaded()
 				SetInfoText("FillHerUp.dll is missing or is not the build these scripts belong to. Fill Her Up runs on the settings this save last had and none can be changed. Reinstall the mod and check the SKSE log.")
 			ElseIf FHUNative.HasMenu()
-				SetInfoText("The settings, the race amounts and the belly options are in the SKSE Menu Framework menu, under Fill Her Up. They are stored in SKSE\\Plugins\\FillHerUp\\FillHerUp.toml and shared by all your saves.")
+				SetInfoText("The settings and the race amounts are in the SKSE Menu Framework menu, under Fill Her Up. They are stored in SKSE\\Plugins\\FillHerUp\\FillHerUp.toml and shared by all your saves.")
 			Else
 				SetInfoText("Install SKSE Menu Framework to change the settings in game. Without it, edit SKSE\\Plugins\\FillHerUp\\FillHerUp.toml in a text editor; the file explains every setting and is read again on each game load.")
-			EndIf
-		ElseIf opt == slifInfoOID
-			If inflater.HasSlifNG()
-				SetInfoText("$FHU_SLIFNG_HELP")
-			Else
-				SetInfoText("$FHU_SLIF_HELP")
 			EndIf
 		EndIf
 	EndEvent
@@ -1394,9 +1286,6 @@ bool Function ImportUserConfig()
 	int i = 0
 	int n = 0
 	Race raze
-	; the belly comes off the way the settings still in force put it on, and goes
-	; back on below with the imported ones
-	inflater.ClearAllBellies()
 	; Settings
 	enabled = JsonUtil.GetIntValue(userSettingsFile, "enabled", enabled as int) as bool
 	femaleEnabled = JsonUtil.GetIntValue(userSettingsFile, "femaleEnabled", femaleEnabled as int) as bool
@@ -1423,17 +1312,6 @@ bool Function ImportUserConfig()
 	npcComments = JsonUtil.GetIntValue(userSettingsFile, "npcComments", npcComments as int) as bool
 	followerComments = JsonUtil.GetIntValue(userSettingsFile, "followerComments", followerComments as int) as bool
 
-	FHUMorphString = JsonUtil.GetStringValue(userSettingsFile, "FHUMorphString", FHUMorphString)
-	FHUMorphSLIF = JsonUtil.GetIntValue(userSettingsFile, "FHUMorphSLIF", FHUMorphSLIF as int) as bool
-	FHUMorphString2 = JsonUtil.GetStringValue(userSettingsFile, "FHUMorphString2", FHUMorphString2)
-	FHUMorphSLIF2 = JsonUtil.GetIntValue(userSettingsFile, "FHUMorphSLIF2", FHUMorphSLIF2 as int) as bool
-	FHUMorphString3 = JsonUtil.GetStringValue(userSettingsFile, "FHUMorphString3", FHUMorphString3)
-	FHUMorphSLIF3 = JsonUtil.GetIntValue(userSettingsFile, "FHUMorphSLIF3", FHUMorphSLIF3 as int) as bool
-	FHUMorphString4 = JsonUtil.GetStringValue(userSettingsFile, "FHUMorphString4", FHUMorphString4)
-	FHUMorphSLIF4 = JsonUtil.GetIntValue(userSettingsFile, "FHUMorphSLIF4", FHUMorphSLIF4 as int) as bool
-	BodyMorph = JsonUtil.GetIntValue(userSettingsFile, "BodyMorph", BodyMorph as int) as bool
-	FHUSLIF = JsonUtil.GetIntValue(userSettingsFile, "FHUSLIF", FHUSLIF as int) as bool
-	BodyMorphApplyPeriod = JsonUtil.GetFloatValue(userSettingsFile, "BodyMorphApplyPeriod", BodyMorphApplyPeriod)
 	consolePrint = JsonUtil.GetIntValue(userSettingsFile, "consolePrint", consolePrint as int) as bool
 	logging = JsonUtil.GetIntValue(userSettingsFile, "logging", logging as int) as bool
 

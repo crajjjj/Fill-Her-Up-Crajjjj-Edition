@@ -90,37 +90,9 @@ namespace Menu
 			Ui::PopStyleColor();
 		}
 
-		const char* NeedsText(Core::Needs a_needs)
-		{
-			switch (a_needs) {
-			case Core::Needs::Slif:
-				return "Needs SLIF NG (or the old SL Inflation Framework), which is not installed.";
-			case Core::Needs::OwnBelly:
-				return "Not used right now: SLIF NG shapes the belly.";
-			case Core::Needs::OldSlif:
-				return "Only used with the old SL Inflation Framework.";
-			default:
-				return "";
-			}
-		}
-
 		int ToInt(const Core::Scalar& a_value);
 
-		// a switch as the menu shows it right now (an edit not written yet counts)
-		bool Flag(std::string_view a_key, bool a_fallback)
-		{
-			const auto* row = g_model.Find(a_key);
-			return row ? ToInt(row->edit) != 0 : a_fallback;
-		}
-
-		std::string Text(std::string_view a_key)
-		{
-			const auto* row = g_model.Find(a_key);
-			const auto* text = row ? std::get_if<std::string>(&row->edit) : nullptr;
-			return text ? *text : std::string{};
-		}
-
-		void DrawTooltip(const Core::Row& a_row, bool a_met)
+		void DrawTooltip(const Core::Row& a_row)
 		{
 			if (!Ui::BeginTooltip()) {
 				return;
@@ -132,9 +104,6 @@ namespace Menu
 			if (a_row.shipped) {
 				const std::string line = "Default: " + (a_row.control == Core::Control::Key ? KeyCapture::KeyName(ToInt(*a_row.shipped)) : Core::Display(*a_row.shipped));
 				Ui::TextUnformatted(line.c_str());
-			}
-			if (!a_met) {
-				Colored(kWarn, NeedsText(a_row.needs));
 			}
 			if (a_row.failed) {
 				Colored(kWarn, "The last change to this setting could not be written.");
@@ -190,7 +159,6 @@ namespace Menu
 		{
 			auto&      row = g_model.Rows()[a_index];
 			auto&      ui = g_ui[a_index];
-			const bool met = Env::Meets(row.needs, Flag("belly.use_slif", true));
 			ui.drawn = g_frame;
 
 			// What the widget shows. An int key someone wrote as a float (60.0) is
@@ -212,9 +180,6 @@ namespace Menu
 			}
 
 			Ui::PushID(static_cast<int>(a_index));
-			if (!met) {
-				Ui::PushStyleVar(Ui::ImGuiStyleVar_Alpha, 0.55f);
-			}
 			Ui::SetNextItemWidth(Ui::GetFontSize() * 11.0f);
 
 			bool active = false;
@@ -324,11 +289,8 @@ namespace Menu
 				hovered = Ui::IsItemHovered(Ui::ImGuiHoveredFlags_ForTooltip);
 			}
 			ui.wasActive = active;
-			if (!met) {
-				Ui::PopStyleVar();
-			}
 			if (hovered) {
-				DrawTooltip(row, met);
+				DrawTooltip(row);
 			}
 
 			if (row.shipped && !Core::SameValue(row.edit, *row.shipped)) {
@@ -347,57 +309,10 @@ namespace Menu
 			}
 		}
 
-		// What shapes the belly right now, in one line, so nobody has to work it out
-		// from the switches below.
-		void DrawBellyHeader()
-		{
-			const auto& env = Env::Get();
-			const bool  scale = Flag("belly.scale", true);
-			const bool  useSlif = Flag("belly.use_slif", true);
-			const bool  ownBelly = !(env.slifNG && useSlif);
-			Ui::PushTextWrapPos(0.0f);
-			if (!scale) {
-				Ui::TextUnformatted("Belly growth is off: Fill Her Up keeps track of the cum and leaves the body alone.");
-			} else if (!ownBelly) {
-				Ui::TextUnformatted("SLIF NG shapes the belly. Fill Her Up sends it one belly size and SLIF NG applies the sliders that fit each actor's body, so the slider names below are not used.");
-			} else if (Env::SlifPlugin() && useSlif) {
-				Ui::TextUnformatted("The old SL Inflation Framework shapes the belly, with the sliders named below.");
-			} else if (Flag("belly.body_morph", true)) {
-				Ui::TextUnformatted("Fill Her Up grows the sliders named below by itself.");
-			} else {
-				Ui::TextUnformatted("Fill Her Up scales the belly bone by itself. No sliders are used.");
-			}
-			if (scale && ownBelly && Flag("belly.body_morph", true)) {
-				// the scripts ignore a repeated name; say so instead of letting it look broken
-				const std::string one = Text("belly.morph1");
-				const std::string two = Text("belly.morph2");
-				const std::string three = Text("belly.morph3");
-				const std::string oral = Text("belly.morph_oral");
-				if (one.empty()) {
-					Colored(kWarn, "Belly slider 1 is empty, so vaginal and anal cum do not show.");
-				}
-				if (!two.empty() && two == one) {
-					Colored(kWarn, "Belly slider 2 repeats slider 1 and is ignored.");
-				}
-				if (!three.empty() && (three == one || three == two)) {
-					Colored(kWarn, "Belly slider 3 repeats another slider and is ignored.");
-				}
-				if (!oral.empty() && (oral == two || oral == three)) {
-					Colored(kWarn, "The oral slider repeats slider 2 or 3 and is ignored. Only slider 1 may be repeated.");
-				}
-			}
-			Colored(kHint, "A change here is applied to everyone who is inflated right now.");
-			Ui::PopTextWrapPos();
-			Ui::Spacing();
-		}
-
 		void DrawPage(std::size_t a_page, bool a_titled)
 		{
 			auto& page = g_model.Pages()[a_page];
 			Ui::PushID(static_cast<int>(1000 + a_page));
-			if (page.section == "belly") {
-				DrawBellyHeader();
-			}
 			if (!page.note.empty()) {
 				Ui::PushTextWrapPos(0.0f);
 				Colored(kHint, page.note);
@@ -430,6 +345,12 @@ namespace Menu
 		void DrawStatus()
 		{
 			Ui::PushTextWrapPos(0.0f);
+			if (!Env::Get().slifNG) {
+				Colored(kWarn, "SLIF NG is not installed. Fill Her Up needs it: no belly grows without it.");
+			}
+			if (!Env::Get().audioUtil) {
+				Colored(kWarn, "AudioUtil is not installed. Fill Her Up needs it: there are no moans without it.");
+			}
 			Colored(kHint, "Saved to FillHerUp.toml as you change them, and applied at once.");
 			if (!g_writeError.empty()) {
 				Colored(kWarn, g_writeError);

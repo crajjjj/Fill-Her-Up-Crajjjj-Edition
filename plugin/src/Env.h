@@ -1,9 +1,7 @@
 #pragma once
 
-// What this install has: the SKSE plugins it loaded and the game plugins in its
-// load order. Found once at launch; what is not there then will not appear later.
-
-#include "core/Schema.h"
+// Which SKSE plugins this install has. Found once at launch; what is not there then
+// will not appear later.
 
 namespace Env
 {
@@ -11,20 +9,12 @@ namespace Env
 	{
 		bool                  frameworkOk = false;  // SKSE Menu Framework is loaded and has every export the menu calls
 		std::string           frameworkWhy;         // why not, for the log
-		bool                  slifNG = false;       // SLIF NG's engine is loaded
+		bool                  slifNG = false;       // required: it shapes the belly
+		bool                  audioUtil = false;    // required: it plays the moans
 		std::filesystem::path configDir;            // Data\SKSE\Plugins\FillHerUp
 	};
 
-	// kPostPostLoad: the SKSE plugins. Written once, before anything reads it.
+	// kPostPostLoad. Written once, before anything reads it.
 	void         DetectModules();
 	const State& Get();
-
-	// kDataLoaded: the game plugins. The menu may already be drawing by then, so
-	// this one is an atomic of its own.
-	void DetectPlugins();
-	bool SlifPlugin();  // SexLab Inflation Framework.esp is in the load order (old SLIF or SLIF NG)
-
-	// True when a setting marked "requires" does something on this install.
-	// a_useSlif is belly.use_slif as the menu shows it. A hint for dimming a row.
-	bool Meets(Core::Needs a_needs, bool a_useSlif);
 }

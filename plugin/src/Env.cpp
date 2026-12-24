@@ -4,8 +4,7 @@ namespace Env
 {
 	namespace
 	{
-		State             g_state;
-		std::atomic<bool> g_slifPlugin{ false };
+		State g_state;
 
 		// Every SKSEMenuFramework.dll export the menu reaches, by the name the
 		// vendored header binds it to. The header's ImGui wrappers call through
@@ -30,11 +29,9 @@ namespace Env
 			"igIsItemHovered",
 			"igPopID",
 			"igPopStyleColor",
-			"igPopStyleVar",
 			"igPopTextWrapPos",
 			"igPushID_Int",
 			"igPushStyleColor_Vec4",
-			"igPushStyleVar_Float",
 			"igPushTextWrapPos",
 			"igSameLine",
 			"igSeparator",
@@ -72,48 +69,23 @@ namespace Env
 	{
 		g_state = {};
 		g_state.configDir = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "FillHerUp";
-		// SLIF NG by its file name. "SLIFNG" is the name it gives SKSE, which the scripts
-		// ask for; the file has been BodyInflationNG.dll since 0.4.11.
-		g_state.slifNG = ::GetModuleHandleW(L"BodyInflationNG") != nullptr || ::GetModuleHandleW(L"SLIFNG") != nullptr;
 		ProbeFramework();
 		logger::info("SKSE Menu Framework: {}", g_state.frameworkOk ? "ready" : g_state.frameworkWhy);
-		logger::info("SLIF NG: {}", g_state.slifNG ? "loaded" : "not loaded");
-	}
-
-	void DetectPlugins()
-	{
-		auto* data = RE::TESDataHandler::GetSingleton();
-		if (!data) {
-			return;
+		// The two mods the scripts cannot do without, by file name. SLIF NG gives SKSE the
+		// name "SLIFNG", which the scripts ask for; its file has been BodyInflationNG.dll
+		// since 0.4.11.
+		g_state.slifNG = ::GetModuleHandleW(L"BodyInflationNG") != nullptr || ::GetModuleHandleW(L"SLIFNG") != nullptr;
+		g_state.audioUtil = ::GetModuleHandleW(L"AudioUtil") != nullptr;
+		if (!g_state.slifNG) {
+			logger::error("SLIF NG is not installed. Fill Her Up needs it: no belly grows without it.");
 		}
-		const auto has = [&](std::string_view a_name) {
-			return data->LookupLoadedModByName(a_name) != nullptr || data->LookupLoadedLightModByName(a_name) != nullptr;
-		};
-		g_slifPlugin.store(has("SexLab Inflation Framework.esp"));
-		logger::info("Inflation framework plugin: {}.", g_slifPlugin.load() ? "present" : "absent");
-	}
-
-	bool SlifPlugin()
-	{
-		return g_slifPlugin.load();
+		if (!g_state.audioUtil) {
+			logger::error("AudioUtil is not installed. Fill Her Up needs it: there are no moans without it.");
+		}
 	}
 
 	const State& Get()
 	{
 		return g_state;
-	}
-
-	bool Meets(Core::Needs a_needs, bool a_useSlif)
-	{
-		switch (a_needs) {
-		case Core::Needs::Slif:
-			return g_state.slifNG || g_slifPlugin.load();
-		case Core::Needs::OwnBelly:
-			return !(g_state.slifNG && a_useSlif);
-		case Core::Needs::OldSlif:
-			return g_slifPlugin.load() && !g_state.slifNG && a_useSlif;
-		default:
-			return true;
-		}
 	}
 }

@@ -19,15 +19,14 @@ bool isVaginal = false
 bool isOral = false
 float cumAmount = 0.0
 float tme = 0.0
-Bool bAnimController
 int animate = 0 ; unused during inflation
 
 String cb = ""
 
 bool running = false ; a stack is on this executor's job
 
-; Liveness for CheckAlive(): the stepping loops and WaitAlive bump heartbeat while a
-; fill or deflation runs. An executor whose Papyrus stack died (a stack dump under VM
+; Liveness for CheckAlive(): WaitAlive bumps heartbeat while a fill or deflation runs.
+; An executor whose Papyrus stack died (a stack dump under VM
 ; load, a save cleaner, a script swap mid-fill) keeps running = true, and the DLL keeps
 ; its actor and the executor itself reserved for the job: nothing else would ever run
 ; on either.
@@ -367,66 +366,9 @@ EndFunction
 ; The work
 ; ---------------------------------------------------------------------------------
 
+; Up to 1.0.7 a job drew the belly step by step through this. A stack saved in the
+; middle of such a job still calls it; the belly is drawn from the pools now.
 Function doInflation(Actor p, bool isVaginalOrAnal, float currentInf, float startVag, float startAn, float startOral)
-	if !running || GetActorReference() != p
-		; a stack restored from an older save runs the code saved with it, which
-		; has no heartbeat, but the functions it calls are this file's: once
-		; CheckAlive released it, its belly writes end here
-		return
-	endif
-	If currentInf <= 0
-		currentInf = 0
-	EndIf
-	if inflater.UseSlifNG()
-		; one key, ramped by the engine; the pools not being animated stand at their start values
-		if isVaginalOrAnal
-			inflater.SlifBelly(p, currentInf + startOral, config.BodyMorphApplyPeriod)
-		else
-			inflater.SlifBelly(p, currentInf + startVag + startAn, config.BodyMorphApplyPeriod)
-		endif
-		return
-	endif
-	if config.BodyMorph
-		if isVaginalOrAnal
-				; to cover same morph for oral and vag/anal
-			If (inflater.InflateMorph == inflater.InflateMorph4)
-				inflater.SetBellyMorphValue(p, currentInf + inflater.GetOralCum(p), inflater.InflateMorph)
-			else
-				;inflater.SetBellyMorphValue(p, currentInf, "PregnancyBelly")
-				inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph)
-			endif
-			;log("deflate SetBellyMorphValue currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-			if inflater.InflateMorph2 != ""
-				;log("deflate SetBellyMorphValue2 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-				inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph2)
-			endIf
-			if inflater.InflateMorph3 != ""
-				;log("deflate SetBellyMorphValue3 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-				inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph3)
-			endif
-		else ; Oral
-			; to cover same morph for oral and vag/anal
-			If (inflater.InflateMorph == inflater.InflateMorph4)
-				inflater.SetBellyMorphValue(p, currentInf + inflater.GetInflation(p), inflater.InflateMorph)
-			elseif inflater.InflateMorph4 != ""
-				inflater.SetBellyMorphValue(p, currentInf, inflater.InflateMorph4)
-				;log("deflate SetBellyMorphValue4 currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-			endif
-		endif
-		inflater.FinishBellyMorphs(p)
-	endif
-
-	if !config.BodyMorph ;SLIF: oralcum now inflates belly node also. Should be capped by cum condition in deflate function
-		; ( add by 15, sent to SLIF sum of all pools
-		if isVaginalOrAnal
-			;log(" deflate SetNodeScale currentInf:" + currentInf + inflater.GetOralCum(p) + ".Cum:" + cum )
-			inflater.SetNodeScale(p, "NPC Belly", currentInf + startOral)
-		else ; Oral
-			;log("deflate SetNodeScale currentInf:" + currentInf + inflater.GetInflation(p) + ".Cum:" + cum )
-			inflater.SetNodeScale(p, "NPC Belly", currentInf + startVag + startAn)
-		endif
-		; by 15 )
-	endif
 EndFunction
 
 Function Inflate()
@@ -478,78 +420,18 @@ Function Inflate()
 	float vagCum = r[4]
 	float analCum = r[5]
 	float oralCum = r[6]
-	float currentInflation = r[7]
-	float currentOralInflation = startOral
 	float inflationTarget = r[8]
 	; the whole belly (vaginal + anal + oral) past the normal pool size
 	bool bursting = r[9] > 0.0
 
-	float inflationOralAmount = oralCum - startOral
-	float inflationAmount = inflationTarget - currentInflation
-
-	log("Status: current inflation: " + currentInflation + ", target: " + inflationTarget + ", vaginal cum: " + vagCum + ", anal cum: " + analCum + ", oral cum: " + oralCum )
+	log("Status: current inflation: " + r[7] + ", target: " + inflationTarget + ", vaginal cum: " + vagCum + ", anal cum: " + analCum + ", oral cum: " + oralCum )
 	if tme > 6.0
 		tme = 6.0
 	endif
-	int steps =  Math.Ceiling(tme / 0.2)
-	if steps < 1
-		steps = 1 ; a time of 0 divided by zero and the loops below never advanced
+	if inflater.config.bellyScale
+		inflater.SlifBelly(akActor, inflationTarget + oralCum, tme) ; SLIF NG takes it there in that time
+		WaitAlive(tme)
 	endif
-	float step = inflationAmount / steps
-	float oralstep = inflationOralAmount / steps
-	float inflationTick = inflater.config.BodyMorphApplyPeriod
-	float tick = inflationTick
-	bool BodyMorphApplied = true
-
-	if(inflater.config.bellyScale)
-		if inflater.UseSlifNG()
-			; SLIF NG ramps natively: send the final belly once, sized to land in tme
-			inflater.SlifBelly(akActor, inflationTarget + oralCum, tme)
-			WaitAlive(tme)
-		else
-		; counted: a step too small to move the float (a refill at the cap leaves a
-		; one-ulp gap) used to spin here forever, rewriting one belly value every
-		; tick against whatever else touched the actor - the "oscillating belly"
-		int n = 0
-		while n < steps && currentInflation < inflationTarget
-			n += 1
-			heartbeat += 1
-			currentInflation += step
-			BodyMorphApplied = false
-			tick -= 0.2
-			if(tick <= 0)
-				doInflation(akActor, true, currentInflation, startVag, startAn, startOral)
-				tick = inflationTick
-				BodyMorphApplied = true
-			endif
-			Utility.wait(0.2)
-		EndWhile
-		if !BodyMorphApplied
-			doInflation(akActor, true, inflationTarget, startVag, startAn, startOral)
-		Endif
-
-		tick = inflationTick
-		BodyMorphApplied = true
-		n = 0
-		while n < steps && currentOralInflation < oralCum
-			n += 1
-			heartbeat += 1
-			currentOralInflation += oralstep
-			tick -= 0.2
-			BodyMorphApplied = false
-			if(tick <= 0)
-				doInflation(akActor, false, currentOralInflation, startVag, startAn, startOral)
-				tick = inflationTick
-				BodyMorphApplied = true
-			endif
-			Utility.wait(0.2)
-		EndWhile
-
-		if !BodyMorphApplied
-			doInflation(akActor, false, oralCum, startVag, startAn, startOral)
-		endif
-		endif
-	EndIf
 
 	If bursting
 		if akActor == inflater.Player
@@ -564,7 +446,7 @@ Function Inflate()
 		EndIf
 	EndIf
 
-	log("Inflated to: " + currentInflation + "(" + inflationTarget + ")" )
+	log("Inflated to: " + inflationTarget)
 
 	; The drawn belly catches up with the pools. They can have moved while the ramp ran
 	; (a scene that ended moved the oral overflow into the anal pool, digestion, Reset
@@ -645,44 +527,38 @@ Function Deflate()
 		isAnal = !isVaginal ; A bit of hack to have the same parameter on both inflate and deflate despite different usage
 	EndIf
 
-	float currentInflation
-
 	float vagCum = 0.0
 	float analCum = 0.0
 	float oralCum = 0.0
-	float shown = 0.0
 	float[] held = FHUNative.GetPools(akActor)
 	If held && held.length >= 8
 		vagCum = held[0]
 		analCum = held[1]
 		oralCum = held[2]
-		shown = held[3]
 	EndIf
-	float deflationTick = inflater.config.BodyMorphApplyPeriod
-	float tick = deflationTick
-	bool BodyMorphApplied = true
 	; Starting values for the callback, current values can be fetched directly
 	float startVag = vagCum
 	float startAn = analCum
 	float startOral = oralCum
-	float totalInf
+	float totalInf ; what the hole's belly holds
+	float rest     ; the part of the belly this job leaves alone
 	float maxInflation
 
 	if isVaginal
-		currentInflation = shown
 		totalInf = vagCum + analCum
+		rest = oralCum
 		Cumtype = 1
 		maxInflation = inflater.config.maxInflation
 		log("deflateTarget Vaginal = "+vagCum+" + "+analCum+" - "+cumAmount)
 	elseif isAnal
-		currentInflation = shown
 		totalInf = vagCum + analCum
+		rest = oralCum
 		Cumtype = 2
 		maxInflation = inflater.config.maxInflation
 		log("deflateTarget Anal = "+vagCum+" + "+analCum+" - "+cumAmount)
 	elseif isOral
-		currentInflation = oralCum
 		totalInf = oralCum
+		rest = vagCum + analCum
 		Cumtype = 3
 		maxInflation = inflater.config.OralmaxInflation
 		log("deflateTarget Oral = "+oralCum+" - "+cumAmount)
@@ -703,65 +579,21 @@ Function Deflate()
 ;		deflateTarget = totalInf - cumAmount;Duplicate
 	EndIf
 
-	float deflationAmount = currentInflation - deflateTarget
-;	float deflationOralAmount = currentInflation - deflateTarget
-	int steps = Math.Ceiling(tme / 0.2)
-	if steps < 1
-		steps = 1
-	endif
-	float step
-
-;	if isAnal || isVaginal
-		step = deflationAmount / steps
-;	elseif isOral
-;		step = deflationOralAmount / steps
-;	endif
-
-
-	log("DefAmount: " + deflationAmount + ", total time: " + tme + ", steps: " + steps + ", step: " + step)
+	log("Deflating from " + totalInf + " to " + deflateTarget + " in " + tme + " s")
 
 	leakType = Cumtype ; before the call: a stack that dies inside it still gets undone
 	inflater.StartLeakage(akActor, Cumtype, animate)
 	leakAnim = GetIntValue(akActor, inflater.ANIMATING)
 	RegisterFHUUpdate(Cumtype)
 
-	If akActor.Is3DLoaded()
+	; only for the normal moans: it would cut off the recording StartLeakage just started
+	If akActor.Is3DLoaded() && inflater.sr_MoanSound.GetValue() == 1 && inflater.sr_SexlabMoanSound.GetValue() == 1
 		inflater.Moan(akActor)
 	EndIf
 	if isOral || deflateTarget < maxInflation
 		; Only actually deflate if total cum is less than max belly size
-		If inflater.config.bellyScale
-			If akActor.Is3DLoaded()
-				if inflater.UseSlifNG()
-					; SLIF NG ramps natively: send the final belly once, sized to land in tme
-					if isAnal || isVaginal
-						inflater.SlifBelly(akActor, deflateTarget + startOral, tme)
-					else
-						inflater.SlifBelly(akActor, deflateTarget + startVag + startAn, tme)
-					endif
-					WaitAlive(tme)
-				else
-				int n = 0
-				while n < steps && currentInflation > deflateTarget
-					n += 1
-					heartbeat += 1
-					currentInflation -= step
-					tick -= 0.2
-					BodyMorphApplied = false
-					if(tick <= 0)
-						doInflation(akActor, (isAnal || isVaginal), currentInflation, startVag, startAn, startOral)
-						tick = deflationTick
-						BodyMorphApplied = true
-					endif
-					Utility.Wait(0.2)
-				endWhile
-				endif
-			EndIf
-
-			if !BodyMorphApplied
-				doInflation(akActor, (isAnal || isVaginal), deflateTarget, startVag, startAn, startOral)
-			Endif
-		Else
+		inflater.SlifBelly(akActor, deflateTarget + rest, tme) ; SLIF NG takes it there in that time
+		If akActor.Is3DLoaded()
 			WaitAlive(tme)
 		EndIf
 
@@ -769,7 +601,6 @@ Function Deflate()
 			akActor.RemoveSpell(inflater.sr_inflateBurstSpell)
 		endif
 
-		log("Deflated to: " + deflateTarget +" (" +currentInflation + ")")
 		; the amount leaves the pool now, in one step in the DLL (under 0.1 left the pool
 		; is empty and its timer stops; the drawn belly follows the two belly pools)
 		int hole = 3
@@ -782,6 +613,7 @@ Function Deflate()
 		vagCum = left[0]
 		analCum = left[1]
 		oralCum = left[2]
+		inflater.ApplyBellyMorphs(akActor) ; the pools have the last word
 	Else
 		log("Deflate blocked by bursting")
 		WaitAlive(tme)
@@ -793,22 +625,12 @@ Function Deflate()
 	log("Cum amounts after deflation, v: "+ vagCum +", a: "+ analCum +", t: "+ (analCum+vagCum) + ", o: " + oralCum)
 
 	if Cumtype < 3
-		if ( analCum <= 0.0 && vagCum <= 0.0 )
-			If(inflater.config.bellyScale)
-				doInflation(akActor, true, 0.0, startVag, startAn, startOral)
-			EndIf
-		else
+		if analCum > 0.0 || vagCum > 0.0
 			inflater.UpdateFaction(akActor)
 			inflater.EncumberActor(akActor)
 		endif
-	elseif Cumtype == 3
-		if OralCum <= 0.0
-			If(inflater.config.bellyScale)
-				doInflation(akActor, false, 0.0, startVag, startAn, startOral)
-			endif
-		Else
-			inflater.UpdateOralFaction(akActor)
-		EndIf
+	elseif OralCum > 0.0
+		inflater.UpdateOralFaction(akActor)
 	endif
 
 	if analCum <= 0.0 && vagCum <= 0.0 && OralCum <= 0.0
@@ -843,42 +665,37 @@ Function Absorb()
 	Actor akActor = GetActorReference()
 	log("Absorbing")
 	int Cumtype
-	float currentInflation
 
 	float vagCum = 0.0
 	float analCum = 0.0
 	float oralCum = 0.0
-	float shown = 0.0
 	float[] held = FHUNative.GetPools(akActor)
 	If held && held.length >= 8
 		vagCum = held[0]
 		analCum = held[1]
 		oralCum = held[2]
-		shown = held[3]
 	EndIf
-	float deflationTick = inflater.config.BodyMorphApplyPeriod
-	float tick = deflationTick
-	bool BodyMorphApplied = true
 	; Starting values for the callback, current values can be fetched directly
 	float startVag = vagCum
 	float startAn = analCum
 	float startOral = oralCum
-	float totalInf
+	float totalInf ; what the hole's belly holds
+	float rest     ; the part of the belly this job leaves alone
 	float maxInflation
 
 	if isVaginal
-		currentInflation = shown
 		totalInf = vagCum + analCum
+		rest = oralCum
 		Cumtype = 1
 		maxInflation = inflater.config.maxInflation
 	elseif isAnal
-		currentInflation = shown
 		totalInf = vagCum + analCum
+		rest = oralCum
 		Cumtype = 2
 		maxInflation = inflater.config.maxInflation
 	elseif isOral
-		currentInflation = oralCum
 		totalInf = oralCum
+		rest = vagCum + analCum
 		Cumtype = 3
 		maxInflation = inflater.config.OralmaxInflation
 	endif
@@ -897,62 +714,17 @@ Function Absorb()
 ;		deflateTarget = totalInf - cumAmount;Duplicate
 	EndIf
 
-	float deflationAmount = currentInflation - deflateTarget
-	int steps = Math.Ceiling(tme / 0.2);Time for animation
-	if steps < 1
-		steps = 1
-	endif
-	float step
-
-	;if isAnal || isVaginal
-		step = deflationAmount / steps
-	;elseif isOral
-	;	step == inflationOralAmount / steps
-	;endif
-
-	;akActor.setfactionrank(sla_Arousal, akActor.getfactionrank(sla_Arousal) + 10) ; It doesn't work
-	log("cumAmount: " + cumAmount)
-	log("AbsorbAmount: " + deflationAmount + ", total time: " + tme + ", steps: " + steps + ", step: " + step)
+	log("Absorbing from " + totalInf + " to " + deflateTarget + " in " + tme + " s")
 
 	;inflater.StartLeakage(akActor, isAnal, animate)
-	If akActor.Is3DLoaded()
+	If akActor.Is3DLoaded() && inflater.sr_MoanSound.GetValue() == 1
 		inflater.Moan(akActor)
 	EndIf
 	; do we need block absorb on bursting effect?
 	if isOral || deflateTarget < maxInflation
 		; Only actually deflate if total cum is less than max belly size - loo
-		If inflater.config.bellyScale
-			If akActor.Is3DLoaded()
-				if inflater.UseSlifNG()
-					; SLIF NG ramps natively: send the final belly once, sized to land in tme
-					if isAnal || isVaginal
-						inflater.SlifBelly(akActor, deflateTarget + startOral, tme)
-					else
-						inflater.SlifBelly(akActor, deflateTarget + startVag + startAn, tme)
-					endif
-					WaitAlive(tme)
-				else
-				int n = 0
-				while n < steps && currentInflation > deflateTarget
-					n += 1
-					heartbeat += 1
-					currentInflation -= step
-					tick -= 0.2
-					BodyMorphApplied = false
-					if(tick <= 0)
-						doInflation(akActor, (isAnal || isVaginal), currentInflation, startVag, startAn, startOral)
-						tick = deflationTick
-						BodyMorphApplied = true
-					endif
-					Utility.Wait(0.2)
-				endWhile
-				endif
-			EndIf
-
-			If !BodyMorphApplied
-				doInflation(akActor, (isAnal || isVaginal), deflateTarget, startVag, startAn, startOral)
-			Endif
-		Else
+		inflater.SlifBelly(akActor, deflateTarget + rest, tme) ; SLIF NG takes it there in that time
+		If akActor.Is3DLoaded()
 			WaitAlive(tme)
 		EndIf
 
@@ -960,7 +732,6 @@ Function Absorb()
 			akActor.RemoveSpell(inflater.sr_inflateBurstSpell)
 		endif
 
-		log("Absorb to: " + deflateTarget +" (" +currentInflation + ")")
 		int hole = 3
 		if isAnal
 			hole = 2
@@ -971,6 +742,7 @@ Function Absorb()
 		vagCum = left[0]
 		analCum = left[1]
 		oralCum = left[2]
+		inflater.ApplyBellyMorphs(akActor) ; the pools have the last word
 	Else
 		log("Absorb blocked by bursting")
 		WaitAlive(tme)
@@ -978,22 +750,12 @@ Function Absorb()
 
 	log("Cum amounts after absorb, v: "+ vagCum +", a: "+ analCum +", t: "+ (analCum+vagCum) + ", o: " + oralCum)
 	if Cumtype < 3
-		if ( analCum <= 0.0 && vagCum <= 0.0 )
-			If(inflater.config.bellyScale)
-				doInflation(akActor, true, 0.0, startVag, startAn, startOral)
-			EndIf
-		else
+		if analCum > 0.0 || vagCum > 0.0
 			inflater.UpdateFaction(akActor)
 			inflater.EncumberActor(akActor)
 		endif
-	elseif Cumtype == 3
-		if OralCum <= 0.0
-			If(inflater.config.bellyScale)
-				doInflation(akActor, false, 0.0, startVag, startAn, startOral)
-			endif
-		Else
-			inflater.UpdateOralFaction(akActor)
-		EndIf
+	elseif OralCum > 0.0
+		inflater.UpdateOralFaction(akActor)
 	endif
 
 	if analCum == 0.0 && vagCum == 0.0 && OralCum == 0.0

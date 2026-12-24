@@ -23,6 +23,7 @@ console_print = 1    # status messages also go to the console
 
 [inflation]
 cum_mult = 1.0           # every race amount is multiplied by this
+grow_belly = 1           # the belly grows with what is inside (SLIF NG shapes it)
 max_inflation = 6.0      # the most one hole holds (both holes together: 1.2 times this)
 max_oral = 2.0           # the most the stomach holds
 min_time = 12            # game hours after a fill before the cum starts to leave
@@ -30,21 +31,6 @@ unlisted_race = 0.75     # amount for a humanoid race with no line under [races]
 unlisted_creature = 0.75 # amount for a creature with no line under [creatures]
 various_cum = 0          # the cum effect follows the last partner of the scene
 cum_ingredients = 0      # expelling yields cum ingredients
-
-[belly]
-scale = 1            # grow the belly at all
-use_slif = 1         # hand the belly to SLIF NG (or the old SL Inflation Framework) when installed
-# The rest of this table is only read when SLIF NG is NOT shaping the belly:
-body_morph = 1       # 1 = body morph sliders, 0 = scale the belly bone
-apply_period = 1.0   # seconds between morph steps while the belly grows or shrinks
-morph1 = "PregnancyBelly"
-morph2 = ""
-morph3 = ""
-morph_oral = ""      # slider for swallowed cum; the same name as morph1 adds it to that belly
-morph1_slif = 1      # old SL Inflation Framework only: send this slider through it
-morph2_slif = 1
-morph3_slif = 1
-morph_oral_slif = 1
 
 [deflation]
 animate = 1              # play the expel animations, fluids and stripping
@@ -79,8 +65,8 @@ status = 1               # periodic lines about the player's state
 status_chance = 50       # percent chance per hour
 npc_comments = 1
 follower_comments = 1
-moan = 1                 # moaning while expelling
-sexlab_moan = 1          # use SexLab's voice for it
+moan = 1                 # sounds while cum is pushed out, leaks or is absorbed
+voice_pack_moans = 1     # 1 = moans of the actor's AudioUtil voice pack, 0 = Fill Her Up's own recordings
 
 # Armor slots that are LEFT ON while expelling (1 = never stripped).
 [strip_slots]

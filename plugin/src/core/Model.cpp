@@ -131,7 +131,6 @@ namespace Core
 				row.label = spec->label.empty() ? LabelFromName(entry.name) : spec->label;
 				row.tip = spec->tip;
 				row.unit = spec->unit;
-				row.needs = spec->needs;
 				row.min = spec->min;
 				row.max = spec->max;
 				row.step = spec->step;
