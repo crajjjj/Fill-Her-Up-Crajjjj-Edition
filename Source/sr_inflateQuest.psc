@@ -801,7 +801,7 @@ Event OrgasmSeparate(Form ActorRef, Int Thread)
 						if tid < 0
 							warn("Inflaton slots full, skipping " + actors[i].GetLeveledActorBase().GetName() + "!")
 						Else
-							log(actors[i].GetLeveledActorBase().GetName() + " slotted to thread " + tid +".")
+							log(actors[i].GetLeveledActorBase().GetName() + ": fill queued as job " + tid + ".")
 						EndIf
 				EndIf
 			EndIf
@@ -879,7 +879,7 @@ Event Orgasm(int thread, bool hasPlayer)
 				if tid < 0
 					warn("Inflaton slots full, skipping " + actors[i].GetLeveledActorBase().GetName() + "!")
 				Else
-					log(actors[i].GetLeveledActorBase().GetName() + " slotted to thread " + tid +".")
+					log(actors[i].GetLeveledActorBase().GetName() + ": fill queued as job " + tid + ".")
 				EndIf
 			EndIf
 		EndWhile
