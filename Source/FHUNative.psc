@@ -106,21 +106,22 @@ float Function GetPool(Actor akActor, int aiIndex) Global Native
 ; Changes with every write to the actor's pools; 0 = she holds nothing
 int Function GetPoolSeq(Actor akActor) Global Native
 
-; Overwrite an actor's pools: only for handing over what a save from before 1.1.0
-; kept in StorageUtil
-Function SetPools(Actor akActor, float afVag, float afAnal, float afOral, float afShown, float afLastVag, float afLastAnal, float afLastOral, float afOverflow) Global Native
+; The DLL has this actor's pools, or had them: its numbers are right, also when they are 0.
+; False: StorageUtil may hold what an older version left her (sr_inflateQuest.TakeOver).
+bool Function KnowsActor(Actor akActor) Global Native
 
+; Take over what StorageUtil holds for an actor the DLL does not know: the values of
+; GetPools, in the same order. False = it knows her already, or all of them are 0.
+bool Function ImportPools(Actor akActor, float afVag, float afAnal, float afOral, float afShown, float afLastVag, float afLastAnal, float afLastOral, float afOverflow) Global Native
+
+; She holds nothing from here on, whatever StorageUtil still says (Reset Actors)
 Function ForgetActor(Actor akActor) Global Native
+; The same for everybody who is in memory. Who is not keeps her belly and her cum.
 Function ForgetAllActors() Global Native
 
-; Forgets actors whose reference is gone and who were not filled for 30 game days.
-; Returns how many.
+; Drops actors whose reference is gone and who were not filled for 30 game days. Their
+; StorageUtil copy stays, and is taken over again if they return. Returns how many.
 int Function PruneActors(float afNow) Global Native
-
-; The loaded save came with the DLL's pools. False on a save from before 1.1.0:
-; sr_inflateQuest then hands the pools over and calls MarkSaveData.
-bool Function HasSaveData() Global Native
-Function MarkSaveData() Global Native
 
 ; One fill, in one step. aiMask: 1 vaginal + 2 anal + 4 oral, already settled for the
 ; actor's sex. aiBelted: the same bits for holes a device blocks.
@@ -195,7 +196,8 @@ Function SetExecutors(int aiCount) Global Native
 
 ; aiKind: 0 fill, 1 expel, 2 absorb. Returns the job's id (> 0), or the id of the
 ; waiting fill it was added to; 0 = refused. abStarted = false: the job waits for
-; StartQueued. abCanWait = false: dropped if the actor is busy when its turn comes.
+; StartQueued, a minute at most, then it is dropped. abCanWait = false: dropped if the
+; actor is busy when its turn comes.
 int Function Enqueue(Actor akActor, int aiKind, int aiMask, float afAmount, float afTime, String asCallback, int aiAnimate, bool abCanWait, int aiHole, float afTarget, bool abStarted) Global Native
 
 ; The start call for the queued jobs of one group: 0 = fills and expulsions,

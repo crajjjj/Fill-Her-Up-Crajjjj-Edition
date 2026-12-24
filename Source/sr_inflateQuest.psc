@@ -174,7 +174,6 @@ String Property SLIFNG_MIGRATED = "sr.inflater.slifng.migrated" autoreadonly hid
 bool hasSlif ; SexLab Inflation Framework.esp is present (old SLIF or SLIF NG); set in maintenance
 bool hasSlifNG ; the SLIF NG engine (SKSE plugin "SLIFNG") is loaded; set in maintenance
 bool hasNative ; FillHerUp.dll is loaded and matches these scripts; set in maintenance
-bool importing ; the pools of a save from before 1.1.0 are being handed to the DLL
 String Property ANIMATING = "sr.inflater.animating" autoreadonly hidden
 String Property ANIMATE_NUM = "sr.inflater.animate.num" autoreadonly hidden
 String Property ANIMATING_SPERMTYPE = "sr.inflater.animating.spermtype" autoreadonly hidden
@@ -563,7 +562,6 @@ Function maintenance()
 	hasSlif = Game.GetModByName("SexLab Inflation Framework.esp") != 255
 	hasSlifNG = SKSE.GetPluginVersion("SLIFNG") != -1
 	hasNative = FHUNative.IsLoaded()
-	importing = false ; a hand-over the save was made in the middle of
 	If hasSlifNG
 		SlifMigrate()
 	EndIf
@@ -1290,6 +1288,7 @@ float Function FillGap(Actor akActor, int h, float targetLevel)
 	If !EngineReady()
 		return 0.0
 	EndIf
+	TakeOver(akActor)
 	; worked out in the DLL from the pools as they are at this moment (an oral gap is
 	; divided by 0.75, because a fill keeps three quarters of its oral share)
 	return FHUNative.FillGap(akActor, h, targetLevel, config.maxInflation, config.OralmaxInflation)
@@ -2262,31 +2261,22 @@ EndFunction
 ; InflateTo, InflateDeflate, Absorbto and the Get... functions, which work as they did.
 ; ---------------------------------------------------------------------------------
 
-; The DLL holds this save's pools. False without the DLL, and on a save from before
-; 1.1.0 until its pools are handed over: the getters then read the StorageUtil copy.
+; The DLL was there when this save was loaded, and its natives answer
 bool Function UseNative()
-	return hasNative && FHUNative.HasSaveData()
+	return hasNative && FHUNative.GetPluginVersion() != 0
 EndFunction
 
 ; Before anything that needs the DLL's books. False = FillHerUp.dll is missing (or is
-; another build) and nothing can be filled or drained. The first call after loading a
-; save from before 1.1.0 hands the pools over.
+; another build) and nothing can be filled or drained.
 bool Function EngineReady()
-	If hasNative && FHUNative.HasSaveData()
-		return true
+	If !UseNative()
+		hasNative = FHUNative.IsLoaded()
 	EndIf
-	If !FHUNative.IsLoaded()
-		hasNative = false
-		return false
-	EndIf
-	hasNative = true
-	ImportPools()
-	return FHUNative.HasSaveData()
+	return hasNative
 EndFunction
 
-; Every load: the DLL learns how many executors there are and takes over the pools of a
-; save from before 1.1.0, actors who are gone are forgotten, and jobs that were waiting
-; when the game was saved go on
+; Every load: the DLL learns how many executors there are, actors who are gone are
+; forgotten, and jobs that were waiting when the game was saved go on
 Function StartEngine()
 	int i = threads.length
 	While i > 0
@@ -2296,70 +2286,73 @@ Function StartEngine()
 		EndIf
 	EndWhile
 	FHUNative.SetExecutors(threads.length)
-	If !EngineReady()
-		return
-	EndIf
-	; the copy other mods read, in case this save's StorageUtil data is behind
+	Actor a
 	int n = FormListCount(self, INFLATED_ACTORS)
 	While n > 0
 		n -= 1
-		Mirror(FormListGet(self, INFLATED_ACTORS, n) as Actor)
+		a = FormListGet(self, INFLATED_ACTORS, n) as Actor
+		If a && TakeOver(a)
+			Mirror(a) ; the copy other mods read, in case this save's StorageUtil data is behind
+		EndIf
 	EndWhile
 	FHUNative.PruneActors(GameDaysPassed.GetValue())
 	Dispatch()
 EndFunction
 
-; A save from before 1.1.0 (or one that lost its co-save) has the pools in StorageUtil
-; only: hand them to the DLL, once
-Function ImportPools()
-	If importing
-		; another stack is at it: let it finish (it is a handful of calls per actor)
-		int waited = 0
-		While importing && waited < 100
-			Utility.WaitMenuMode(0.05)
-			waited += 1
-		EndWhile
-		return
+; A save from before 1.1.0 has the pools in StorageUtil only. Each actor is taken over the
+; first time anything looks at her, so on the first load nobody has to be in memory, or done
+; with a job of the older version. True: the DLL's numbers are hers. False: StorageUtil's
+; are, because an older version's job or push still holds her (inflaterAnimatingFaction) and
+; writes them there until it lets her go. mine: the caller is the one who holds her.
+; The same way back works when the DLL's data is lost, say in a game saved without the DLL:
+; StorageUtil has a copy of all of it.
+bool Function TakeOver(Actor a, bool mine = false)
+	If FHUNative.KnowsActor(a)
+		return true
 	EndIf
-	importing = true ; no call since the test, so only one stack gets here
-	int n = FormListCount(self, INFLATED_ACTORS)
-	log("Handing the pools of " + n + " actors over to FillHerUp.dll")
-	While n > 0
-		n -= 1
-		HandOver(FormListGet(self, INFLATED_ACTORS, n) as Actor)
-	EndWhile
-	HandOver(Player)
-	; a fill an older version was in the middle of: its actor is not in the list yet
-	int i = threads.length
-	While i > 0
-		i -= 1
-		If threads[i]
-			HandOver(threads[i].GetActorReference())
+	float vag = GetFloatValue(a, CUM_VAGINAL)
+	float an = GetFloatValue(a, CUM_ANAL)
+	float ora = GetFloatValue(a, CUM_ORAL)
+	If vag <= 0.0 && an <= 0.0 && ora <= 0.0
+		return true ; there is nothing in her, and that is what the DLL says
+	EndIf
+	If !mine && a.IsInFaction(inflaterAnimatingFaction)
+		return false
+	EndIf
+	If FHUNative.ImportPools(a, vag, an, ora, GetFloatValue(a, INFLATION_AMOUNT), GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW))
+		; an actor who is out of memory at an hourly tick is taken off the list with her cum
+		; still in her: put her back, or it would never leave
+		FormListAdd(self, INFLATED_ACTORS, a, false)
+		If GetState() == ""
+			GoToState("MonitoringInflation")
 		EndIf
-	EndWhile
-	FHUNative.MarkSaveData()
-	importing = false
-EndFunction
-
-Function HandOver(Actor a)
-	If !a
-		return
 	EndIf
-	FHUNative.SetPools(a, GetFloatValue(a, CUM_VAGINAL), GetFloatValue(a, CUM_ANAL), GetFloatValue(a, CUM_ORAL), GetFloatValue(a, INFLATION_AMOUNT), GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW))
+	return true ; taken over just now, here or by another stack that was at it too
 EndFunction
 
-; A job an older version had started has ended (sr_inflateThread.ResetThread): what its
-; stack wrote to StorageUtil is what she holds
+; One of an actor's numbers, by its place in FHUNative.GetPools, from where it is right: the
+; DLL, or StorageUtil while the DLL is missing or an older version's job is still on her
+float Function PoolValue(Actor a, int index, String oldKey)
+	If UseNative() && TakeOver(a)
+		return FHUNative.GetPool(a, index)
+	EndIf
+	return GetFloatValue(a, oldKey)
+EndFunction
+
+; A job an older version had started has ended and let her go (sr_inflateThread.ResetThread):
+; what its stack wrote to StorageUtil is what she holds
 Function ImportActor(Actor a)
-	If !a || !EngineReady()
-		return
+	If !a || !EngineReady() || !TakeOver(a)
+		return ; the next job has her already, and takes her over itself
 	EndIf
-	HandOver(a)
 	If GetTotalCum(a) > 0.0
 		UpdateFaction(a)
 	EndIf
 	If GetOralCum(a) > 0.0
 		UpdateOralFaction(a)
+	EndIf
+	If !a.IsInFaction(slAnimatingFaction)
+		HandleOralOverflow(a) ; her scene may have ended while that job still held her
 	EndIf
 EndFunction
 
@@ -2375,6 +2368,9 @@ Function Mirror(Actor a)
 	While tries < 3
 		tries += 1
 		int seq = FHUNative.GetPoolSeq(a)
+		If seq == 0 && !FHUNative.KnowsActor(a)
+			return ; the DLL never had anything of hers: what StorageUtil holds is no copy
+		EndIf
 		float[] p = FHUNative.GetPools(a)
 		If !p || p.length < 8
 			return
@@ -2472,19 +2468,18 @@ EndFunction
 
 ; Game days of the last fill of hole 1 (vaginal), 2 (anal) or 3 (oral), 0 = none
 float Function LastFillTime(Actor a, int hole)
-	If UseNative()
-		return FHUNative.GetPool(a, 3 + hole)
-	EndIf
+	String oldKey = LAST_TIME_ORAL
 	If hole == 1
-		return GetFloatValue(a, LAST_TIME_VAG)
+		oldKey = LAST_TIME_VAG
 	ElseIf hole == 2
-		return GetFloatValue(a, LAST_TIME_ANAL)
+		oldKey = LAST_TIME_ANAL
 	EndIf
-	return GetFloatValue(a, LAST_TIME_ORAL)
+	return PoolValue(a, 3 + hole, oldKey)
 EndFunction
 
 ; A fill (inflate = true) waits while the actor is busy, and so does any job with a
-; callback; a plain deflation is dropped then. Follow it with InflateQueued().
+; callback; a plain deflation is dropped then. Follow it with InflateQueued(): a job that
+; gets no start call for a minute is dropped (its callback is still sent).
 ; Returns the job's number (1 or more), -1 = nothing was queued.
 int Function QueueActor(Actor a, bool inflate, int poolmask, float amount, float time = 2.0, String callback = "", int animate = 0)
 	return QueueJob(a, inflate, poolmask, amount, time, callback, animate, inflate || callback != "", 0, -1.0)
@@ -2791,8 +2786,8 @@ State MonitoringInflation
 			If sr_OnEventAbsorbSpermOral.getvalue() == 1
 				mode += 4
 			EndIf
-			bool expelQueued = false
-			bool absorbQueued = false
+			bool expelQueued
+			bool absorbQueued
 			Actor a
 			int plugged
 			int plan
@@ -2805,7 +2800,10 @@ State MonitoringInflation
 					If a == player
 						sr_plugged.setValueInt(plugged)
 					EndIf
-					plan = FHUNative.PlanTick(a, plugged, now, config.minInflationTime, mode, GetPoolSize(a), GetOralPoolSize(a))
+					plan = 0
+					If TakeOver(a) ; not while a job from before 1.1.0 still has her
+						plan = FHUNative.PlanTick(a, plugged, now, config.minInflationTime, mode, GetPoolSize(a), GetOralPoolSize(a))
+					EndIf
 					log("Hourly plan for " + a.GetLeveledActorBase().GetName() + ": " + plan)
 
 					If Math.LogicalAnd(plan, FHUNative.TICK_FERTILITY()) != 0
@@ -2825,8 +2823,18 @@ State MonitoringInflation
 						notify("$FHU_PLUGGED_AN")
 					EndIf
 
+					; digestion first: it draws the belly again, which must not happen in the
+					; middle of the ramp one of the jobs below starts
+					If Math.LogicalAnd(plan, FHUNative.TICK_DIGEST_ORAL()) != 0
+						; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
+						DigestOral(a)
+						ClearTullUnequip(a, 3)
+					EndIf
+
 					; a job that is not queued here (the queue is full, which takes hundreds
 					; of jobs) is simply planned again next hour
+					expelQueued = false
+					absorbQueued = false
 					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_VAG()) != 0
 						If QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
 							expelQueued = true
@@ -2849,15 +2857,21 @@ State MonitoringInflation
 						EndIf
 					EndIf
 
-					If Math.LogicalAnd(plan, FHUNative.TICK_DIGEST_ORAL()) != 0
-						; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
-						DigestOral(a)
-						ClearTullUnequip(a, 3)
-					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ORAL()) != 0
+					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ORAL()) != 0
 						If QueueActor(a, false, ORAL, Config.SpermRemovalAmountoral, defTime) >= 0
 							expelQueued = true
 						EndIf
 						ClearTullUnequip(a, 3)
+					EndIf
+
+					; Started here and not after the loop: FertilityChance waits a second per
+					; partner, and a job that waits too long for its start call is dropped.
+					; The DLL runs as many at once as there are executors, the rest wait.
+					If expelQueued
+						InflateQueued()
+					EndIf
+					If absorbQueued
+						AbsorptionQueued()
 					EndIf
 				ElseIf a == none || a.isDead() || a.isdisabled()
 					warn("Found dead or none actor in inflated actor list, removing.")
@@ -2870,15 +2884,6 @@ State MonitoringInflation
 				EndIf
 			EndWhile
 
-			; One start call for everything queued above. The DLL runs as many at once as
-			; there are executors and keeps the rest waiting, so nothing has to be queued
-			; in batches or tried again.
-			If expelQueued
-				InflateQueued()
-			EndIf
-			If absorbQueued
-				AbsorptionQueued()
-			EndIf
 			CheckThreads() ; a job whose stack died is found within the hour, not at the next load
 			FHUNative.PruneActors(now)
 		;	SendModEvent("dhlp-Resume")
@@ -2947,7 +2952,7 @@ Function ResetActors()
 	EndWhile
 	FormListClear(self, INFLATED_ACTORS)
 	If hasNative
-		FHUNative.ForgetAllActors() ; also whoever was not in the list
+		FHUNative.ForgetAllActors() ; also whoever was not in the list, if she is in memory
 	EndIf
 
 	; Make sure player is always reset
@@ -2995,6 +3000,11 @@ Function ResetActorState(Form f)
         FormListClear(f, "sr.inflater.injector")
         FormListClear(f, "sr.inflater.analinjector")
 
+        ; the DLL first: from then on nothing takes what StorageUtil holds for hers, and a
+        ; copy another script is just making (Mirror) ends up empty too
+        If a && hasNative
+			FHUNative.ForgetActor(a)
+        EndIf
         UnsetFloatValue(f, INFLATION_AMOUNT)
         UnsetFloatValue(f, CUM_ANAL)
         UnsetFloatValue(f, CUM_VAGINAL)
@@ -3003,9 +3013,6 @@ Function ResetActorState(Form f)
         UnsetFloatValue(f, LAST_TIME_VAG)
         UnsetFloatValue(f, LAST_TIME_ORAL)
         UnsetFloatValue(f, ORAL_OVERFLOW)
-        If a && hasNative
-			FHUNative.ForgetActor(a)
-        EndIf
         UnsetIntValue(f, ANIMATING)
         UnsetIntValue(f, ANIMATE_NUM)
 ;        UnsetFormValue(f, CHEST_ARMOR) ; obsolete
@@ -3506,27 +3513,17 @@ float Function GetPoolSize(Actor a)
 	return config.maxInflation
 EndFunction
 
-; What she holds. The DLL has the numbers; without it (or before a save from before
-; 1.1.0 is handed over) the StorageUtil copy answers.
+; What she holds
 float Function GetOralCum(Actor a)
-	If UseNative()
-		return FHUNative.GetPool(a, 2)
-	EndIf
-	return GetFloatValue(a, CUM_ORAL)
+	return PoolValue(a, 2, CUM_ORAL)
 EndFunction
 
 float Function GetAnalCum(Actor a)
-	If UseNative()
-		return FHUNative.GetPool(a, 1)
-	EndIf
-	return GetFloatValue(a, CUM_ANAL)
+	return PoolValue(a, 1, CUM_ANAL)
 EndFunction
 
 float Function GetVaginalCum(Actor a)
-	If UseNative()
-		return FHUNative.GetPool(a, 0)
-	EndIf
-	return GetFloatValue(a, CUM_VAGINAL)
+	return PoolValue(a, 0, CUM_VAGINAL)
 EndFunction
 
 float Function GetAnalPercentage(Actor a)
@@ -3627,8 +3624,8 @@ EndFunction
 ; The overflow is pushed down into the anal pool (up to that pool's remaining room);
 ; with TullAnimatedCreampie installed it also shows the oral overlay spilling out.
 Function HandleOralOverflow(Actor a)
-	If !a || !UseNative()
-		return
+	If !a || !UseNative() || !TakeOver(a)
+		return ; ImportActor comes here again when an older version's job lets her go
 	EndIf
 	; one step in the DLL: the overflow leaves its queue and the anal pool takes what it
 	; has room for, up to the same limit Inflate fills to (the pool size * BURST_MULT)
@@ -3667,7 +3664,7 @@ EndFunction
 ; (The anal timer is only started if it isn't running: digestion ticks every hour, and
 ; starting it again each time would starve auto-deflation.)
 Function DigestOral(Actor a)
-	If !a || !UseNative()
+	If !a || !UseNative() || !TakeOver(a)
 		return
 	EndIf
 	; one step in the DLL, at the same rate as the normal oral drain
@@ -3910,10 +3907,7 @@ EndFunction
 
 ; The vaginal + anal belly as last drawn (behind the pools while a fill ramps)
 float Function GetInflation(Actor a)
-	If UseNative()
-		return FHUNative.GetPool(a, 3)
-	EndIf
-	return GetFloatValue(a, INFLATION_AMOUNT)
+	return PoolValue(a, 3, INFLATION_AMOUNT)
 EndFunction
 
 float Function GetInflationPercentage(Actor a)

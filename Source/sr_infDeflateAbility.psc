@@ -337,6 +337,7 @@ Function doPush(int type)
 	endif
 	p.AddToFaction(inflater.inflaterAnimatingFaction)
 	p.SetFactionRank(inflater.inflaterAnimatingFaction, 1)
+	inflater.TakeOver(p, true) ; what an older version left in her, before anything changes it
 	;Done during leakage call.This is slow
 		;Game.DisablePlayerControls()
 		;Game.ForceThirdPerson()

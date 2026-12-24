@@ -73,7 +73,9 @@ namespace Env
 	{
 		g_state = {};
 		g_state.configDir = std::filesystem::path{ "Data" } / "SKSE" / "Plugins" / "FillHerUp";
-		g_state.slifNG = ::GetModuleHandleW(L"SLIFNG") != nullptr;
+		// SLIF NG by its file name. "SLIFNG" is the name it gives SKSE, which the scripts
+		// ask for; the file has been BodyInflationNG.dll since 0.4.11.
+		g_state.slifNG = ::GetModuleHandleW(L"BodyInflationNG") != nullptr || ::GetModuleHandleW(L"SLIFNG") != nullptr;
 		ProbeFramework();
 		logger::info("SKSE Menu Framework: {}", g_state.frameworkOk ? "ready" : g_state.frameworkWhy);
 		logger::info("SLIF NG: {}", g_state.slifNG ? "loaded" : "not loaded");

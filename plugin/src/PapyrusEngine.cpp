@@ -61,11 +61,13 @@ namespace Papyrus
 			});
 		}
 
-		void SetPools(Tag*, RE::Actor* a_actor, float a_vag, float a_anal, float a_oral, float a_shown, float a_lastVag, float a_lastAnal, float a_lastOral, float a_overflow)
+		bool KnowsActor(Tag*, RE::Actor* a_actor)
 		{
-			if (!a_actor) {
-				return;
-			}
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Knows(Id(a_actor)); });
+		}
+
+		bool ImportPools(Tag*, RE::Actor* a_actor, float a_vag, float a_anal, float a_oral, float a_shown, float a_lastVag, float a_lastAnal, float a_lastOral, float a_overflow)
+		{
 			Core::Pools pools;
 			pools.vag = std::max(Clean(a_vag), 0.0f);
 			pools.anal = std::max(Clean(a_anal), 0.0f);
@@ -75,39 +77,57 @@ namespace Papyrus
 			pools.lastAnal = std::max(Clean(a_lastAnal), 0.0f);
 			pools.lastOral = std::max(Clean(a_lastOral), 0.0f);
 			pools.overflow = std::max(Clean(a_overflow), 0.0f);
-			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
-				if (pools.Empty()) {
-					a_pools.Erase(Id(a_actor));
-				} else {
-					a_pools.Set(Id(a_actor), pools);
-				}
-			});
+			const bool taken = With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Import(Id(a_actor), pools); });
+			if (taken) {
+				logger::info("{:08X}: pools taken over from StorageUtil: vaginal {:.2f}, anal {:.2f}, oral {:.2f}", Id(a_actor), pools.vag, pools.anal, pools.oral);
+			}
+			return taken;
 		}
 
 		void ForgetActor(Tag*, RE::Actor* a_actor)
 		{
-			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Erase(Id(a_actor)); });
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Reset(Id(a_actor)); });
 		}
 
+		// The scripts can only reset an actor who is in memory. One who is not still
+		// has her belly on her, so her cum stays with her: StorageUtil's copy is taken
+		// over again when she is back, and leaves her the usual way.
 		void ForgetAllActors(Tag*)
 		{
-			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Clear(); });
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				for (const auto actor : a_pools.Actors()) {
+					if (RE::TESForm::LookupByID<RE::Actor>(actor)) {
+						a_pools.Reset(actor);
+					} else {
+						a_pools.Erase(actor);
+					}
+				}
+			});
 		}
 
-		// An actor whose reference is gone (deleted, or a temporary one that was
-		// never seen again) and who was not filled for 30 game days is forgotten.
-		// Without this the store would only ever grow.
+		// Without this the store would only ever grow: actors whose reference is gone
+		// (deleted, or out of memory) leave it, the emptied ones at once, the others
+		// 30 game days after their last fill. Nothing is lost with them. StorageUtil's
+		// copy, which is wiped for the emptied, is taken over again should one return.
 		std::int32_t PruneActors(Tag*, float a_now)
 		{
 			constexpr float kDays = 30.0f;
 			return With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				const auto gone = [&](Core::ActorId a_actor) {
+					return !a_jobs.IsBusy(a_actor) && !RE::TESForm::LookupByID<RE::Actor>(a_actor);
+				};
 				std::int32_t pruned = 0;
 				for (const auto actor : a_pools.Actors()) {
 					const Core::Pools p = a_pools.Get(actor);
 					const float       last = std::max({ p.lastVag, p.lastAnal, p.lastOral });
-					if (last + kDays < a_now && !a_jobs.IsBusy(actor) && !RE::TESForm::LookupByID<RE::Actor>(actor)) {
+					if (last + kDays < a_now && gone(actor)) {
 						a_pools.Erase(actor);
 						++pruned;
+					}
+				}
+				for (const auto actor : a_pools.Emptied()) {
+					if (gone(actor)) {
+						a_pools.Erase(actor);
 					}
 				}
 				if (pruned > 0) {
@@ -115,16 +135,6 @@ namespace Papyrus
 				}
 				return pruned;
 			});
-		}
-
-		bool HasSaveData(Tag*)
-		{
-			return EngineState::HasSaveData();
-		}
-
-		void MarkSaveData(Tag*)
-		{
-			EngineState::MarkSaveData();
 		}
 
 		std::vector<float> Fill(Tag*, RE::Actor* a_actor, std::int32_t a_mask, float a_amount, std::int32_t a_belted, float a_now, float a_poolMax, float a_oralMax)
@@ -439,13 +449,16 @@ namespace Papyrus
 			}
 			Core::Pools p;
 			bool        busy = false;
+			bool        known = false;
 			With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
 				p = a_pools.Get(Id(a_actor));
 				busy = a_jobs.IsBusy(Id(a_actor));
+				known = a_pools.Knows(Id(a_actor));
 			});
 			return RE::BSFixedString{ std::format(
-				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, job running: {}",
-				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, busy ? "yes" : "no") };
+				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, job running: {}{}",
+				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, busy ? "yes" : "no",
+				known ? "" : ", never had anything here") };
 		}
 	}
 
@@ -455,12 +468,11 @@ namespace Papyrus
 		FHU_NATIVE(GetPools);
 		FHU_NATIVE(GetPool);
 		FHU_NATIVE(GetPoolSeq);
-		FHU_NATIVE(SetPools);
+		FHU_NATIVE(KnowsActor);
+		FHU_NATIVE(ImportPools);
 		FHU_NATIVE(ForgetActor);
 		FHU_NATIVE(ForgetAllActors);
 		FHU_NATIVE(PruneActors);
-		FHU_NATIVE(HasSaveData);
-		FHU_NATIVE(MarkSaveData);
 		FHU_NATIVE(Fill);
 		FHU_NATIVE(CommitFill);
 		FHU_NATIVE(Drain);

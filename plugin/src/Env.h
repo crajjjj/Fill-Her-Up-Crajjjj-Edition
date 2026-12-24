@@ -11,7 +11,7 @@ namespace Env
 	{
 		bool                  frameworkOk = false;  // SKSE Menu Framework is loaded and has every export the menu calls
 		std::string           frameworkWhy;         // why not, for the log
-		bool                  slifNG = false;       // SLIFNG.dll is loaded
+		bool                  slifNG = false;       // SLIF NG's engine is loaded
 		std::filesystem::path configDir;            // Data\SKSE\Plugins\FillHerUp
 	};
 

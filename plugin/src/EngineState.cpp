@@ -12,10 +12,9 @@ namespace EngineState
 		constexpr std::uint32_t kPoolVersion = 1;
 		constexpr std::uint32_t kJobVersion = 1;
 
-		std::mutex        g_lock;
-		Core::PoolStore   g_pools;
-		Core::JobQueue    g_jobs;
-		std::atomic<bool> g_hasSaveData{ false };
+		std::mutex      g_lock;
+		Core::PoolStore g_pools;
+		Core::JobQueue  g_jobs;
 
 		void Write(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, const std::vector<std::uint8_t>& a_bytes)
 		{
@@ -38,8 +37,6 @@ namespace EngineState
 					actorCount = g_pools.Size();
 					jobCount = g_jobs.Size();
 				}
-				// always written, also with nobody in it: its presence is what tells
-				// a load "this save's pools are here", see HasSaveData
 				Write(a_intfc, kPoolRecord, kPoolVersion, pools);
 				Write(a_intfc, kJobRecord, kJobVersion, jobs);
 				logger::info("saved: {} actors, {} jobs", actorCount, jobCount);
@@ -67,10 +64,9 @@ namespace EngineState
 					const std::scoped_lock lock{ g_lock };
 					if (type == kPoolRecord && version == kPoolVersion) {
 						if (g_pools.Load(bytes, resolve)) {
-							g_hasSaveData.store(true);
 							logger::info("loaded: {} actors", g_pools.Size());
 						} else {
-							logger::error("co-save: the pool record is damaged, the scripts hand the pools over again");
+							logger::error("co-save: the pool record is damaged, the pools are taken from their StorageUtil copy again");
 						}
 					} else if (type == kJobRecord && version == kJobVersion) {
 						if (g_jobs.Load(bytes, resolve, NowMs())) {
@@ -95,7 +91,6 @@ namespace EngineState
 			const int executors = g_jobs.Executors();
 			g_jobs.Clear();
 			g_jobs.SetExecutors(executors);
-			g_hasSaveData.store(false);
 		}
 	}
 
@@ -142,15 +137,5 @@ namespace EngineState
 		const std::scoped_lock         guard{ lock };
 		std::uniform_int_distribution<> roll{ 0, 99 };
 		return roll(engine);
-	}
-
-	bool HasSaveData()
-	{
-		return g_hasSaveData.load();
-	}
-
-	void MarkSaveData()
-	{
-		g_hasSaveData.store(true);
 	}
 }

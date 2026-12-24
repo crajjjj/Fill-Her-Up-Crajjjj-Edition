@@ -91,7 +91,12 @@ String Function Pools() Global
 		return "FillHerUp.dll is not loaded"
 	EndIf
 	Actor a = Target()
-	return a.GetLeveledActorBase().GetName() + ": " + FHUNative.DescribePools(a)
+	String note = ""
+	sr_inflateQuest q = Inflater()
+	If q && !q.TakeOver(a)
+		note = " (a job from before 1.1.0 is still on her: her numbers are in StorageUtil until it ends)"
+	EndIf
+	return a.GetLeveledActorBase().GetName() + ": " + FHUNative.DescribePools(a) + note
 EndFunction
 
 ; The job queue: every job with its number, kind, actor and state

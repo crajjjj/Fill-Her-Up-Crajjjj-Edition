@@ -229,6 +229,7 @@ Function TryStart()
 	working = true
 	t.AddToFaction(inflater.inflaterAnimatingFaction)
 	t.SetFactionRank(inflater.inflaterAnimatingFaction, 1)
+	inflater.TakeOver(t, true) ; what an older version left in her, before anything changes it
 
 	if waits > 0
 		log("Her turn after " + waits + " tries.")
@@ -1082,8 +1083,16 @@ EndFunction
 ; again, because the tick that would have done that can lose its stack too.
 Function CheckAlive()
 	if !running
-		if reserved || jobId > 0
-			RegisterForSingleUpdate(TIMER_TICK) ; OnUpdate goes on waiting, or hands an old job over
+		; its timer again, in case the tick was lost, at the pace it had: with TIMER_TICK a
+		; job about to start would start ten seconds late
+		if jobId > 0
+			if waits > 0
+				RegisterForSingleUpdate(WAIT_TICK)
+			else
+				RegisterForSingleUpdate(0.05)
+			endif
+		elseif reserved
+			RegisterForSingleUpdate(TIMER_TICK) ; OnUpdate hands an old job over
 		endif
 		return
 	endif

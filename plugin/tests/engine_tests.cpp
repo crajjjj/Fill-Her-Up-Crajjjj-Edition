@@ -151,6 +151,28 @@ namespace
 		}
 	}
 
+	// sr_inflateQuest.GetDeflateChance, from GetInflationPercentage (0 to 100)
+	int OldDeflateChance(float inflation, float max)
+	{
+		int chance = static_cast<int>(inflation / max * 100.0f + 0.5f);
+		chance += 33;
+		if (chance > 90) {
+			chance = 90;
+		}
+		return chance;
+	}
+
+	// sr_inflateQuest.GetOralDeflateChance, from GetOralPercentage, which is a share (0 to 1)
+	int OldOralDeflateChance(float oral, float max)
+	{
+		int chance = static_cast<int>(oral / max + 0.5f);
+		chance += 33;
+		if (chance > 90) {
+			chance = 90;
+		}
+		return chance;
+	}
+
 	bool SamePools(const Pools& a, const Pools& b)
 	{
 		return a.vag == b.vag && a.anal == b.anal && a.oral == b.oral && a.overflow == b.overflow &&
@@ -401,7 +423,8 @@ namespace
 		Pools o;
 		o.oral = 1.5f;
 		o.lastOral = 10.0f;
-		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 82 })) == kTickExpelOral, "the mouth alone: thrown up, at its own chance", "");
+		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 33 })) == kTickExpelOral && PlanTick(o, 0, 11.0f, rules, Rolls({ 34 })) == 0,
+			"the mouth alone: thrown up, at a flat third however full it is", "");
 		rules.noDeflation = true;
 		rules.absorb = true;
 		Check(PlanTick(o, 0, 11.0f, rules, Rolls({ 0 })) == 0, "absorbing never takes the mouth pool", "");
@@ -418,6 +441,34 @@ namespace
 		plain.oralMax = 3.0f;
 		Check(PlanTick(full, 0, 11.0f, plain, Rolls({ 89 })) != kTickFertility && PlanTick(full, 0, 11.0f, plain, Rolls({ 90 })) == kTickFertility,
 			"the chance never passes 90", "");
+
+		// belly and mouth leave exactly as often as they did in the scripts
+		std::mt19937                          rng{ 11 };
+		std::uniform_real_distribution<float> any{ 0.0f, 1.5f };
+		std::string                           wrong;
+		for (int i = 0; i < 20'000 && wrong.empty(); ++i) {
+			TickRules r;
+			r.poolMax = 0.5f + any(rng) * 10.0f;
+			r.oralMax = 0.5f + any(rng) * 5.0f;
+			Pools belly;
+			belly.vag = 0.01f + any(rng) * r.poolMax;
+			belly.shown = belly.vag;
+			belly.lastVag = 1.0f;
+			Pools mouth;
+			mouth.oral = 0.01f + any(rng) * r.oralMax;
+			mouth.lastOral = 1.0f;
+			const auto leaves = [&](const Pools& a_pools, int a_bit, int a_rolled) {
+				return (PlanTick(a_pools, 0, 9.0f, r, Rolls({ a_rolled })) & a_bit) != 0;
+			};
+			const int chance = OldDeflateChance(belly.shown, r.poolMax);
+			const int oralChance = OldOralDeflateChance(mouth.oral, r.oralMax);
+			if (!leaves(belly, kTickExpelVag, chance - 1) || leaves(belly, kTickExpelVag, chance)) {
+				wrong = "belly " + std::to_string(belly.shown) + " of " + std::to_string(r.poolMax) + ", expected " + std::to_string(chance);
+			} else if (!leaves(mouth, kTickExpelOral, oralChance - 1) || leaves(mouth, kTickExpelOral, oralChance)) {
+				wrong = "mouth " + std::to_string(mouth.oral) + " of " + std::to_string(r.oralMax) + ", expected " + std::to_string(oralChance);
+			}
+		}
+		Check(wrong.empty(), "20000 random fills leave at the chances the scripts gave them", wrong);
 	}
 
 	void Store(const CheckFn& Check)
@@ -436,24 +487,54 @@ namespace
 		});
 		Check(emptied && !store.Has(5) && store.Seq(5) == 0 && store.Size() == 1, "an emptied actor leaves the store", "");
 
+		// who the store knows: for them it is right, for everybody else StorageUtil is
+		Pools old;
+		old.vag = 4.0f;
+		old.shown = 4.0f;
+		old.lastVag = 7.0f;
+		Check(store.Knows(5) && store.Knows(6) && !store.Knows(7), "it knows who holds something and who did", "");
+		Check(!store.Import(5, old) && !store.Import(6, old) && store.Get(6).vag == 0.0f, "what StorageUtil shows for somebody it knows is only a copy", "");
+		store.Change(7, [](Pools& p) { return Drain(p, 1, 1.0f); });
+		Check(!store.Knows(7), "nothing done to an unknown actor hides what StorageUtil has for her", "");
+		Check(!store.Import(7, Pools{}) && !store.Knows(7) && !store.Import(0, old), "nothing to take, nothing taken", "");
+		Check(store.Import(7, old) && SamePools(store.Get(7), old) && store.Seq(7) != 0 && !store.Import(7, old), "an unknown actor is taken over, once", "");
+		store.Reset(7);
+		store.Reset(8);
+		Check(!store.Has(7) && !store.Import(7, old) && !store.Import(8, old), "after a reset she holds nothing, whatever StorageUtil still says", "");
+		store.Change(7, [](Pools& p) { p.vag = 1.0f; });
+		Check(store.Has(7) && store.Emptied() == (std::vector<ActorId>{ 5, 8 }), "a new fill counts again", "");
+		store.Erase(7);
+		store.Erase(8);
+		Check(!store.Knows(7) && !store.Knows(8) && store.Import(7, old), "one it forgot is taken over again", "");
+		store.Erase(7);
+
 		store.Change(0x14, [](Pools& p) { p.vag = 1.25f; p.shown = 1.25f; p.lastVag = 2.5f; p.overflow = 0.5f; });
 		store.Change(0xFF000123, [](Pools& p) { p.anal = 3.0f; });
+		store.Reset(0x0A000009);
+		store.Reset(0xFF000777);
 		std::vector<std::uint8_t> bytes;
 		store.Save(bytes);
 
 		PoolStore loaded;
 		// the plugin at index 0 moved, the temporary reference is gone
 		const bool ok = loaded.Load(bytes, [](ActorId a_id) -> ActorId {
-			return a_id == 0xFF000123 ? 0 : (a_id == 6 ? 0x0A000006 : a_id);
+			return a_id >= 0xFF000000 ? 0 : (a_id == 6 || a_id == 0x0A000009 ? 0x0B000000 | (a_id & 0xFF) : a_id);
 		});
 		Check(ok && loaded.Size() == 2 && !loaded.Has(0xFF000123), "a form that is gone is dropped on load", "");
-		Check(loaded.Get(0x0A000006).oral == 1.0f && loaded.Get(0x0A000006).lastOral == 3.0f, "a moved form keeps its pools under its new id", "");
+		Check(loaded.Get(0x0B000006).oral == 1.0f && loaded.Get(0x0B000006).lastOral == 3.0f, "a moved form keeps its pools under its new id", "");
+		Check(loaded.Emptied() == (std::vector<ActorId>{ 5, 0x0B000009 }), "who was emptied is saved too, under the new ids, without those who are gone", "");
 		const Pools player = loaded.Get(0x14);
 		Check(player.vag == 1.25f && player.shown == 1.25f && player.lastVag == 2.5f && player.overflow == 0.5f, "every field survives the round trip", "");
 
-		bytes.resize(bytes.size() - 3);
-		Check(!loaded.Load(bytes, nullptr) && loaded.Size() == 0, "a cut-off record loads nothing", "");
-		Check(!loaded.Load({}, nullptr), "an empty record is refused", "");
+		// a damaged record: the store must know nobody, so that StorageUtil's copy is
+		// taken over again instead of everybody reading as empty
+		bool nothing = true;
+		for (std::size_t length = 0; length < bytes.size(); ++length) {
+			PoolStore cut;
+			cut.Change(5, [](Pools& p) { p.vag = 1.0f; });
+			nothing = nothing && !cut.Load(std::span{ bytes }.first(length), nullptr) && cut.Size() == 0 && cut.Emptied().empty();
+		}
+		Check(nothing, "a record cut off anywhere loads nothing and knows nobody", "");
 	}
 
 	JobSpec Spec(ActorId a_actor, JobKind a_kind, bool a_canWait, std::string a_callback = {}, float a_amount = 1.0f, int a_mask = kVaginal)
@@ -540,14 +621,33 @@ namespace
 			const auto notStarted2 = q.Enqueue(Spec(B, JobKind::kFill, true, "cb"), false, now);
 			Check(notStarted != notStarted2, "two jobs set up before their start call stay two (two callbacks are owed)", "");
 		}
-		// a job nobody starts is forgotten, and a late start call does not run it
+		// a job nobody starts is dropped, and a late start call does not run it
 		{
 			JobQueue q;
 			q.SetExecutors(2);
-			const auto stale = q.Enqueue(Spec(A, JobKind::kFill, true, "cb"), false, now);
+			const auto silent = q.Enqueue(Spec(A, JobKind::kExpel, false), false, now);
+			const auto owed = q.Enqueue(Spec(A, JobKind::kFill, true, "cb"), false, now);
 			const auto fresh = q.Enqueue(Spec(B, JobKind::kFill, true), false, now + JobQueue::kStartTimeoutMs);
-			Check(q.StartQueued(0, now + JobQueue::kStartTimeoutMs + 1) == 1, "a start call that comes too late for one job starts the other", "");
-			Check(q.Find(stale) == nullptr && q.Find(fresh)->state == JobState::kAssigned, "the stale one is gone", "");
+			q.Dispatch(now + JobQueue::kStartTimeoutMs);
+			Check(q.Size() == 3 && q.NextDropped(now) == 0, "until the time is up it waits for its start call", "");
+			Check(q.StartQueued(0, now + JobQueue::kStartTimeoutMs + 1) == 1, "a start call that comes too late for two jobs starts the third", "");
+			Check(q.Find(silent) == nullptr && q.Find(fresh)->state == JobState::kAssigned, "a stale one nobody waits for is gone", "");
+			Check(q.NextDropped(now) == owed && q.NextDropped(now) == 0, "one with a callback still gets it", "");
+		}
+		// a script that dies between being told of a dropped job and sending its callback
+		{
+			JobQueue q;
+			q.SetExecutors(1);
+			const auto owed = q.Enqueue(Spec(A, JobKind::kFill, true, "cb"), true, now);
+			q.Cancel(A, now);
+			Check(q.NextDropped(now) == owed, "a cancelled job is reported", "");
+			q.Dispatch(now + JobQueue::kReportTimeoutMs);
+			Check(q.NextDropped(now + JobQueue::kReportTimeoutMs) == 0, "not twice while its script may still be at it", "");
+			q.Dispatch(now + JobQueue::kReportTimeoutMs + 1);
+			Check(q.NextDropped(now + JobQueue::kReportTimeoutMs + 1) == owed, "but again when it was never sent", "");
+			q.Forget(owed);
+			q.Dispatch(now + 3 * JobQueue::kReportTimeoutMs);
+			Check(q.Size() == 0 && q.NextDropped(now) == 0, "and never after it was", "");
 		}
 		// more jobs than executors
 		{
@@ -631,6 +731,9 @@ namespace
 			const auto ready = q.Enqueue(Spec(A, JobKind::kExpel, true, "cb"), true, now);
 			const auto queued = q.Enqueue(Spec(0x30, JobKind::kExpel, false), false, now);
 			const auto gone = q.Enqueue(Spec(0xFF000001, JobKind::kFill, true), false, now);
+			const auto reported = q.Enqueue(Spec(0x31, JobKind::kExpel, true, "cb.reported"), false, now);
+			q.Cancel(0x31, now);
+			q.NextDropped(now);  // the script that sends its callback is saved in the middle of it
 			Wakes(q);
 			std::vector<std::uint8_t> bytes;
 			q.Save(bytes);
@@ -639,7 +742,11 @@ namespace
 			loaded.SetExecutors(2);
 			const std::uint64_t later = now + 500'000;
 			Check(loaded.Load(bytes, [](ActorId a_id) -> ActorId { return a_id == 0xFF000001 ? 0 : a_id; }, later), "the queue loads", "");
-			Check(loaded.Size() == 4 && loaded.Find(gone) == nullptr, "a job for a form that is gone is dropped", "");
+			Check(loaded.Size() == 5 && loaded.Find(gone) == nullptr, "a job for a form that is gone is dropped", "");
+			Check(loaded.Find(reported) && loaded.Find(reported)->callback == "cb.reported" && loaded.NextDropped(later) == 0,
+				"a job reported as the game saved is still there for its script, and not reported again yet", "");
+			loaded.Forget(reported);
+			Check(loaded.Find(reported) == nullptr, "which then forgets it as usual", "");
 			const Job* job = loaded.Find(running);
 			Check(job && job->state == JobState::kRunning && job->slot == 0 && job->actor == A && job->kind == JobKind::kFill &&
 					  job->mask == (kVaginal | kOral) && job->amount == 2.5f && job->time == 4.0f && job->animate == -2 && job->canWait &&
@@ -651,7 +758,7 @@ namespace
 			Check(Wakes(loaded) == std::vector<int>{ 1 }, "an assigned job's executor is woken again after a load", "");
 			Check(loaded.StartQueued(0, later + 1000) == 1, "a job queued before the save still gets its start call after it", "");
 			const auto fresh = loaded.Enqueue(Spec(0x40, JobKind::kFill, true), false, later);
-			Check(fresh > queued && fresh > gone, "new ids go on after the saved ones", "");
+			Check(fresh > queued && fresh > gone && fresh > reported, "new ids go on after the saved ones", "");
 
 			bytes.resize(bytes.size() / 2);
 			Check(!loaded.Load(bytes, nullptr, later) && loaded.Size() == 0, "a cut-off record loads nothing", "");
@@ -659,10 +766,10 @@ namespace
 	}
 
 	// Random use: scripts queue, start, take, finish and cancel in any order, as
-	// they do when several scenes end at once. Whatever the order, an actor has
-	// one job at a time, an executor has one job at a time, and every job ends
-	// exactly once: finished by its executor, reported as dropped, or forgotten
-	// because it was never started or nobody waited for it.
+	// they do when several scenes end at once, and the game saves and loads at any
+	// moment. Whatever the order, an actor has one job at a time, an executor has
+	// one job at a time, and every job ends exactly once: finished by its executor,
+	// reported as dropped, or forgotten because nobody waited for its callback.
 	void QueueInvariants(const CheckFn& Check)
 	{
 		std::mt19937 rng{ 7 };
@@ -680,7 +787,20 @@ namespace
 			std::uint64_t                    now = 5'000'000;
 			std::map<int, std::uint32_t>     running;   // executor -> the job its script is on
 			std::set<std::uint32_t>          ended;     // finished or reported
+			std::set<std::uint32_t>          owed;      // has a callback and did not end yet
 			std::vector<int>                 pendingWakes;
+
+			// the scripts are saved as they are; the wakes they have not fetched are lost
+			const auto reload = [&]() {
+				std::vector<std::uint8_t> bytes;
+				q.Save(bytes);
+				JobQueue loaded;
+				loaded.SetExecutors(q.Executors());
+				if (!loaded.Load(bytes, nullptr, now)) {
+					fail("a queue did not load");
+				}
+				q = std::move(loaded);
+			};
 
 			const auto verify = [&]() {
 				std::map<ActorId, int> perActor;
@@ -710,21 +830,35 @@ namespace
 					if (!ended.insert(id).second) {
 						fail("a job reported twice");
 					}
+					if (pick(10) == 0) {
+						reload();
+					}
+					if (!q.Find(id)) {
+						fail("a save lost a job that was being reported");
+						break;
+					}
 					if (q.Find(id)->callback.empty()) {
 						fail("a dropped job without a callback was reported");
 					}
 					q.Forget(id);
+					owed.erase(id);
 				}
 			};
 
 			for (int step = 0; step < 400 && broken.empty(); ++step) {
 				now += static_cast<std::uint64_t>(pick(600));
+				if (pick(40) == 0) {
+					reload();
+				}
 				switch (pick(8)) {
 				case 0:
 				case 1: {  // a script queues a job
 					JobSpec spec = Spec(1 + pick(4), static_cast<JobKind>(pick(3)), pick(2) == 0, pick(2) == 0 ? "cb" : "", 1.0f, 1 + pick(3));
-					if (q.Enqueue(spec, pick(4) == 0, now) == 0) {
+					const auto id = q.Enqueue(spec, pick(4) == 0, now);
+					if (id == 0) {
 						fail("a job was refused");
+					} else if (!spec.callback.empty()) {
+						owed.insert(id);
 					}
 					break;
 				}
@@ -757,6 +891,7 @@ namespace
 						fail("a job finished twice");
 					}
 					q.FinishJob(it->first, it->second, now);
+					owed.erase(it->second);
 					running.erase(it);
 					break;
 				}
@@ -792,6 +927,7 @@ namespace
 						fail("a job finished twice");
 					}
 					q.FinishJob(slot, id, now);
+					owed.erase(id);
 				}
 				running.clear();
 				drain();
@@ -803,8 +939,11 @@ namespace
 			if (q.Size() != 0) {
 				fail("jobs were left in the queue: " + std::to_string(q.Size()));
 			}
+			if (!owed.empty()) {
+				fail("callbacks nobody got: " + std::to_string(owed.size()));
+			}
 		}
-		Check(broken.empty(), "200 rounds of random queue use keep one job per actor and per executor", broken);
+		Check(broken.empty(), "200 rounds of random queue use keep one job per actor and per executor, and no callback is lost", broken);
 	}
 }
 

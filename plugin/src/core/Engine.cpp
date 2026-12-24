@@ -193,13 +193,23 @@ namespace Core
 	namespace
 	{
 		// the fuller, the likelier: a third at empty, capped at 90
-		int LeaveChance(float a_held, float a_max)
+		int BellyLeaveChance(float a_held, float a_max)
 		{
 			if (a_max <= 0.0f) {
 				return 90;
 			}
-			const float percent = a_held / a_max * 100.0f;
+			const float percent = std::min(a_held / a_max * 100.0f, 100.0f);
 			return std::min(static_cast<int>(percent + 0.5f) + 33, 90);
+		}
+
+		// The mouth leaves at a flat third: 33, or 34 from half full on. The scripts
+		// always had it so, because they put the share of the pool (0 to 1) where the
+		// belly's formula has a percentage. Kept on purpose: with a chance that grows
+		// like the belly's, swallowed cum would be gone more than twice as fast.
+		int OralLeaveChance(float a_held, float a_max)
+		{
+			const float share = a_max > 0.0f ? std::min(a_held / a_max, 100.0f) : 0.0f;
+			return std::min(static_cast<int>(share + 0.5f) + 33, 90);
 		}
 	}
 
@@ -233,7 +243,7 @@ namespace Core
 		if (vag) {
 			plan |= kTickFertility;
 		}
-		const int  chance = LeaveChance(a_pools.shown, a_rules.poolMax);
+		const int  chance = BellyLeaveChance(a_pools.shown, a_rules.poolMax);
 		const auto hole = [&](bool a_due, bool a_isPlugged, int a_expel, int a_absorb, int a_notice) {
 			if (!a_due || !(absorbMode || a_roll() < chance)) {
 				return;
@@ -251,7 +261,7 @@ namespace Core
 		hole(vag, a_plugged == 1 || a_plugged == 3, kTickExpelVag, kTickAbsorbVag, kTickPluggedVag);
 		hole(anal, a_plugged == 2 || a_plugged == 3, kTickExpelAnal, kTickAbsorbAnal, kTickPluggedAnal);
 
-		if (oral && a_roll() < LeaveChance(a_pools.oral, a_rules.oralMax)) {
+		if (oral && a_roll() < OralLeaveChance(a_pools.oral, a_rules.oralMax)) {
 			if (a_rules.digest) {
 				plan |= kTickDigestOral;
 			} else if (!a_rules.noDeflation) {
@@ -327,6 +337,11 @@ namespace Core
 		return m_entries.contains(a_actor);
 	}
 
+	bool PoolStore::Knows(ActorId a_actor) const
+	{
+		return m_entries.contains(a_actor) || m_emptied.contains(a_actor);
+	}
+
 	std::uint32_t PoolStore::Seq(ActorId a_actor) const
 	{
 		const auto it = m_entries.find(a_actor);
@@ -339,25 +354,50 @@ namespace Core
 			return;
 		}
 		if (a_pools.Empty()) {
-			m_entries.erase(a_actor);
+			// only somebody who was in here: nothing said about an unknown actor may
+			// hide what StorageUtil holds for her
+			if (m_entries.erase(a_actor) > 0) {
+				m_emptied.insert(a_actor);
+			}
 			return;
 		}
 		if (++m_seq == 0) {
-			m_seq = 1;  // 0 means "no entry"
+			m_seq = 1;  // 0 means "she holds nothing"
 		}
 		auto& entry = m_entries[a_actor];
 		entry.pools = a_pools;
 		entry.seq = m_seq;
+		m_emptied.erase(a_actor);
+	}
+
+	bool PoolStore::Import(ActorId a_actor, const Pools& a_pools)
+	{
+		if (a_actor == 0 || a_pools.Empty() || Knows(a_actor)) {
+			return false;
+		}
+		Set(a_actor, a_pools);
+		return true;
+	}
+
+	void PoolStore::Reset(ActorId a_actor)
+	{
+		if (a_actor == 0) {
+			return;
+		}
+		m_entries.erase(a_actor);
+		m_emptied.insert(a_actor);
 	}
 
 	void PoolStore::Erase(ActorId a_actor)
 	{
 		m_entries.erase(a_actor);
+		m_emptied.erase(a_actor);
 	}
 
 	void PoolStore::Clear()
 	{
 		m_entries.clear();
+		m_emptied.clear();
 	}
 
 	std::vector<ActorId> PoolStore::Actors() const
@@ -367,6 +407,13 @@ namespace Core
 		for (const auto& [actor, entry] : m_entries) {
 			actors.push_back(actor);
 		}
+		std::sort(actors.begin(), actors.end());
+		return actors;
+	}
+
+	std::vector<ActorId> PoolStore::Emptied() const
+	{
+		std::vector<ActorId> actors{ m_emptied.begin(), m_emptied.end() };
 		std::sort(actors.begin(), actors.end());
 		return actors;
 	}
@@ -381,11 +428,15 @@ namespace Core
 				Put(a_out, value);
 			}
 		}
+		Put(a_out, static_cast<std::uint32_t>(m_emptied.size()));
+		for (const auto actor : Emptied()) {
+			Put(a_out, actor);
+		}
 	}
 
 	bool PoolStore::Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve)
 	{
-		m_entries.clear();
+		Clear();
 		Reader        in{ a_bytes };
 		std::uint32_t count = 0;
 		if (!in.Get(count) || count > kMaxSavedActors) {
@@ -399,12 +450,27 @@ namespace Core
 				in.Get(*value);
 			}
 			if (!in.Ok()) {
-				m_entries.clear();
+				Clear();
 				return false;
 			}
 			const ActorId actor = a_resolve ? a_resolve(saved) : saved;
 			if (actor != 0) {
 				Set(actor, p);
+			}
+		}
+		if (!in.Get(count) || count > kMaxSavedActors) {
+			Clear();
+			return false;
+		}
+		for (std::uint32_t i = 0; i < count; ++i) {
+			ActorId saved = 0;
+			if (!in.Get(saved)) {
+				Clear();
+				return false;
+			}
+			const ActorId actor = a_resolve ? a_resolve(saved) : saved;
+			if (actor != 0 && !m_entries.contains(actor)) {
+				m_emptied.insert(actor);
 			}
 		}
 		return true;
@@ -481,7 +547,7 @@ namespace Core
 		int started = 0;
 		for (auto& [id, job] : m_jobs) {
 			const bool inGroup = (job.kind == JobKind::kAbsorb) == (a_group == 1);
-			// one nobody started in time is left for Dispatch to forget
+			// one nobody started in time is left for Dispatch to drop
 			if (job.state == JobState::kQueued && inGroup && a_now - job.stamp <= kStartTimeoutMs) {
 				job.state = JobState::kReady;
 				job.stamp = a_now;
@@ -494,11 +560,14 @@ namespace Core
 
 	void JobQueue::Dispatch(std::uint64_t a_now)
 	{
-		std::erase_if(m_jobs, [&](const auto& a_entry) {
-			const Job& job = a_entry.second;
-			return (job.state == JobState::kQueued && a_now - job.stamp > kStartTimeoutMs) ||
-			       (job.state == JobState::kReported && a_now - job.stamp > kReportTimeoutMs);
-		});
+		// Dropped, not forgotten: whoever waits for the callback gets it. A job that
+		// was reported and is still here was not sent (the scripts forget it first).
+		for (auto& [id, job] : m_jobs) {
+			const std::uint64_t age = a_now - job.stamp;
+			if ((job.state == JobState::kQueued && age > kStartTimeoutMs) || (job.state == JobState::kReported && age > kReportTimeoutMs)) {
+				Drop(job, a_now);
+			}
+		}
 
 		// actors a job is on, and actors an earlier job in the queue is waiting for
 		std::unordered_set<ActorId> taken;
@@ -711,16 +780,11 @@ namespace Core
 
 	void JobQueue::Save(std::vector<std::uint8_t>& a_out) const
 	{
-		std::uint32_t count = 0;
-		for (const auto& [id, job] : m_jobs) {
-			count += job.state != JobState::kReported;
-		}
 		Put(a_out, m_nextId);
-		Put(a_out, count);
+		Put(a_out, static_cast<std::uint32_t>(m_jobs.size()));
+		// a reported job too: the script that is about to send its callback is saved
+		// in the middle of it, and asks for the job by its id when it goes on
 		for (const auto& [id, job] : m_jobs) {
-			if (job.state == JobState::kReported) {
-				continue;  // its callback is being sent as the game saves
-			}
 			Put(a_out, job.id);
 			Put(a_out, job.actor);
 			Put(a_out, static_cast<std::uint8_t>(job.kind));
@@ -772,7 +836,7 @@ namespace Core
 				Clear();
 				return false;
 			}
-			if (kind > static_cast<std::uint8_t>(JobKind::kAbsorb) || state > static_cast<std::uint8_t>(JobState::kDropped) || job.id == 0) {
+			if (kind > static_cast<std::uint8_t>(JobKind::kAbsorb) || state > static_cast<std::uint8_t>(JobState::kReported) || job.id == 0) {
 				continue;
 			}
 			job.actor = a_resolve ? a_resolve(job.actor) : job.actor;

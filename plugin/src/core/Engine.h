@@ -5,7 +5,7 @@
 // the hourly plan, and the bytes both are saved as. No game types in here: an
 // actor is its form ID and time is passed in, so all of it runs in core-tests.
 //
-// Nothing in here locks. The plugin calls it under one mutex (src/Engine.cpp).
+// Nothing in here locks. The plugin calls it under one mutex (src/EngineState.cpp).
 
 #include <cstdint>
 #include <functional>
@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace Core
@@ -128,16 +129,23 @@ namespace Core
 	// Maps a form ID read from a save to the one it has now, 0 = the form is gone
 	using Resolver = std::function<ActorId(ActorId)>;
 
+	// A save from before 1.1.0 has the pools in StorageUtil only; from then on
+	// StorageUtil holds a copy of what is in here, for other mods to read. One rule
+	// tells the two apart: for an actor the store knows, the store is right; for one
+	// it does not know, StorageUtil is, and Import takes her over. That is why an
+	// actor who was emptied stays known: the last copy of what she held can still be
+	// in StorageUtil, or be written there late by a script that is behind.
 	class PoolStore
 	{
 	public:
 		[[nodiscard]] Pools         Get(ActorId a_actor) const;
-		[[nodiscard]] bool          Has(ActorId a_actor) const;
-		// Changes with every write to this actor's pools, 0 = no entry
+		[[nodiscard]] bool          Has(ActorId a_actor) const;    // she holds something
+		[[nodiscard]] bool          Knows(ActorId a_actor) const;  // she does, or did
+		// Changes with every write to this actor's pools, 0 = she holds nothing
 		[[nodiscard]] std::uint32_t Seq(ActorId a_actor) const;
 
 		// Run a_change on the actor's pools. An entry that ends empty is dropped,
-		// so the store only holds actors who hold something.
+		// so the entries are only actors who hold something.
 		template <class F>
 		auto Change(ActorId a_actor, F&& a_change)
 		{
@@ -153,11 +161,21 @@ namespace Core
 		}
 
 		void Set(ActorId a_actor, const Pools& a_pools);
+
+		// Take over what StorageUtil holds for an actor. False: the store knows her
+		// already, or there is nothing to take.
+		bool Import(ActorId a_actor, const Pools& a_pools);
+
+		// She holds nothing from here on, whatever StorageUtil still says
+		void Reset(ActorId a_actor);
+
+		// The store does not know her any more: StorageUtil's copy is right again
 		void Erase(ActorId a_actor);
 		void Clear();
 
 		[[nodiscard]] std::size_t          Size() const { return m_entries.size(); }
-		[[nodiscard]] std::vector<ActorId> Actors() const;
+		[[nodiscard]] std::vector<ActorId> Actors() const;   // who holds something
+		[[nodiscard]] std::vector<ActorId> Emptied() const;  // who did
 
 		void Save(std::vector<std::uint8_t>& a_out) const;
 		// Replaces what the store holds. False: the bytes are not a pool record.
@@ -170,6 +188,7 @@ namespace Core
 			std::uint32_t seq = 0;
 		};
 		std::unordered_map<ActorId, Entry> m_entries;
+		std::unordered_set<ActorId>        m_emptied;  // known, and not in m_entries
 		std::uint32_t                      m_seq = 0;
 	};
 
@@ -189,7 +208,7 @@ namespace Core
 		kAssigned = 2,  // an executor was woken for it
 		kRunning = 3,   // the executor took it: the actor is this job's until FinishJob
 		kDropped = 4,   // never ran; its callback is still owed
-		kReported = 5,  // dropped and handed to the scripts, which forget it after the callback
+		kReported = 5,  // dropped and handed to the scripts, which forget it just before they send the callback
 	};
 
 	struct JobSpec
@@ -219,9 +238,9 @@ namespace Core
 	class JobQueue
 	{
 	public:
-		static constexpr std::uint64_t kStartTimeoutMs = 15'000;   // a job nobody started is forgotten
+		static constexpr std::uint64_t kStartTimeoutMs = 60'000;   // a job nobody started is dropped
 		static constexpr std::uint64_t kRewakeMs = 2'000;          // an executor that did not come for its job is woken again
-		static constexpr std::uint64_t kReportTimeoutMs = 60'000;  // a dropped job whose callback script died
+		static constexpr std::uint64_t kReportTimeoutMs = 60'000;  // reported and never forgotten: its script died, report it again
 		static constexpr std::uint64_t kOrphanMs = 30'000;         // see Reconcile
 		static constexpr std::size_t   kMaxJobs = 512;
 

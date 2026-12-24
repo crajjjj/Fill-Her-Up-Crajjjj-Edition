@@ -31,10 +31,4 @@ namespace EngineState
 
 	// 0..99
 	int Roll();
-
-	// The loaded save had this plugin's pool record. False on a save from before
-	// 1.1.0 (or one whose co-save is lost): the scripts then hand over what
-	// StorageUtil holds, and call MarkSaveData.
-	bool HasSaveData();
-	void MarkSaveData();
 }
