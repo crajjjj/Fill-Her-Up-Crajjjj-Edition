@@ -588,7 +588,7 @@ Function maintenance()
 		GoToState("")
 	EndIf
 	; a fill that landed while this ran could not start the hourly monitor
-	If GetState() == "" && FormListCount(self, INFLATED_ACTORS) > 0
+	If GetState() == "" && (FormListCount(self, INFLATED_ACTORS) > 0 || RelistActors())
 		GoToState("MonitoringInflation")
 	EndIf
 EndFunction
@@ -2330,6 +2330,26 @@ bool Function TakeOver(Actor a, bool mine = false)
 	return true ; taken over just now, here or by another stack that was at it too
 EndFunction
 
+; The list the hourly tick goes through loses an actor when the game unloads her (a lookup
+; gives None then, as for one who is deleted), but her cum stays with her. The DLL knows who
+; that is: she is put back as soon as she is here again.
+; True = somebody is filled, here or away, so the tick has to go on.
+bool Function RelistActors()
+	If !UseNative()
+		return false
+	EndIf
+	Actor a = FHUNative.NextFilled(None)
+	While a ; ends: NextFilled goes through the actors in one direction
+		If FormListFind(self, INFLATED_ACTORS, a) < 0
+			log(a.GetLeveledActorBase().GetName() + " is here again, and still filled")
+			FormListAdd(self, INFLATED_ACTORS, a, false)
+			DelistIfEmpty(a) ; emptied just now, by somebody who took her off before this put her on
+		EndIf
+		a = FHUNative.NextFilled(a)
+	EndWhile
+	return FHUNative.AnyoneFilled()
+EndFunction
+
 ; One of an actor's numbers, by its place in FHUNative.GetPools, from where it is right: the
 ; DLL, or StorageUtil while the DLL is missing or an older version's job is still on her
 float Function PoolValue(Actor a, int index, String oldKey)
@@ -2760,6 +2780,7 @@ State MonitoringInflation
 	; what leaves her (FHUNative.PlanTick: the minimum time, one belly hole per hour, the
 	; chance that grows with the fill, plugs, absorbing, digestion), and this queues it.
 	Event OnUpdateGameTime()
+		bool anyone = RelistActors()
 		int n = FormListCount(self, INFLATED_ACTORS)
 		if n > 0
 			If dhlpSuspend ; another mod requested a suspend - defer auto-deflation
@@ -2874,7 +2895,8 @@ State MonitoringInflation
 						AbsorptionQueued()
 					EndIf
 				ElseIf a == none || a.isDead() || a.isdisabled()
-					warn("Found dead or none actor in inflated actor list, removing.")
+					; dead, deleted, disabled or unloaded: RelistActors puts her back if she returns
+					log("Taking an actor off the list who is dead or not here")
 					FormListRemoveAt(self, INFLATED_ACTORS, n)
 					FormListClear(a, "sr.inflater.injector")
 					FormListClear(a, "sr.inflater.analinjector")
@@ -2893,6 +2915,11 @@ State MonitoringInflation
 				nextUpdate = 0.1
 			EndIf
 			RegisterForSingleUpdateGameTime(nextUpdate)
+		ElseIf anyone
+			; only actors who are away or disabled: look again in an hour. One who never comes
+			; back is forgotten by PruneActors, 30 days after her last fill.
+			FHUNative.PruneActors(GameDaysPassed.GetValue())
+			RegisterForSingleUpdateGameTime(1.0)
 		Else
 			GoToState("")
 		EndIf

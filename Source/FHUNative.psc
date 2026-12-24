@@ -123,6 +123,12 @@ Function ForgetAllActors() Global Native
 ; StorageUtil copy stays, and is taken over again if they return. Returns how many.
 int Function PruneActors(float afNow) Global Native
 
+; Everybody with cum in her who is loaded, enabled, alive and not in a job, one after the
+; other: None gets the first, the last one gets None (sr_inflateQuest.RelistActors)
+Actor Function NextFilled(Actor akAfter) Global Native
+; Somebody who is not dead has cum in her, also when the game has unloaded her
+bool Function AnyoneFilled() Global Native
+
 ; One fill, in one step. aiMask: 1 vaginal + 2 anal + 4 oral, already settled for the
 ; actor's sex. aiBelted: the same bits for holes a device blocks.
 ; [0] 1 = something landed (0: blocked or empty, nothing to animate)

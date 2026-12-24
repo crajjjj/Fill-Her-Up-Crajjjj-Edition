@@ -418,6 +418,16 @@ namespace Core
 		return actors;
 	}
 
+	ActorId PoolStore::NextFilled(ActorId a_after, const std::function<bool(ActorId)>& a_pick) const
+	{
+		for (const auto actor : Actors()) {
+			if (actor > a_after && m_entries.at(actor).pools.HasCum() && a_pick(actor)) {
+				return actor;
+			}
+		}
+		return 0;
+	}
+
 	void PoolStore::Save(std::vector<std::uint8_t>& a_out) const
 	{
 		Put(a_out, static_cast<std::uint32_t>(m_entries.size()));

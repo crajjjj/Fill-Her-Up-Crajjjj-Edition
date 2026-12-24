@@ -508,6 +508,29 @@ namespace
 		Check(!store.Knows(7) && !store.Knows(8) && store.Import(7, old), "one it forgot is taken over again", "");
 		store.Erase(7);
 
+		// walking who has cum in her: in order, each once, only those the caller accepts
+		PoolStore walk;
+		walk.Change(0xFF000010, [](Pools& p) { p.anal = 1.0f; });
+		walk.Change(0x30, [](Pools& p) { p.vag = 1.0f; });
+		walk.Change(0x20, [](Pools& p) { p.oral = 1.0f; });
+		walk.Change(0x28, [](Pools& p) { p.shown = 1.0f; });     // a belly still going down
+		walk.Change(0x29, [](Pools& p) { p.overflow = 1.0f; });  // waiting for the scene to end
+		walk.Reset(0x2A);
+		const auto everybody = [](ActorId) { return true; };
+		const auto walked = [&](const std::function<bool(ActorId)>& a_pick, bool a_drain) {
+			std::vector<ActorId> seen;
+			for (ActorId id = walk.NextFilled(0, a_pick); id != 0 && seen.size() < 10; id = walk.NextFilled(id, a_pick)) {
+				seen.push_back(id);
+				if (a_drain) {
+					walk.Reset(id);  // she is emptied while the scripts are at it
+				}
+			}
+			return seen;
+		};
+		Check(walked(everybody, false) == (std::vector<ActorId>{ 0x20, 0x30, 0xFF000010 }), "everybody with cum in her is found, once and in order", "");
+		Check(walked([](ActorId a_id) { return a_id != 0x20; }, false) == (std::vector<ActorId>{ 0x30, 0xFF000010 }), "somebody who is not here is passed over", "");
+		Check(walked(everybody, true).size() == 3 && walk.NextFilled(0, everybody) == 0, "the walk goes on when the one it stands on is emptied, and ends", "");
+
 		store.Change(0x14, [](Pools& p) { p.vag = 1.25f; p.shown = 1.25f; p.lastVag = 2.5f; p.overflow = 0.5f; });
 		store.Change(0xFF000123, [](Pools& p) { p.anal = 3.0f; });
 		store.Reset(0x0A000009);

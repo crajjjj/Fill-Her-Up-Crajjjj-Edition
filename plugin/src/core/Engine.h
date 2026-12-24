@@ -45,6 +45,9 @@ namespace Core
 		{
 			return vag <= 0.0f && anal <= 0.0f && oral <= 0.0f && shown <= 0.0f && overflow <= 0.0f;
 		}
+
+		// something the hourly tick can take out of her
+		[[nodiscard]] bool HasCum() const { return vag > 0.0f || anal > 0.0f || oral > 0.0f; }
 	};
 
 	// ---- pool math ------------------------------------------------------------------
@@ -176,6 +179,11 @@ namespace Core
 		[[nodiscard]] std::size_t          Size() const { return m_entries.size(); }
 		[[nodiscard]] std::vector<ActorId> Actors() const;   // who holds something
 		[[nodiscard]] std::vector<ActorId> Emptied() const;  // who did
+
+		// Walks who has cum in her, by form ID: the first one after a_after (0 = from the
+		// start) that a_pick accepts, 0 = no more. The ID only goes up, so a loop over it
+		// ends, whatever changes in between.
+		[[nodiscard]] ActorId NextFilled(ActorId a_after, const std::function<bool(ActorId)>& a_pick) const;
 
 		void Save(std::vector<std::uint8_t>& a_out) const;
 		// Replaces what the store holds. False: the bytes are not a pool record.

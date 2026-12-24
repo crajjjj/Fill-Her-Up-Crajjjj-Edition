@@ -137,6 +137,32 @@ namespace Papyrus
 			});
 		}
 
+		// The scripts' hourly list loses an actor when the game unloads her; these two are
+		// how she gets back on it. Not somebody a job is on: the job lists her itself, or
+		// takes her off.
+		RE::Actor* NextFilled(Tag*, RE::Actor* a_after)
+		{
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				const auto next = a_pools.NextFilled(Id(a_after), [&](Core::ActorId a_actor) {
+					const auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_actor);
+					return actor && !actor->IsDisabled() && !actor->IsDeleted() && !actor->IsDead() && !a_jobs.IsBusy(a_actor);
+				});
+				return next != 0 ? RE::TESForm::LookupByID<RE::Actor>(next) : nullptr;
+			});
+		}
+
+		// Here, disabled or unloaded, only not dead: somebody to go on looking for.
+		// PruneActors ends that for one whose reference is gone for good.
+		bool AnyoneFilled(Tag*)
+		{
+			return With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				return a_pools.NextFilled(0, [](Core::ActorId a_actor) {
+					const auto* actor = RE::TESForm::LookupByID<RE::Actor>(a_actor);
+					return !actor || !actor->IsDead();
+				}) != 0;
+			});
+		}
+
 		std::vector<float> Fill(Tag*, RE::Actor* a_actor, std::int32_t a_mask, float a_amount, std::int32_t a_belted, float a_now, float a_poolMax, float a_oralMax)
 		{
 			std::vector<float> out(10, 0.0f);
@@ -473,6 +499,8 @@ namespace Papyrus
 		FHU_NATIVE(ForgetActor);
 		FHU_NATIVE(ForgetAllActors);
 		FHU_NATIVE(PruneActors);
+		FHU_NATIVE(NextFilled);
+		FHU_NATIVE(AnyoneFilled);
 		FHU_NATIVE(Fill);
 		FHU_NATIVE(CommitFill);
 		FHU_NATIVE(Drain);
