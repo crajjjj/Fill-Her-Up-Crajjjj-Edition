@@ -59,9 +59,6 @@ namespace Core
 			if (a_name == "old_slif") {
 				return Needs::OldSlif;
 			}
-			if (a_name == "creampie") {
-				return Needs::Creampie;
-			}
 			return Needs::Nothing;
 		}
 	}

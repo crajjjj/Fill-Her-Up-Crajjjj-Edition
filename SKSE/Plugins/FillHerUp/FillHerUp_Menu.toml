@@ -9,7 +9,6 @@
 # requires:    slif      - needs SLIF NG or the old SL Inflation Framework
 #              own_belly - only read while SLIF NG is not shaping the belly
 #              old_slif  - only read with the old SL Inflation Framework
-#              creampie  - needs TullAnimatedCreampie.esp
 
 [[page]]
 section = "general"
@@ -305,6 +304,14 @@ max = 20.0
 tip = "At 1.0 an expel animation lasts 4 to 8 seconds; 10.0 makes that 40 to 80."
 
 [[setting]]
+key = "deflation.silent_leak_seconds"
+group = "Animation"
+label = "Seconds a leak stays visible without the animation"
+control = "int"
+min = 5
+max = 120
+
+[[setting]]
 key = "deflation.tongue"
 group = "Animation"
 label = "Tongue out while expelling"
@@ -367,29 +374,6 @@ label = "Oral"
 control = "float"
 min = 0.1
 max = 10.0
-
-[[setting]]
-key = "deflation.creampie_items"
-group = "Animated Creampie"
-label = "Equip Animated Creampie items"
-control = "flag"
-requires = "creampie"
-
-[[setting]]
-key = "deflation.creampie_threshold"
-group = "Animated Creampie"
-label = "How full before they appear"
-control = "percent"
-requires = "creampie"
-
-[[setting]]
-key = "deflation.creampie_clean_delay"
-group = "Animated Creampie"
-label = "Seconds before they are removed"
-control = "int"
-min = 5
-max = 120
-requires = "creampie"
 
 # ---- Armor left on ----------------------------------------------------------
 

@@ -20,10 +20,9 @@ namespace Env
 	const State& Get();
 
 	// kDataLoaded: the game plugins. The menu may already be drawing by then, so
-	// these two are atomics of their own.
+	// this one is an atomic of its own.
 	void DetectPlugins();
 	bool SlifPlugin();  // SexLab Inflation Framework.esp is in the load order (old SLIF or SLIF NG)
-	bool Creampie();    // TullAnimatedCreampie.esp is in the load order
 
 	// True when a setting marked "requires" does something on this install.
 	// a_useSlif is belly.use_slif as the menu shows it. A hint for dimming a row.

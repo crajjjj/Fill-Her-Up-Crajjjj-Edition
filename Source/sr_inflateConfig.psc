@@ -45,12 +45,8 @@ float Property OralmaxInflation auto hidden
 float Property OralmaxInflationDefault = 2.0 autoreadonly hidden
 float Property maxInflation auto hidden
 float property maxInflationDefault = 6.0 autoreadonly hidden
-float Property TullAnimatedCreampieThreshold = 0.0 auto hidden
-float Property TullAnimatedCreampieThresholdDefault = 0.0 autoreadonly hidden
-bool Property TullAnimatedCreampieEnabled = false auto hidden
-bool Property TullAnimatedCreampieEnabledDefault = false autoreadonly hidden
-float Property TullAnimatedCreampieCleanDelay = 20.0 auto hidden
-float Property TullAnimatedCreampieCleanDelayDefault = 20.0 autoreadonly hidden
+float Property silentLeakSeconds = 20.0 auto hidden
+float Property silentLeakSecondsDefault = 20.0 autoreadonly hidden
 
 bool property logging auto hidden
 bool property loggingDefault = true autoreadonly hidden
@@ -310,9 +306,7 @@ Function SetDefaults()
 	minInflationTime = minInflationTimeDefault
 	maxInflation = maxInflationDefault
 	OralmaxInflation = OralmaxInflationDefault
-	TullAnimatedCreampieThreshold = TullAnimatedCreampieThresholdDefault
-	TullAnimatedCreampieEnabled = TullAnimatedCreampieEnabledDefault
-	TullAnimatedCreampieCleanDelay = TullAnimatedCreampieCleanDelayDefault
+	silentLeakSeconds = silentLeakSecondsDefault
 	logging = loggingDefault
 	animDeflate = animDeflateDefault
 	animMult = animMultDefault
@@ -526,9 +520,7 @@ Function ReadSettings()
 	SpermRemovalAmountVag = FHUNative.GetFloat("deflation.removal_vaginal", SpermRemovalAmountVagDefault)
 	SpermRemovalAmountAnal = FHUNative.GetFloat("deflation.removal_anal", SpermRemovalAmountAnalDefault)
 	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
-	TullAnimatedCreampieEnabled = FHUNative.GetBool("deflation.creampie_items", false)
-	TullAnimatedCreampieThreshold = FHUNative.GetInt("deflation.creampie_threshold", 0) as float
-	TullAnimatedCreampieCleanDelay = FHUNative.GetInt("deflation.creampie_clean_delay", 20) as float
+	silentLeakSeconds = FHUNative.GetInt("deflation.silent_leak_seconds", 20) as float
 
 	; armor slots left on while expelling: bit n of the mask is slot 30 + n, kept in
 	; two globals (24 bits, then the top 8) because a global is a float
@@ -674,9 +666,6 @@ Function PushToNative()
 	FHUNative.SetFloat("deflation.removal_vaginal", SpermRemovalAmountVag)
 	FHUNative.SetFloat("deflation.removal_anal", SpermRemovalAmountAnal)
 	FHUNative.SetFloat("deflation.removal_oral", SpermRemovalAmountOral)
-	FHUNative.SetBool("deflation.creampie_items", TullAnimatedCreampieEnabled)
-	FHUNative.SetInt("deflation.creampie_threshold", (TullAnimatedCreampieThreshold + 0.5) as int)
-	FHUNative.SetInt("deflation.creampie_clean_delay", (TullAnimatedCreampieCleanDelay + 0.5) as int)
 
 	int mask = Math.LogicalOr(SRSlotMask.GetValue() as int, Math.LeftShift(SRSlotMaskB.GetValue() as int, 24))
 	int slot = 0

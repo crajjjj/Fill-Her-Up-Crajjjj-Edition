@@ -151,8 +151,7 @@ String Property CUM_ANAL = "sr.inflater.cum.anal" autoreadonly hidden
 String Property CUM_ORAL = "sr.inflater.cum.oral" autoreadonly hidden
 
 ; oral cum that overflowed the oral pool this scene and could not be swallowed -
-; resolved at scene end (FHUSexlabEnd): shown via the Tull overlay if installed,
-; otherwise pushed down into the anal pool.
+; pushed down into the anal pool at scene end (FHUSexlabEnd).
 String Property ORAL_OVERFLOW = "sr.inflater.oraloverflow" autoreadonly hidden
 
 String Property CUM_LUMP_VAGINAL = "sr.inflater.lump.vaginal" autoreadonly hidden
@@ -187,8 +186,6 @@ String property CREATURERACE_CUM_EFFECTS = "sr.inflater.Creaturerace.cum.effects
 
 String Property START_INFLATION = "sr.inflater.start" autoreadonly hidden
 String Property START_ABSORPTION = "sr.inflater.absorb" autoreadonly hidden
-String Property TULL_UNEQUIP_LIST = "sr.inflater.tull.unequip.list" autoreadonly hidden
-String Property TULL_UNEQUIP_AT = "sr.inflater.tull.unequip.at" autoreadonly hidden
 String Property LEAK_UNEQUIP_LIST = "sr.inflater.leak.unequip.list" autoreadonly hidden
 String Property LEAK_UNEQUIP_AT = "sr.inflater.leak.unequip.at" autoreadonly hidden
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
@@ -571,6 +568,7 @@ Function maintenance()
 	eventManager.Maintenance()
 	(sr_inflateExternalEventManager as sr_inflateExternalEventController).RegisterModEvent()
 	defAlias.Maintenance()
+	RemoveCreampieItems()
 	bDeflateAnimation = false
 	If hasNative
 		StartEngine()
@@ -693,29 +691,6 @@ event FHUSexlabEnd(int tid, bool HasPlayer)
 		endif
 	else
 		log("No vaginal or anal fail")
-	endif
-
-	if IsTullAnimatedCreampieReady()
-		Utility.Wait(2.0)
-		int i = actors.length
-		while i > 0
-			i -= 1
-			Actor a = actors[i]
-			if a && a.GetLeveledActorBase().GetSex() == 1
-				Armor vagItem1 = GetTullAnimatedCreampieForm(0x00000801) as Armor
-				Armor vagItem2 = GetTullAnimatedCreampieForm(0x00000807) as Armor
-				Armor analItem = GetTullAnimatedCreampieForm(0x00000809) as Armor
-				Armor oralItem = GetTullAnimatedCreampieForm(0x00000803) as Armor
-				if !((vagItem1 && a.IsEquipped(vagItem1)) || (vagItem2 && a.IsEquipped(vagItem2)) || (analItem && a.IsEquipped(analItem)) || (oralItem && a.IsEquipped(oralItem)))
-					if UpdateTullAnimatedCreampieCumItem(a, 1)
-					elseif UpdateTullAnimatedCreampieCumItem(a, 2)
-					else
-						UpdateTullAnimatedCreampieCumItem(a, 3)
-					endif
-				endif
-				
-			endif
-		endWhile
 	endif
 
 	; resolve any oral cum that overflowed the oral pool during this scene
@@ -1641,7 +1616,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		; silent leak: no idle, no control theater - but still visibly drip.
 		; sweep orphans first (this branch returns before the main sweep below,
 		; and the sweep must precede our own tongue/overlay equips)
-		RemoveAllLeakItems(akActor, false)
+		RemoveAllLeakItems(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
 		if CumType == 1
@@ -1653,7 +1628,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		endif
 		StartLeakageAddCum(akActor, CumType)
 		StartLeakageApplyPuddle(akActor, CumType)
-		; let the drip linger after the drain (removed on the clean-delay timer,
+		; let the drip linger after the drain (removed after config.silentLeakSeconds,
 		; or by the next cycle/full drain/reset) so the leak is actually visible
 		ScheduleLeakUnequip(akActor)
 		SetIntValue(akActor, ANIMATING, 0)
@@ -1684,7 +1659,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	; sweep overlays orphaned by a prior interrupted cycle - must run BEFORE the
 	; equip branches below (the burst path equips its leak inside the branch, and
 	; sweeping later would strip it again)
-	RemoveAllLeakItems(akActor, false)
+	RemoveAllLeakItems(akActor)
 
 	If animate == 2
 		; Burst deflate 
@@ -1964,7 +1939,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 
 	; sweep overlays orphaned by a prior interrupted cycle - must run before this
 	; cycle equips its own tongue/eggs below
-	RemoveAllLeakItems(akActor, false)
+	RemoveAllLeakItems(akActor)
 
 	if CumType == 1
 		TryPlayIdle(akactor, BaboSpermExpel)
@@ -2849,7 +2824,6 @@ State MonitoringInflation
 					If Math.LogicalAnd(plan, FHUNative.TICK_DIGEST_ORAL()) != 0
 						; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
 						DigestOral(a)
-						ClearTullUnequip(a, 3)
 					EndIf
 
 					; a job that is not queued here (the queue is full, which takes hundreds
@@ -2860,7 +2834,6 @@ State MonitoringInflation
 						If QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
 							expelQueued = true
 						EndIf
-						ClearTullUnequip(a, 1)
 					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_VAG()) != 0
 						If QueueAbsorbActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
 							absorbQueued = true
@@ -2871,7 +2844,6 @@ State MonitoringInflation
 						If QueueActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
 							expelQueued = true
 						EndIf
-						ClearTullUnequip(a, 2)
 					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_ANAL()) != 0
 						If QueueAbsorbActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
 							absorbQueued = true
@@ -2882,7 +2854,6 @@ State MonitoringInflation
 						If QueueActor(a, false, ORAL, Config.SpermRemovalAmountoral, defTime) >= 0
 							expelQueued = true
 						EndIf
-						ClearTullUnequip(a, 3)
 					EndIf
 
 					; Started here and not after the loop: FertilityChance waits a second per
@@ -2930,14 +2901,6 @@ State MonitoringInflation
 		UnregisterForUpdateGameTime()
 	EndEvent
 EndState
-
-; The hourly tick takes cum out of a hole: its Tull creampie item goes, and the timed
-; unequip that was waiting for it is not needed any more
-Function ClearTullUnequip(Actor a, int cumType)
-	UnequipTullAnimatedCreampieCumItem(a, cumType)
-	UnsetFloatValue(a, TULL_UNEQUIP_AT)
-	FormListRemove(self, TULL_UNEQUIP_LIST, a, true)
-EndFunction
 
 ; The chance per hour that a due pool leaves: a third when empty, up to 90. The hourly
 ; plan works this out in the DLL now; kept for whoever calls it.
@@ -3390,12 +3353,38 @@ Function RemoveLeakItem(Actor target, Armor leak)
 	EndIf
 EndFunction
 
-Function RemoveAllLeakItems(Actor target, bool includeTull = true)
+; 1.0.x could also equip the items of TullAnimatedCreampie.esp. Whoever still wore one when
+; the game was saved is in this list, and nothing else would take it off her any more.
+Function RemoveCreampieItems()
+	String wearers = "sr.inflater.tull.unequip.list"
+	int n = FormListCount(self, wearers)
+	If n <= 0
+		return
+	EndIf
+	log("Taking Animated Creampie items off " + n + " actors")
+	Armor vag = Game.GetFormFromFile(0x00000807, "TullAnimatedCreampie.esp") as Armor
+	Armor an = Game.GetFormFromFile(0x00000809, "TullAnimatedCreampie.esp") as Armor
+	Armor ora = Game.GetFormFromFile(0x00000803, "TullAnimatedCreampie.esp") as Armor
+	Actor a
+	While n > 0
+		n -= 1
+		a = FormListGet(self, wearers, n) as Actor
+		If a
+			RemoveLeakItem(a, vag)
+			RemoveLeakItem(a, an)
+			RemoveLeakItem(a, ora)
+			UnsetFloatValue(a, "sr.inflater.tull.unequip.at")
+		EndIf
+	EndWhile
+	FormListClear(self, wearers)
+EndFunction
+
+; unused does nothing. It stays because a script call that 1.0.x was in the middle of when
+; the game was saved passes it, and the game refuses a call with another number of arguments.
+Function RemoveAllLeakItems(Actor target, bool unused = true)
 	; Failsafe cleanup that does not depend on the "sr.inflater.equipped_leak"
 	; tracking list - a leak overlay orphaned by an interrupted cycle can only
-	; be found by checking every known leak item directly. includeTull=false
-	; leaves the Tull creampie overlays alone (they have their own timed
-	; lifecycle and per-type unequips).
+	; be found by checking every known leak item directly.
 	; restore gear a prior cycle displaced; EquipArmor equips over the worn
 	; overlay (no naked frame) and ends with RemoveLeak for the tracked items
 	EquipArmor(target)
@@ -3434,17 +3423,6 @@ Function RemoveAllLeakItems(Actor target, bool includeTull = true)
 	; cancel any pending silent-drip removal - the overlay it targets is gone now
 	UnsetFloatValue(target, LEAK_UNEQUIP_AT)
 	FormListRemove(self, LEAK_UNEQUIP_LIST, target, true)
-	If includeTull
-		; Tull animated creampie overlays, bypassing the config-enabled gate so
-		; they still come off after the user disables the feature
-		If Game.GetModByName(TULL_ANIMATED_CREAMP) != 255
-			UnequipTullAnimatedCreampieItem(target, 0x00000807)
-			UnequipTullAnimatedCreampieItem(target, 0x00000809)
-			UnequipTullAnimatedCreampieItem(target, 0x00000803)
-		EndIf
-		UnsetFloatValue(target, TULL_UNEQUIP_AT)
-		FormListRemove(self, TULL_UNEQUIP_LIST, target, true)
-	EndIf
 EndFunction
 
 Function StopExpelSpell(Actor a)
@@ -3648,8 +3626,7 @@ Function ApplyBellyMorphs(Actor a)
 EndFunction
 
 ; Resolve oral cum that overflowed the oral pool this scene (queued in ORAL_OVERFLOW).
-; The overflow is pushed down into the anal pool (up to that pool's remaining room);
-; with TullAnimatedCreampie installed it also shows the oral overlay spilling out.
+; The overflow is pushed down into the anal pool (up to that pool's remaining room).
 Function HandleOralOverflow(Actor a)
 	If !a || !UseNative() || !TakeOver(a)
 		return ; ImportActor comes here again when an older version's job lets her go
@@ -3662,9 +3639,6 @@ Function HandleOralOverflow(Actor a)
 	EndIf
 	Mirror(a)
 
-	If IsTullAnimatedCreampieReady()
-		UpdateTullAnimatedCreampieCumItem(a, 3) ; show it spilling out over her
-	EndIf
 	If r[1] <= 0.0
 		return ; both holes already full - nowhere for it to go
 	EndIf
@@ -3714,106 +3688,6 @@ Function DigestOral(Actor a)
 	EncumberActor(a)
 EndFunction
 
-String Property TULL_ANIMATED_CREAMP = "TullAnimatedCreampie.esp" autoreadonly hidden
-
-bool Function IsTullAnimatedCreampieReady()
-	if !config.TullAnimatedCreampieEnabled
-		return false
-	endif
-	return Game.GetModByName(TULL_ANIMATED_CREAMP) != 255
-EndFunction
-
-Form Function GetTullAnimatedCreampieForm(int formId)
-	Form f = Game.GetFormFromFile(formId, TULL_ANIMATED_CREAMP)
-	return f
-EndFunction
-
-Function EquipTullAnimatedCreampieItem(Actor akActor, int formId)
-	if !akActor
-		return 
-	endif
-	Armor a = GetTullAnimatedCreampieForm(formId) as Armor
-	if a && !akActor.IsEquipped(a)
-		akActor.AddItem(a, 1, true)
-		akActor.EquipItem(a, abSilent=true)
-	endif 
-EndFunction
-
-Function UnequipTullAnimatedCreampieItem(Actor akActor, int formId)
-	if !akActor
-		return
-	endif
-	Armor a = GetTullAnimatedCreampieForm(formId) as Armor
-	if a && akActor.IsEquipped(a)
-		akActor.UnequipItem(a, abSilent=true)
-		akActor.RemoveItem(a, 99, true)
-	endif
-EndFunction
-
-bool Function UpdateTullAnimatedCreampieCumItem(Actor akActor, int cumType)
-	if !IsTullAnimatedCreampieReady() || !akActor
-		return false
-	endif
-	float threshold = config.TullAnimatedCreampieThreshold / 100.0
-	if cumType == 1
-		if GetVaginalPercentage(akActor) >= threshold
-			EquipTullAnimatedCreampieItem(akActor, 0x00000807)
-			ScheduleTullAnimatedCreampieUnequip(akActor)
-			return true
-		else
-			UnequipTullAnimatedCreampieItem(akActor, 0x00000807)
-			return false
-		endif
-	elseif cumType == 2
-		if GetAnalPercentage(akActor) >= threshold
-			EquipTullAnimatedCreampieItem(akActor, 0x00000809)
-			ScheduleTullAnimatedCreampieUnequip(akActor)
-			return true
-		else
-			UnequipTullAnimatedCreampieItem(akActor, 0x00000809)
-			return false
-		endif
-	elseif cumType == 3
-		if GetOralPercentage(akActor) >= threshold
-			EquipTullAnimatedCreampieItem(akActor, 0x00000803)
-			ScheduleTullAnimatedCreampieUnequip(akActor)
-			return true
-		else
-			UnequipTullAnimatedCreampieItem(akActor, 0x00000803)
-			return false
-		endif
-	endif
-	return false
-EndFunction
-
-Function UnequipTullAnimatedCreampieCumItem(Actor akActor, int cumType)
-	if !IsTullAnimatedCreampieReady() || !akActor
-		return
-	endif
-	if cumType == 1
-		UnequipTullAnimatedCreampieItem(akActor, 0x00000807)
-	elseif cumType == 2
-		UnequipTullAnimatedCreampieItem(akActor, 0x00000809)
-	elseif cumType == 3
-		UnequipTullAnimatedCreampieItem(akActor, 0x00000803)
-	endif
-EndFunction
-
-bool Function ShouldEquipTullAnimatedCreampie(Actor akActor, int cumType)
-	if !IsTullAnimatedCreampieReady() || !akActor
-		return false
-	endif
-	float threshold = config.TullAnimatedCreampieThreshold / 100.0
-	if cumType == 1
-		return GetVaginalPercentage(akActor) >= threshold
-	elseif cumType == 2
-		return GetAnalPercentage(akActor) >= threshold
-	elseif cumType == 3
-		return GetOralPercentage(akActor) >= threshold
-	endif
-	return false
-EndFunction
-
 float Function GetTimeScale()
 	GlobalVariable ts = Game.GetForm(0x0000003A) as GlobalVariable ; Skyrim.esm TimeScale
 	If ts && ts.GetValue() > 0.0
@@ -3822,64 +3696,27 @@ float Function GetTimeScale()
 	return 20.0 ; vanilla default; also guards a frozen or unresolvable timescale
 EndFunction
 
-Function ScheduleTullAnimatedCreampieUnequip(Actor akActor)
-	if !IsTullAnimatedCreampieReady() || !akActor
-		return
-	endif
-	; delay is REAL seconds (MCM slider); the deadline is stored in game time so it
-	; survives save/load (real time restarts every session), hence the timescale
-	; conversion here and back again in OnUpdate
-	float delay = config.TullAnimatedCreampieCleanDelay
-	SetFloatValue(akActor, TULL_UNEQUIP_AT, Utility.GetCurrentGameTime() + ((delay * GetTimeScale()) / 86400.0))
-	FormListAdd(self, TULL_UNEQUIP_LIST, akActor, false)
-	RegisterForSingleUpdate(1.0)
-EndFunction
-
 Function ScheduleLeakUnequip(Actor akActor)
-	; timed removal for the silent-leak drip overlay; same clock semantics as
-	; the Tull scheduler above (real-seconds delay stored as game time)
+	; timed removal for the silent-leak drip overlay. The setting is REAL seconds; the
+	; deadline is stored in game time so it survives save/load (real time restarts every
+	; session), hence the timescale conversion here and back again in OnUpdate
 	if !akActor
 		return
 	endif
-	float delay = config.TullAnimatedCreampieCleanDelay
-	SetFloatValue(akActor, LEAK_UNEQUIP_AT, Utility.GetCurrentGameTime() + ((delay * GetTimeScale()) / 86400.0))
+	SetFloatValue(akActor, LEAK_UNEQUIP_AT, Utility.GetCurrentGameTime() + ((config.silentLeakSeconds * GetTimeScale()) / 86400.0))
 	FormListAdd(self, LEAK_UNEQUIP_LIST, akActor, false)
 	RegisterForSingleUpdate(1.0)
 EndFunction
 
 Event OnUpdate()
-	int n = FormListCount(self, TULL_UNEQUIP_LIST)
 	int m = FormListCount(self, LEAK_UNEQUIP_LIST)
-	if n <= 0 && m <= 0
+	if m <= 0
 		return
 	endif
 
 	float now = Utility.GetCurrentGameTime()
 	float nextWait = 0.0
 	bool hasPending = false
-
-	while n > 0
-		n -= 1
-		Actor a = FormListGet(self, TULL_UNEQUIP_LIST, n) as Actor
-		if !a
-			FormListRemoveAt(self, TULL_UNEQUIP_LIST, n)
-		else
-			float due = GetFloatValue(a, TULL_UNEQUIP_AT)
-			if due <= 0.0 || now >= due
-				UnequipTullAnimatedCreampieItem(a, 0x00000807)
-				UnequipTullAnimatedCreampieItem(a, 0x00000809)
-				UnequipTullAnimatedCreampieItem(a, 0x00000803)
-				UnsetFloatValue(a, TULL_UNEQUIP_AT)
-				FormListRemoveAt(self, TULL_UNEQUIP_LIST, n)
-			else
-				float remaining = ((due - now) * 86400.0) / GetTimeScale() ; game-time delta back to real seconds
-				if !hasPending || remaining < nextWait
-					nextWait = remaining
-					hasPending = true
-				endif
-			endif
-		endif
-	endWhile
 
 	while m > 0
 		m -= 1
@@ -3901,7 +3738,7 @@ Event OnUpdate()
 					FormListRemoveAt(self, LEAK_UNEQUIP_LIST, m)
 				endif
 			else
-				float remaining = ((due - now) * 86400.0) / GetTimeScale()
+				float remaining = ((due - now) * 86400.0) / GetTimeScale() ; game-time delta back to real seconds
 				if !hasPending || remaining < nextWait
 					nextWait = remaining
 					hasPending = true

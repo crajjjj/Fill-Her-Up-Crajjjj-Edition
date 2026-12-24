@@ -99,8 +99,6 @@ namespace Menu
 				return "Not used right now: SLIF NG shapes the belly.";
 			case Core::Needs::OldSlif:
 				return "Only used with the old SL Inflation Framework.";
-			case Core::Needs::Creampie:
-				return "Needs TullAnimatedCreampie.esp, which is not in your load order.";
 			default:
 				return "";
 			}

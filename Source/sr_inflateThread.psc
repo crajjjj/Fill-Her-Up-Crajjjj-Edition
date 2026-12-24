@@ -471,7 +471,6 @@ Function Inflate()
 		return
 	EndIf
 	inflater.Mirror(akActor)
-	ScheduleTullAnimatedCreampieUnequip()
 
 	float startVag = r[1]
 	float startAn = r[2]
@@ -607,14 +606,6 @@ Function RegisterFHUUpdate(int CumType)
 	RegisterForSingleUpdate(TIMER_TICK)
 EndFunction
 
-Function ScheduleTullAnimatedCreampieUnequip()
-	; Delegate to the quest-side scheduler. Scheduling on this thread never
-	; worked: ResetThread() runs right after the task and kills the pending
-	; update (UnregisterForUpdate) and the actor reference (clear), so the
-	; unequip could never fire and the overlay stayed on forever.
-	inflater.ScheduleTullAnimatedCreampieUnequip(GetActorReference())
-EndFunction
-
 ; Takes cumAmount out of one hole after the ramp and does what an emptied hole ends.
 ; Returns the pools as they are now: [0] vaginal [1] anal [2] oral
 float[] Function DrainHole(Actor akActor, int hole)
@@ -695,10 +686,6 @@ Function Deflate()
 		Cumtype = 3
 		maxInflation = inflater.config.OralmaxInflation
 		log("deflateTarget Oral = "+oralCum+" - "+cumAmount)
-	endif
-
-	if Cumtype > 0
-		inflater.UnequipTullAnimatedCreampieCumItem(akActor, Cumtype)
 	endif
 
 	if isVaginal || isAnal
@@ -803,13 +790,6 @@ Function Deflate()
 	inflater.StopLeakage(akActor, Cumtype)
 	leakType = 0
 
-	If animate == 2 || animate == -2
-		; burst release just ended - show the Tull creampie overlay on the
-		; released hole for the MCM clean-delay (no-op without Tull enabled;
-		; the remaining fill is at the normal cap so the threshold passes)
-		inflater.UpdateTullAnimatedCreampieCumItem(akActor, Cumtype)
-	EndIf
-
 	log("Cum amounts after deflation, v: "+ vagCum +", a: "+ analCum +", t: "+ (analCum+vagCum) + ", o: " + oralCum)
 
 	if Cumtype < 3
@@ -901,10 +881,6 @@ Function Absorb()
 		totalInf = oralCum
 		Cumtype = 3
 		maxInflation = inflater.config.OralmaxInflation
-	endif
-
-	if Cumtype > 0
-		inflater.UnequipTullAnimatedCreampieCumItem(akActor, Cumtype)
 	endif
 
 	if isVaginal || isAnal

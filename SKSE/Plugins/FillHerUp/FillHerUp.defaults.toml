@@ -58,9 +58,7 @@ digestion_ratio = 50     # percent of digested cum that reaches the anal pool
 removal_vaginal = 0.2    # amount leaving per pass
 removal_anal = 0.6
 removal_oral = 0.4
-creampie_items = 0       # equip Animated Creampie items (needs TullAnimatedCreampie.esp)
-creampie_threshold = 0   # percent full before the items appear
-creampie_clean_delay = 20 # seconds before the items are removed again
+silent_leak_seconds = 20 # how long cum stays visible after a leak without the animation
 
 [events]
 enabled = 1          # periodic events (status lines, plug effects, ...)

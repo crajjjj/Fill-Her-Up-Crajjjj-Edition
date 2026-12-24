@@ -31,8 +31,7 @@ namespace Core
 		Nothing,
 		Slif,      // SLIF NG or the old SL Inflation Framework is installed
 		OwnBelly,  // Fill Her Up shapes the belly itself (SLIF NG is not doing it)
-		OldSlif,   // the old SL Inflation Framework shapes it (no SLIF NG)
-		Creampie   // TullAnimatedCreampie.esp is installed
+		OldSlif    // the old SL Inflation Framework shapes it (no SLIF NG)
 	};
 
 	struct SettingSpec

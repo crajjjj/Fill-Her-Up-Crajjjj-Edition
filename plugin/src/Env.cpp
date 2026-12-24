@@ -6,7 +6,6 @@ namespace Env
 	{
 		State             g_state;
 		std::atomic<bool> g_slifPlugin{ false };
-		std::atomic<bool> g_creampie{ false };
 
 		// Every SKSEMenuFramework.dll export the menu reaches, by the name the
 		// vendored header binds it to. The header's ImGui wrappers call through
@@ -91,18 +90,12 @@ namespace Env
 			return data->LookupLoadedModByName(a_name) != nullptr || data->LookupLoadedLightModByName(a_name) != nullptr;
 		};
 		g_slifPlugin.store(has("SexLab Inflation Framework.esp"));
-		g_creampie.store(has("TullAnimatedCreampie.esp"));
-		logger::info("Inflation framework plugin: {}. Animated Creampie: {}.", g_slifPlugin.load() ? "present" : "absent", g_creampie.load() ? "present" : "absent");
+		logger::info("Inflation framework plugin: {}.", g_slifPlugin.load() ? "present" : "absent");
 	}
 
 	bool SlifPlugin()
 	{
 		return g_slifPlugin.load();
-	}
-
-	bool Creampie()
-	{
-		return g_creampie.load();
 	}
 
 	const State& Get()
@@ -119,8 +112,6 @@ namespace Env
 			return !(g_state.slifNG && a_useSlif);
 		case Core::Needs::OldSlif:
 			return g_slifPlugin.load() && !g_state.slifNG && a_useSlif;
-		case Core::Needs::Creampie:
-			return g_creampie.load();
 		default:
 			return true;
 		}
