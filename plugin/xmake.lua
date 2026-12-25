@@ -12,7 +12,7 @@ set_xmakever("3.0.0")  -- the commonlibsse-ng submodule requires 3.0
 --   xmake build core-tests && xmake run core-tests ..\SKSE\Plugins\FillHerUp
 
 PROJECT_NAME = "FillHerUp"
-PROJECT_VERSION = "1.1.0"  -- keep in step with skyrimse.ppj and FHUNative.psc
+PROJECT_VERSION = "3.0.0"  -- keep in step with skyrimse.ppj and FHUNative.psc
 PROJECT_AUTHOR = "crajjjj"
 
 set_version(PROJECT_VERSION)

@@ -1,5 +1,5 @@
 // Tests of the engine core (src/core/Engine.h): the pool math against the
-// formulas the scripts ran before 1.1.0, written out here the way the Papyrus
+// formulas the scripts ran before 3.0.0, written out here the way the Papyrus
 // read, and the job queue's promises under scripted and random use.
 
 #include "core/Engine.h"
@@ -469,6 +469,204 @@ namespace
 			}
 		}
 		Check(wrong.empty(), "20000 random fills leave at the chances the scripts gave them", wrong);
+	}
+
+	void Hours(const CheckFn& Check)
+	{
+		const auto always = [] { return 0; };
+		const auto never = [] { return 99; };
+
+		TickRules rules;
+		rules.minHours = 12.0f;
+		rules.poolMax = 6.0f;
+		rules.oralMax = 2.0f;
+		rules.skippedHours = true;
+		rules.leaveVag = 0.2f;
+		rules.leaveAnal = 0.6f;
+		rules.leaveOral = 0.4f;
+		rules.digestRatio = 0.5f;
+
+		Pools p;
+		p.vag = 5.0f;
+		p.shown = 5.0f;
+		p.lastVag = 10.0f;
+		p.checked = 10.0f;
+
+		// filled, then a wait of 24 hours: hours 12 to 24 take their share
+		auto plan = PlanHours(p, 0, 11.0f, rules, always);
+		Check(plan.hours == 24 && plan.bits == (kTickFertility | kTickExpelVag) && Near(plan.vag, 13 * 0.2f) && plan.anal == 0.0f && plan.oral == 0.0f,
+			"a wait of 24 hours takes what 13 due hours take", std::to_string(plan.hours) + " hours, " + std::to_string(plan.vag));
+		plan = PlanHours(p, 0, 11.0f, rules, never);
+		Check(plan.bits == kTickFertility && plan.vag == 0.0f, "every hour rolls its own dice", "");
+		plan = PlanHours(p, 1, 11.0f, rules, always);
+		Check(plan.bits == (kTickFertility | kTickPluggedVag) && plan.vag == 0.0f, "a plug holds it for the whole wait", "");
+		rules.skippedHours = false;
+		plan = PlanHours(p, 0, 11.0f, rules, always);
+		Check(plan.hours == 1 && plan.bits == (kTickFertility | kTickExpelVag) && Near(plan.vag, 0.2f), "switched off, a wait is one hour", "");
+		rules.skippedHours = true;
+
+		p.checked = 0.0f;
+		Check(PlanHours(p, 0, 11.0f, rules, always).hours == 1, "nobody is charged for the time before the first check", "");
+		p.checked = 12.0f;
+		Check(PlanHours(p, 0, 11.0f, rules, always).hours == 1, "a clock that was turned back counts as one hour", "");
+		p.checked = 11.0f - 1.97f / 24.0f;
+		Check(PlanHours(p, 0, 11.0f, rules, always).hours == 2, "an update that comes a little early still counts its hour", "");
+		p.checked = 11.0f - 1.8f / 24.0f;
+		Check(PlanHours(p, 0, 11.0f, rules, always).hours == 1, "but not most of one", "");
+		p.checked = 1.0f;
+		p.lastVag = 1.0f;
+		plan = PlanHours(p, 1, 5'000.0f, rules, never);
+		Check(plan.hours == kMaxSkippedHours, "years away are capped", std::to_string(plan.hours));
+
+		Pools little = p;
+		little.vag = little.shown = 0.5f;
+		little.checked = little.lastVag = 10.0f;
+		plan = PlanHours(little, 0, 12.0f, rules, always);
+		Check(plan.vag >= 0.5f - kEmptyBelow && plan.vag < 0.5f + 0.2f && !(Drain(little, 1, plan.vag), little.HasCum()), "it ends when she is empty", std::to_string(plan.vag));
+
+		// absorbing works from the first hour on
+		rules.noDeflation = rules.absorb = true;
+		p.vag = p.shown = 5.0f;
+		p.lastVag = p.checked = 10.0f;
+		plan = PlanHours(p, 0, 10.0f + 5.0f / 24.0f, rules, never);
+		Check(plan.hours == 5 && Near(plan.vag, 5 * 0.2f) && (plan.bits & kTickAbsorbVag), "absorbed hour by hour", "");
+		rules.noDeflation = rules.absorb = false;
+
+		// swallowed cum digests from hour 12 on, and what it becomes has its own 12 hours
+		Pools mouth;
+		mouth.oral = 2.0f;
+		mouth.lastOral = mouth.checked = 10.0f;
+		rules.digest = true;
+		plan = PlanHours(mouth, 0, 11.5f, rules, always);
+		Check(plan.digestSteps == 5 && Near(plan.digestAt, 10.5f) && Near(plan.anal, 1.0f) && plan.oral == 0.0f,
+			"digested during the wait, and leaking later in the same wait", std::to_string(plan.digestSteps) + " steps, anal " + std::to_string(plan.anal));
+		const auto digested = DigestSteps(mouth, rules.leaveOral, rules.digestRatio, plan.digestAt, rules.poolMax, plan.digestSteps);
+		Check(mouth.oral == 0.0f && Near(mouth.anal, 1.0f) && Near(digested.toAnal, 1.0f) && Near(digested.removed, 2.0f) && mouth.lastAnal == plan.digestAt,
+			"all the steps at once, and the anal timer runs from the first", "");
+		Check(!(Drain(mouth, 2, plan.anal), mouth.HasCum()), "and the job takes the rest", "");
+		Pools stuffed;
+		stuffed.vag = stuffed.shown = 6.0f;
+		stuffed.oral = 2.0f;
+		Check(Near(DigestSteps(stuffed, 0.4f, 1.0f, 9.0f, 6.0f, 50).removed, 0.0f) && stuffed.oral == 2.0f, "a full belly takes no digestion, however many steps", "");
+		rules.digest = false;
+
+		// the sum is what the hours take one at a time, with the same dice
+		std::mt19937                          rng{ 23 };
+		std::uniform_real_distribution<float> any{ 0.0f, 1.0f };
+		std::string                           wrong;
+		for (int i = 0; i < 5'000 && wrong.empty(); ++i) {
+			TickRules r = rules;
+			r.minHours = std::floor(any(rng) * 20.0f);
+			r.digest = any(rng) < 0.3f;
+			r.noDeflation = any(rng) < 0.3f;
+			r.absorb = any(rng) < 0.5f;
+			Pools start;
+			start.vag = any(rng) < 0.8f ? 0.1f + any(rng) * 3.0f : 0.0f;
+			start.anal = any(rng) < 0.8f ? 0.1f + any(rng) * 3.0f : 0.0f;
+			start.oral = any(rng) < 0.8f ? 0.1f + any(rng) * 1.9f : 0.0f;
+			start.shown = start.vag + start.anal;
+			start.checked = 20.0f;
+			start.lastVag = start.vag > 0.0f ? 20.0f - any(rng) : 0.0f;
+			start.lastAnal = start.anal > 0.0f ? 20.0f - any(rng) : 0.0f;
+			start.lastOral = start.oral > 0.0f ? 20.0f - any(rng) : 0.0f;
+			const int  waited = 1 + static_cast<int>(any(rng) * 40.0f);
+			const int  plugged = any(rng) < 0.7f ? 0 : 1 + static_cast<int>(any(rng) * 2.99f);
+			const auto now = 20.0f + static_cast<float>(waited) / 24.0f;
+			const auto seed = static_cast<unsigned>(i);
+
+			std::mt19937 diceA{ seed };
+			const auto   sum = PlanHours(start, plugged, now, r, [&] { return static_cast<int>(diceA() % 100); });
+
+			std::mt19937 diceB{ seed };
+			Pools        slow = start;
+			for (int back = waited - 1; back >= 0; --back) {
+				const float hour = now - static_cast<float>(back) / 24.0f;
+				const int   bits = PlanTick(slow, plugged, hour, r, [&] { return static_cast<int>(diceB() % 100); });
+				if (bits & kTickDigestOral) {
+					Digest(slow, r.leaveOral, r.digestRatio, hour, r.poolMax);
+				}
+				if (bits & (kTickExpelVag | kTickAbsorbVag)) {
+					Drain(slow, 1, r.leaveVag);
+				}
+				if (bits & (kTickExpelAnal | kTickAbsorbAnal)) {
+					Drain(slow, 2, r.leaveAnal);
+				}
+				if (bits & kTickExpelOral) {
+					Drain(slow, 3, r.leaveOral);
+				}
+			}
+
+			Pools fast = start;  // what the scripts do with the plan
+			DigestSteps(fast, r.leaveOral, r.digestRatio, sum.digestAt, r.poolMax, sum.digestSteps);
+			if (sum.vag > 0.0f) {
+				Drain(fast, 1, sum.vag);
+			}
+			if (sum.anal > 0.0f) {
+				Drain(fast, 2, sum.anal);
+			}
+			if (sum.oral > 0.0f) {
+				Drain(fast, 3, sum.oral);
+			}
+			// a belly that was nearly full backs a little of the digestion up
+			const float slack = start.shown + start.oral > r.poolMax ? 1.0f : 0.11f;
+			if (sum.hours != waited || !Near(fast.vag, slow.vag, slack) || !Near(fast.anal, slow.anal, slack) || !Near(fast.oral, slow.oral, slack)) {
+				wrong = "case " + std::to_string(i) + ": " + std::to_string(fast.vag) + "/" + std::to_string(fast.anal) + "/" + std::to_string(fast.oral) + " and " +
+				        std::to_string(slow.vag) + "/" + std::to_string(slow.anal) + "/" + std::to_string(slow.oral);
+			}
+		}
+		Check(wrong.empty(), "5000 random waits end where the same hours end one at a time", wrong);
+
+		// when her time starts to count
+		Pools fresh;
+		Fill(fresh, kVaginal, 1.0f, kVaginal, 3.0f, 6.0f, 2.0f);
+		Check(fresh.checked == 0.0f, "a blocked fill starts nothing", "");
+		Fill(fresh, kVaginal, 1.0f, 0, 4.0f, 6.0f, 2.0f);
+		Check(fresh.checked == 4.0f, "her time counts from the first fill", "");
+		Fill(fresh, kAnal, 1.0f, 0, 5.0f, 6.0f, 2.0f);
+		Check(fresh.checked == 4.0f, "a second fill does not move that", "");
+		Drain(fresh, 1, 5.0f);
+		Drain(fresh, 2, 5.0f);
+		Fill(fresh, kOral, 1.0f, 0, 9.0f, 6.0f, 2.0f);
+		Check(fresh.checked == 9.0f, "after she was empty it starts again", "");
+		fresh.checked = 0.0f;  // from a save that did not have it
+		Fill(fresh, kVaginal, 1.0f, 0, 10.0f, 6.0f, 2.0f);
+		Check(fresh.checked == 10.0f, "and in one taken over from an older save", "");
+
+		PoolStore store;
+		store.Change(7, [](Pools& q) { q.vag = 1.0f; q.checked = 10.0f; });
+		const auto seq = store.Seq(7);
+		store.SkipHour(7, 10.0f + 1.0f / 24.0f);
+		Check(Near(store.Get(7).checked, 10.0f + 1.0f / 24.0f, 0.0001f), "a check that could not run costs its hour", "");
+		store.SkipHour(7, 11.0f);
+		Check(Near(store.Get(7).checked, 10.0f + 2.0f / 24.0f, 0.0001f), "but not the journey before it", "");
+		store.MarkChecked(7, 11.0f);
+		store.SkipHour(7, 11.01f);
+		Check(store.Get(7).checked == 11.01f && store.Seq(7) == seq, "and never runs ahead; her pools count as unchanged", "");
+		store.MarkChecked(8, 11.0f);
+		store.SkipHour(8, 11.0f);
+		Check(!store.Has(8) && !store.Knows(8), "somebody the store does not know stays unknown", "");
+
+		std::vector<std::uint8_t> now;
+		store.Save(now);
+		PoolStore loaded;
+		Check(loaded.Load(now, nullptr) && loaded.Get(7).checked == 11.01f, "the time of the last check is saved", "");
+		// version 1: one actor of eight values, one emptied
+		std::vector<std::uint8_t> old;
+		const auto                put = [&](const auto& a_value) {
+			const auto* bytes = reinterpret_cast<const std::uint8_t*>(&a_value);
+			old.insert(old.end(), bytes, bytes + sizeof(a_value));
+		};
+		put(std::uint32_t{ 1 });
+		put(std::uint32_t{ 0x14 });
+		for (const float value : { 4.0f, 1.0f, 0.5f, 5.0f, 0.59f, 0.58f, 0.57f, 0.25f }) {
+			put(value);
+		}
+		put(std::uint32_t{ 1 });
+		put(std::uint32_t{ 0x99 });
+		const bool  read = loaded.Load(old, nullptr, 1);
+		const Pools before = loaded.Get(0x14);
+		Check(read && before.vag == 4.0f && before.lastOral == 0.57f && before.overflow == 0.25f && before.checked == 0.0f && loaded.Emptied() == (std::vector<ActorId>{ 0x99 }),
+			"a save from the build before still loads, with no time to make up for", "");
 	}
 
 	void Store(const CheckFn& Check)
@@ -974,6 +1172,7 @@ void EngineTests(const CheckFn& a_check)
 {
 	PoolMath(a_check);
 	Tick(a_check);
+	Hours(a_check);
 	Store(a_check);
 	Queue(a_check);
 	QueueInvariants(a_check);

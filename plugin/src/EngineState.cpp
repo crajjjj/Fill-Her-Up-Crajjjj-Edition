@@ -9,7 +9,6 @@ namespace EngineState
 		constexpr std::uint32_t kPluginId = 'FHUE';
 		constexpr std::uint32_t kPoolRecord = 'POOL';
 		constexpr std::uint32_t kJobRecord = 'JOBS';
-		constexpr std::uint32_t kPoolVersion = 1;
 		constexpr std::uint32_t kJobVersion = 1;
 
 		std::mutex      g_lock;
@@ -37,7 +36,7 @@ namespace EngineState
 					actorCount = g_pools.Size();
 					jobCount = g_jobs.Size();
 				}
-				Write(a_intfc, kPoolRecord, kPoolVersion, pools);
+				Write(a_intfc, kPoolRecord, Core::PoolStore::kVersion, pools);
 				Write(a_intfc, kJobRecord, kJobVersion, jobs);
 				logger::info("saved: {} actors, {} jobs", actorCount, jobCount);
 			} catch (...) {
@@ -62,8 +61,8 @@ namespace EngineState
 						continue;
 					}
 					const std::scoped_lock lock{ g_lock };
-					if (type == kPoolRecord && version == kPoolVersion) {
-						if (g_pools.Load(bytes, resolve)) {
+					if (type == kPoolRecord && version >= 1 && version <= Core::PoolStore::kVersion) {
+						if (g_pools.Load(bytes, resolve, version)) {
 							logger::info("loaded: {} actors", g_pools.Size());
 						} else {
 							logger::error("co-save: the pool record is damaged, the pools are taken from their StorageUtil copy again");

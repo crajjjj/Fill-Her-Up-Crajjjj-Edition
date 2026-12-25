@@ -40,6 +40,7 @@ namespace Core
 		float lastAnal = 0.0f;
 		float lastOral = 0.0f;
 		float overflow = 0.0f;  // oral cum the mouth could not hold, moved on at scene end
+		float checked = 0.0f;   // game days up to which the hourly plan has counted, 0 = not yet
 
 		[[nodiscard]] bool Empty() const
 		{
@@ -93,6 +94,8 @@ namespace Core
 	// moves on to the anal pool as far as it has room below the pool size (the
 	// rest backs up), the remainder is absorbed.
 	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax);
+	// a_steps of them in a row, the results added up
+	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps);
 
 	// How much hole a_hole (1, 2, 3) takes to reach a_target; a_target <= 0 = as far
 	// as the belly goes without bursting. <= 0: it is there already.
@@ -121,18 +124,44 @@ namespace Core
 		bool  digest = false;      // swallowed cum is digested, not thrown up
 		float poolMax = 1.0f;
 		float oralMax = 1.0f;
+
+		// PlanHours only
+		bool  skippedHours = false;  // hours no check ran in count too
+		float leaveVag = 0.0f;       // what one hour takes out of each hole
+		float leaveAnal = 0.0f;
+		float leaveOral = 0.0f;      // the digestion rate too
+		float digestRatio = 0.0f;
 	};
 
 	// What happens to one actor this hour. a_plugged: 0 none, 1 vaginal, 2 anal,
 	// 3 both. a_roll answers 0..99.
 	int PlanTick(const Pools& a_pools, int a_plugged, float a_now, const TickRules& a_rules, const std::function<int()>& a_roll);
 
+	constexpr int kMaxSkippedHours = 24 * 31;
+
+	struct HourPlan
+	{
+		int   bits = 0;         // everything PlanTick said in those hours
+		int   hours = 1;        // how many were counted
+		float vag = 0.0f;       // what they take out of each hole, all together
+		float anal = 0.0f;
+		float oral = 0.0f;
+		int   digestSteps = 0;
+		float digestAt = 0.0f;  // game days of the first step
+	};
+
+	// The game sends one update for a wait, a sleep or a journey, however long it was, and
+	// none for an actor who is not there. With skippedHours every hour since her last check
+	// is played through on a copy, each with its own time and dice, and the plan is the sum;
+	// without it this is one PlanTick. The caller marks her as checked (PoolStore).
+	HourPlan PlanHours(const Pools& a_pools, int a_plugged, float a_now, const TickRules& a_rules, const std::function<int()>& a_roll);
+
 	// ---- every actor's pools --------------------------------------------------------
 
 	// Maps a form ID read from a save to the one it has now, 0 = the form is gone
 	using Resolver = std::function<ActorId(ActorId)>;
 
-	// A save from before 1.1.0 has the pools in StorageUtil only; from then on
+	// A save from before 3.0.0 has the pools in StorageUtil only; from then on
 	// StorageUtil holds a copy of what is in here, for other mods to read. One rule
 	// tells the two apart: for an actor the store knows, the store is right; for one
 	// it does not know, StorageUtil is, and Import takes her over. That is why an
@@ -169,6 +198,12 @@ namespace Core
 		// already, or there is nothing to take.
 		bool Import(ActorId a_actor, const Pools& a_pools);
 
+		// The hourly plan has counted up to a_now. She is not written to: Seq stays.
+		void MarkChecked(ActorId a_actor, float a_now);
+		// Her check could not run (combat, a scene): that hour is lost, as it always was,
+		// but not the hours of a wait or a journey before it.
+		void SkipHour(ActorId a_actor, float a_now);
+
 		// She holds nothing from here on, whatever StorageUtil still says
 		void Reset(ActorId a_actor);
 
@@ -185,9 +220,13 @@ namespace Core
 		// ends, whatever changes in between.
 		[[nodiscard]] ActorId NextFilled(ActorId a_after, const std::function<bool(ActorId)>& a_pick) const;
 
+		// 2: Pools::checked. A record of version 1 loads with none, so nobody is charged
+		// for the time before the first check.
+		static constexpr std::uint32_t kVersion = 2;
+
 		void Save(std::vector<std::uint8_t>& a_out) const;
 		// Replaces what the store holds. False: the bytes are not a pool record.
-		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve);
+		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint32_t a_version = kVersion);
 
 	private:
 		struct Entry

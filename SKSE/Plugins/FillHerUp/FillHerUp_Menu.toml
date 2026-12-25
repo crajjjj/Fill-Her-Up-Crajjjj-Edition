@@ -257,6 +257,13 @@ control = "percent"
 tip = "The rest is absorbed."
 
 [[setting]]
+key = "deflation.skipped_hours"
+group = "Over time"
+label = "Count hours you wait, sleep or travel"
+control = "flag"
+tip = "Every hour that goes by takes its share, also for somebody you left behind: it leaves them when you are back. Off: a wait counts as one hour, however long it was."
+
+[[setting]]
 key = "deflation.removal_vaginal"
 group = "Amount leaving per pass"
 label = "Vaginal"

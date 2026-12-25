@@ -40,6 +40,8 @@ bool property SexlabMoanSound auto hidden
 
 int property minInflationTime Auto hidden
 int property minInflationTimeDefault = 12 autoreadonly hidden
+bool Property countSkippedHours = true auto hidden ; waiting, sleeping and travelling count hour by hour
+bool Property countSkippedHoursDefault = true autoreadonly hidden
 
 float Property OralmaxInflation auto hidden
 float Property OralmaxInflationDefault = 2.0 autoreadonly hidden
@@ -193,7 +195,7 @@ Keyword property ActorTypeNPC Auto
 Bool IsConfigOpened = false
 
 ; =====================================================================================
-; 1.1.0: the settings live in SKSE\Plugins\FillHerUp\FillHerUp.toml, owned by
+; 3.0.0: the settings live in SKSE\Plugins\FillHerUp\FillHerUp.toml, owned by
 ; FillHerUp.dll, and are changed in SKSE Menu Framework > Fill Her Up (or by hand in
 ; the file). The properties above are only this save's copy of them, which the other
 ; scripts and other mods keep reading: SyncFromNative fills them on every game load
@@ -203,7 +205,7 @@ Bool IsConfigOpened = false
 
 bool syncing = false
 bool syncAgain = false
-bool migratePending = false ; a save from before 1.1.0 still has to hand its settings over
+bool migratePending = false ; a save from before 3.0.0 still has to hand its settings over
 
 int resetOID
 int resetquestOID
@@ -289,6 +291,7 @@ EndFunction
 
 Function SetDefaults()
 	minInflationTime = minInflationTimeDefault
+	countSkippedHours = countSkippedHoursDefault
 	maxInflation = maxInflationDefault
 	OralmaxInflation = OralmaxInflationDefault
 	silentLeakSeconds = silentLeakSecondsDefault
@@ -435,6 +438,7 @@ Function ReadSettings()
 	sr_OnEventAbsorbSperm.SetValueInt(FHUNative.GetInt("deflation.absorb", 0))
 	sr_OnEventAbsorbSpermOral.SetValueInt(FHUNative.GetInt("deflation.digest", 0))
 	digestionRatio = FHUNative.GetInt("deflation.digestion_ratio", 50) / 100.0
+	countSkippedHours = FHUNative.GetBool("deflation.skipped_hours", true)
 	SpermRemovalAmountVag = FHUNative.GetFloat("deflation.removal_vaginal", SpermRemovalAmountVagDefault)
 	SpermRemovalAmountAnal = FHUNative.GetFloat("deflation.removal_anal", SpermRemovalAmountAnalDefault)
 	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
@@ -536,7 +540,7 @@ Function ReadSettings()
 EndFunction
 
 ; Write this save's settings to FillHerUp.toml: the hand-over of a save from before
-; 1.1.0, and the import of an old UserSettings.json.
+; 3.0.0, and the import of an old UserSettings.json.
 Function PushToNative()
 	FHUNative.SetBool("general.enabled", enabled)
 	FHUNative.SetBool("general.female", femaleEnabled)
@@ -621,7 +625,7 @@ Function PushRaceAmounts()
 	endWhile
 EndFunction
 
-; A save from before 1.1.0 hands its settings to FillHerUp.toml, once, and only while
+; A save from before 3.0.0 hands its settings to FillHerUp.toml, once, and only while
 ; nobody has changed a setting there yet: the file is shared by every save, so a save
 ; that comes later takes the file's settings over instead.
 Function MigrateToNative()
@@ -630,12 +634,12 @@ Function MigrateToNative()
 	EndIf
 	migratePending = false
 	If !FHUNative.IsPristine()
-		inflater.log("1.1.0: FillHerUp.toml already holds changed settings, this save takes them over")
+		inflater.log("3.0.0: FillHerUp.toml already holds changed settings, this save takes them over")
 		return
 	EndIf
 	PushToNative()
 	PushRaceAmounts()
-	inflater.log("1.1.0: this save's settings and race amounts were written to FillHerUp.toml")
+	inflater.log("3.0.0: this save's settings and race amounts were written to FillHerUp.toml")
 	Debug.Notification("Fill Her Up: your settings moved to the SKSE menu")
 EndFunction
 
@@ -716,9 +720,10 @@ Event OnVersionUpdate(int a_version)
 	EndIf
 	If (a_version >= 10100 && CurrentVersion < 10100)
 		Debug.Trace(self + ": Updating script to version 10100")
-		; 1.1.0: the settings moved from the save to FillHerUp.toml. A save of this
-		; fork hands its own over, once. OnGameReload does it: the hand-over calls
-		; other scripts, which this event must not.
+		; 3.0.0 (10100 was its number while it was made): the settings moved from the
+		; save to FillHerUp.toml. A save of this fork hands its own over, once.
+		; OnGameReload does it: the hand-over calls other scripts, which this event
+		; must not.
 		If CurrentVersion >= 204
 			migratePending = true
 		EndIf

@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 10100
+	return 30000
 EndFunction
 
 String Function GetVersionString() Global
-	return "1.1.0"
+	return "3.0.0"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -150,19 +150,28 @@ float[] Function Drain(Actor akActor, int aiHole, float afAmount) Global Native
 ; [0] what was waiting  [1] what moved  [2] anal  [3] vaginal
 float[] Function ResolveOverflow(Actor akActor, float afNow, float afPoolMax) Global Native
 
-; One digestion step: afRate of the oral pool, afRatio (0..1) of it on into the anal pool.
+; aiSteps digestion steps: each takes afRate of the oral pool, afRatio (0..1) of it on into
+; the anal pool.
 ; [0] 1 = there was something to digest  [1] into the anal pool  [2] out of the oral pool
 ; [3] anal  [4] oral
-float[] Function Digest(Actor akActor, float afRate, float afRatio, float afNow, float afPoolMax) Global Native
+float[] Function Digest(Actor akActor, float afRate, float afRatio, float afNow, float afPoolMax, int aiSteps) Global Native
 
 ; How much hole 1 / 2 / 3 takes to reach afTarget (<= 0: as full as it goes without
 ; bursting). <= 0 = it is there already.
 float Function FillGap(Actor akActor, int aiHole, float afTarget, float afPoolMax, float afOralMax) Global Native
 
-; What happens to one actor this hour. aiPlugged: 0 none, 1 vaginal, 2 anal, 3 both.
-; aiMode: 1 = nothing is expelled on its own, + 2 = cum is absorbed instead,
-; + 4 = swallowed cum is digested. Returns the bits below.
-int Function PlanTick(Actor akActor, int aiPlugged, float afNow, float afMinHours, int aiMode, float afPoolMax, float afOralMax) Global Native
+; What happens to one actor this hour, and in the hours since her last check that no check
+; ran in (a wait, a sleep, a journey, or she was not here). Counts her as checked.
+; aiPlugged: 0 none, 1 vaginal, 2 anal, 3 both. aiMode: 1 = nothing is expelled on its own,
+; + 2 = cum is absorbed instead, + 4 = swallowed cum is digested, + 8 = the hours without a
+; check count too. afLeave*: what one hour takes out of each hole.
+; [0] the bits below  [1] hours counted  [2] vaginal, [3] anal, [4] oral amount that leaves
+; [5] digestion steps  [6] game day of the first of them
+float[] Function PlanHours(Actor akActor, int aiPlugged, float afNow, float afMinHours, int aiMode, float afPoolMax, float afOralMax, float afLeaveVag, float afLeaveAnal, float afLeaveOral, float afDigestRatio) Global Native
+
+; Her check could not run: the hour is lost, a wait before it is not. None = everyone, and
+; all their time up to now: leaking is paused.
+Function SkipHours(Actor akActor, float afNow) Global Native
 
 int Function TICK_FERTILITY() Global
 	return 1

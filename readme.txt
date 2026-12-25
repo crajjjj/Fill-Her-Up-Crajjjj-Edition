@@ -1,6 +1,8 @@
-V1.1.0 (crajjj edition)
+V3.0.0 (crajjj edition)
 - Hard dependencies: SLIF NG (shapes the belly) and AudioUtil (plays the moans)
 - The old SL Inflation Framework is no longer supported: SLIF NG replaces it
+- Hours spent waiting, sleeping or travelling count: cum leaves, is absorbed or digested
+  for each of them (SKSE Menu: Expelling, "Count hours you wait, sleep or travel")
 
 V1.96.2 & 2.0.3.2
 - Hard Dependency: MfgFix NG

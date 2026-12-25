@@ -5,7 +5,7 @@ Scriptname sr_inflateThread extends ReferenceAlias
  The numbers are the DLL's: every pool change is one native call, copied afterwards to
  the StorageUtil keys other mods read (sr_inflateQuest.Mirror).
 
- Until 1.1.0 this script also was the queue. The functions and variables of that time
+ Until 3.0.0 this script also was the queue. The functions and variables of that time
  are still here, because a stack saved by an older version resolves them by name when it
  resumes: they only hand what they find over to the DLL.}
 
@@ -58,7 +58,7 @@ int waits = 0 ; tries so far for an actor the manual push holds, one per WAIT_TI
 int fillHole = 0 ; an InflateTo job: fill this hole up to fillTarget; 0 = a plain amount
 float fillTarget = -1.0
 int jobMask = 0
-int jobId = 0 ; the DLL's id of the job this executor is on; 0 = none, or a job from before 1.1.0
+int jobId = 0 ; the DLL's id of the job this executor is on; 0 = none, or a job from before 3.0.0
 
 float Property WAIT_TICK = 1.0 autoreadonly hidden
 ; After this many tries the holder may be a dead stack: have the quest check the executors,
@@ -97,7 +97,7 @@ Event OnUpdate()
 		if jobId > 0
 			TryStart() ; a job just taken, or one whose actor the manual push held: try again
 		elseif reserved
-			AdoptLegacy() ; a job set up by a version before 1.1.0
+			AdoptLegacy() ; a job set up by a version before 3.0.0
 		else
 			TakeNext()
 		endif
@@ -285,7 +285,7 @@ Function DropJob(Actor t)
 	ResetThread()
 EndFunction
 
-; The end of every job, also of one from before 1.1.0. Frees the executor here first and
+; The end of every job, also of one from before 3.0.0. Frees the executor here first and
 ; tells the DLL last, which then frees the actor and hands out whatever waited for either.
 Function ResetThread()
 	UnregisterForUpdate()
@@ -298,12 +298,12 @@ Function ResetThread()
 	endif
 	clear()
 	if reserved && jobId <= 0
-		inflater.ReleaseActor(slot) ; the quest's own list, from before 1.1.0
+		inflater.ReleaseActor(slot) ; the quest's own list, from before 3.0.0
 	endif
 	int id = jobId
 	int index = slot
 	; All in one go, with no call in between: until here the executor still counts as
-	; busy, so neither a wake nor a start from before 1.1.0 gets into a half-cleared one
+	; busy, so neither a wake nor a start from before 3.0.0 gets into a half-cleared one
 	ClearJob()
 	if legacy
 		inflater.ImportActor(legacy)
@@ -875,9 +875,9 @@ Function ReleaseDead()
 EndFunction
 
 ; ---------------------------------------------------------------------------------
-; From before 1.1.0
+; From before 3.0.0
 ; The quest used to pick a slot per job (Reserve, SetWait, SetUp) and start all of them
-; with one broadcast. Nothing in 1.1.0 calls these any more. They are reached by a save
+; with one broadcast. Nothing in 3.0.0 calls these any more. They are reached by a save
 ; made by an older version: a stack that resumes in the middle of queueing, a slot whose
 ; job was waiting for its start or for its actor, a mod event registered back then.
 ; Whatever they find goes to the DLL's queue (AdoptLegacy).
@@ -1018,7 +1018,7 @@ Function AdoptLegacy()
 	endif
 
 	if !inflater.EngineReady()
-		inflater.warn("A job from before 1.1.0 was dropped: FillHerUp.dll is not loaded.")
+		inflater.warn("A job from before 3.0.0 was dropped: FillHerUp.dll is not loaded.")
 		return
 	endif
 	if drop
@@ -1026,7 +1026,7 @@ Function AdoptLegacy()
 			inflater.SendDroppedCallback(t, callback, kind == 0)
 		endif
 	else
-		inflater.log("A job from before 1.1.0 goes into the queue.")
+		inflater.log("A job from before 3.0.0 goes into the queue.")
 		FHUNative.Enqueue(t, kind, mask, amount, time, callback, anim, wait, hole, target, true)
 	endif
 	inflater.Dispatch()

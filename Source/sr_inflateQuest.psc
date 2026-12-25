@@ -1129,7 +1129,7 @@ Return CreatureCumAmount
 EndFunction
 
 ; ---- race amounts ----------------------------------------------------------------
-; How much one orgasm of a partner adds, before cumMult. Since 1.1.0 the amounts are
+; How much one orgasm of a partner adds, before cumMult. Since 3.0.0 the amounts are
 ; in FillHerUp.toml ([races] by editor ID, [creatures] by SexLab race key) and no race
 ; has to be registered; the amounts stored on the race forms are only read when
 ; FillHerUp.dll is missing.
@@ -2206,7 +2206,7 @@ Function StartEngine()
 	Dispatch()
 EndFunction
 
-; A save from before 1.1.0 has the pools in StorageUtil only. Each actor is taken over the
+; A save from before 3.0.0 has the pools in StorageUtil only. Each actor is taken over the
 ; first time anything looks at her, so on the first load nobody has to be in memory, or done
 ; with a job of the older version. True: the DLL's numbers are hers. False: StorageUtil's
 ; are, because an older version's job or push still holds her (inflaterAnimatingFaction) and
@@ -2447,7 +2447,7 @@ int Function EnqueueJob(Actor a, int kind, int poolmask, float amount, float tim
 	return id
 EndFunction
 
-; TakeThread, ClaimActor and ReleaseActor were the queue before 1.1.0. Nothing calls
+; TakeThread, ClaimActor and ReleaseActor were the queue before 3.0.0. Nothing calls
 ; them now; a stack saved by an older version in the middle of queueing still does, and
 ; the slot it fills hands its job to the DLL (sr_inflateThread.AdoptLegacy).
 int Function TakeThread(Actor a)
@@ -2486,7 +2486,7 @@ Function InflateQueued()
 	If EngineReady()
 		FHUNative.StartQueued(0)
 	EndIf
-	; the start broadcast of the versions before 1.1.0, still sent for whoever listens
+	; the start broadcast of the versions before 3.0.0, still sent for whoever listens
 	int eid = ModEvent.Create(START_INFLATION)
 	ModEvent.Send(eid)
 	Dispatch()
@@ -2685,13 +2685,18 @@ State MonitoringInflation
 	EndEvent
 
 	; Once a game hour, for everyone in the list who is here and not busy: the DLL plans
-	; what leaves her (FHUNative.PlanTick: the minimum time, one belly hole per hour, the
+	; what leaves her (FHUNative.PlanHours: the minimum time, one belly hole per hour, the
 	; chance that grows with the fill, plugs, absorbing, digestion), and this queues it.
+	; The game sends this once for a wait, a sleep or a journey: the plan covers all of its
+	; hours then, and what they took leaves her in one go.
 	Event OnUpdateGameTime()
 		bool anyone = RelistActors()
 		int n = FormListCount(self, INFLATED_ACTORS)
 		if n > 0
 			If dhlpSuspend ; another mod requested a suspend - defer auto-deflation
+				If EngineReady()
+					FHUNative.SkipHours(None, GameDaysPassed.GetValue()) ; not made up for later
+				EndIf
 				RegisterForSingleUpdateGameTime(0.5)
 				return
 			EndIf
@@ -2715,11 +2720,16 @@ State MonitoringInflation
 			If sr_OnEventAbsorbSpermOral.getvalue() == 1
 				mode += 4
 			EndIf
+			If config.countSkippedHours
+				mode += 8
+			EndIf
 			bool expelQueued
 			bool absorbQueued
+			bool several
 			Actor a
 			int plugged
 			int plan
+			float[] hours
 			float defTime
 			While n > 0
 				n -= 1
@@ -2730,10 +2740,19 @@ State MonitoringInflation
 						sr_plugged.setValueInt(plugged)
 					EndIf
 					plan = 0
-					If TakeOver(a) ; not while a job from before 1.1.0 still has her
-						plan = FHUNative.PlanTick(a, plugged, now, config.minInflationTime, mode, GetPoolSize(a), GetOralPoolSize(a))
+					If TakeOver(a) ; not while a job from before 3.0.0 still has her
+						hours = FHUNative.PlanHours(a, plugged, now, config.minInflationTime, mode, GetPoolSize(a), GetOralPoolSize(a), config.SpermRemovalAmountVag, config.SpermRemovalAmountAnal, config.SpermRemovalAmountOral, config.digestionRatio)
+						If hours && hours.length >= 7
+							plan = hours[0] as int
+							; more than one job can come out of several hours, and one that may
+							; not wait is dropped while another is on her
+							several = hours[1] > 1.0
+						EndIf
 					EndIf
 					log("Hourly plan for " + a.GetLeveledActorBase().GetName() + ": " + plan)
+					If plan != 0 && several
+						log("	" + (hours[1] as int) + " hours went by: vaginal -" + hours[2] + ", anal -" + hours[3] + ", oral -" + hours[4] + ", digestion steps " + (hours[5] as int))
+					EndIf
 
 					If Math.LogicalAnd(plan, FHUNative.TICK_FERTILITY()) != 0
 						if sr_OnEventSpermNPC.getvalue() == 1 && !(a == player)
@@ -2756,7 +2775,7 @@ State MonitoringInflation
 					; middle of the ramp one of the jobs below starts
 					If Math.LogicalAnd(plan, FHUNative.TICK_DIGEST_ORAL()) != 0
 						; "Digest Sperm" on - swallowed cum digests and transits to the anal pool over time
-						DigestOral(a)
+						DigestSteps(a, hours[5] as int, hours[6])
 					EndIf
 
 					; a job that is not queued here (the queue is full, which takes hundreds
@@ -2764,27 +2783,27 @@ State MonitoringInflation
 					expelQueued = false
 					absorbQueued = false
 					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_VAG()) != 0
-						If QueueActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
+						If QueueJob(a, false, VAGINAL, hours[2], defTime, "", 0, several, 0, -1.0) >= 0
 							expelQueued = true
 						EndIf
 					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_VAG()) != 0
-						If QueueAbsorbActor(a, false, VAGINAL, Config.SpermRemovalAmountvag, defTime) >= 0
+						If EnqueueJob(a, 2, VAGINAL, hours[2], defTime, "", 0, several, 0, -1.0) >= 0
 							absorbQueued = true
 						EndIf
 					EndIf
 
 					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ANAL()) != 0
-						If QueueActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
+						If QueueJob(a, false, ANAL, hours[3], defTime, "", 0, several, 0, -1.0) >= 0
 							expelQueued = true
 						EndIf
 					ElseIf Math.LogicalAnd(plan, FHUNative.TICK_ABSORB_ANAL()) != 0
-						If QueueAbsorbActor(a, false, ANAL, Config.SpermRemovalAmountanal, defTime) >= 0
+						If EnqueueJob(a, 2, ANAL, hours[3], defTime, "", 0, several, 0, -1.0) >= 0
 							absorbQueued = true
 						EndIf
 					EndIf
 
 					If Math.LogicalAnd(plan, FHUNative.TICK_EXPEL_ORAL()) != 0
-						If QueueActor(a, false, ORAL, Config.SpermRemovalAmountoral, defTime) >= 0
+						If QueueJob(a, false, ORAL, hours[4], defTime, "", 0, several, 0, -1.0) >= 0
 							expelQueued = true
 						EndIf
 					EndIf
@@ -2807,6 +2826,9 @@ State MonitoringInflation
 				;	FormListRemove(self, INFLATED_ACTORS, FormListGet(self, INFLATED_ACTORS, n), true)
 				Else
 					log("QueueActor blocked for " + a.GetLeveledActorBase().GetName())
+					If a.Is3DLoaded()
+						FHUNative.SkipHours(a, now) ; busy; one who is only not here catches up later
+					EndIf
 				EndIf
 			EndWhile
 
@@ -3515,11 +3537,17 @@ EndFunction
 ; (The anal timer is only started if it isn't running: digestion ticks every hour, and
 ; starting it again each time would starve auto-deflation.)
 Function DigestOral(Actor a)
+	DigestSteps(a, 1, GameDaysPassed.GetValue())
+EndFunction
+
+; Several hours of it at once. at: the game day of the first, which starts the anal timer
+; if it was not running
+Function DigestSteps(Actor a, int steps, float at)
 	If !a || !UseNative() || !TakeOver(a)
 		return
 	EndIf
-	; one step in the DLL, at the same rate as the normal oral drain
-	float[] r = FHUNative.Digest(a, config.SpermRemovalAmountOral, config.digestionRatio, GameDaysPassed.GetValue(), GetPoolSize(a))
+	; in the DLL, at the same rate as the normal oral drain
+	float[] r = FHUNative.Digest(a, config.SpermRemovalAmountOral, config.digestionRatio, at, GetPoolSize(a), steps)
 	If !r || r.length < 5 || r[0] <= 0.0
 		return ; nothing swallowed
 	EndIf
@@ -3847,7 +3875,7 @@ Function error(String msg)
 EndFunction
 
 ; ---- the belly --------------------------------------------------------------------
-; SLIF NG shapes it (required since 1.1.0). FHU sends ONE value on the slif_belly key,
+; SLIF NG shapes it (required since 3.0.0). FHU sends ONE value on the slif_belly key,
 ; once per change: the engine ramps it there by itself, off the VM, and turns it into the
 ; sliders of that actor's body. It also keeps the value of an actor who is not here and
 ; applies it when she comes back.

@@ -73,6 +73,9 @@ namespace Core
 				result.changed = true;
 			}
 		}
+		if (result.changed && (!result.before.HasCum() || a_pools.checked <= 0.0f)) {
+			a_pools.checked = a_now;  // there was nothing to leave her before
+		}
 
 		result.target = std::min(a_pools.vag + a_pools.anal, cap);
 		result.bursting = result.changed && (result.target + a_pools.oral) > a_poolMax;
@@ -158,6 +161,21 @@ namespace Core
 			result.removed = removed;
 		}
 		return result;
+	}
+
+	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps)
+	{
+		DigestResult sum;
+		for (int step = 0; step < a_steps; ++step) {
+			const auto one = Digest(a_pools, a_rate, a_ratio, a_now, a_poolMax);
+			sum.done = sum.done || one.done;
+			sum.toAnal += one.toAnal;
+			sum.removed += one.removed;
+			if (one.removed <= 0.0f) {
+				break;  // the mouth is empty, or the belly is full
+			}
+		}
+		return sum;
 	}
 
 	float FillGap(const Pools& a_pools, int a_hole, float a_target, float a_poolMax, float a_oralMax)
@@ -271,6 +289,45 @@ namespace Core
 		return plan;
 	}
 
+	HourPlan PlanHours(const Pools& a_pools, int a_plugged, float a_now, const TickRules& a_rules, const std::function<int()>& a_roll)
+	{
+		HourPlan plan;
+		if (a_rules.skippedHours && a_pools.checked > 0.0f && a_now > a_pools.checked) {
+			// whole hours, with 3 game minutes of slack: an update is never exactly on time
+			const float passed = (a_now - a_pools.checked) * 24.0f + 0.05f;
+			plan.hours = std::max(static_cast<int>(std::min(passed, static_cast<float>(kMaxSkippedHours))), 1);
+		}
+		Pools      left = a_pools;
+		// what really left: an hour that finds less than its share must not take the rest
+		// of it from what digestion brings in later
+		const auto take = [&](int a_hole, const float& a_pool, float a_share, float& a_sum) {
+			const float held = a_pool;
+			Drain(left, a_hole, a_share);
+			a_sum += held - a_pool;
+		};
+		for (int back = plan.hours - 1; back >= 0 && left.HasCum(); --back) {
+			const float hour = a_now - static_cast<float>(back) / 24.0f;
+			const int   bits = PlanTick(left, a_plugged, hour, a_rules, a_roll);
+			plan.bits |= bits;
+			if (bits & kTickDigestOral) {
+				if (plan.digestSteps++ == 0) {
+					plan.digestAt = hour;
+				}
+				Digest(left, a_rules.leaveOral, a_rules.digestRatio, hour, a_rules.poolMax);
+			}
+			if (bits & (kTickExpelVag | kTickAbsorbVag)) {
+				take(1, left.vag, a_rules.leaveVag, plan.vag);
+			}
+			if (bits & (kTickExpelAnal | kTickAbsorbAnal)) {
+				take(2, left.anal, a_rules.leaveAnal, plan.anal);
+			}
+			if (bits & kTickExpelOral) {
+				take(3, left.oral, a_rules.leaveOral, plan.oral);
+			}
+		}
+		return plan;
+	}
+
 	// ---- bytes ----------------------------------------------------------------------
 
 	namespace
@@ -379,6 +436,23 @@ namespace Core
 		return true;
 	}
 
+	void PoolStore::MarkChecked(ActorId a_actor, float a_now)
+	{
+		const auto it = m_entries.find(a_actor);
+		if (it != m_entries.end()) {
+			it->second.pools.checked = a_now;
+		}
+	}
+
+	void PoolStore::SkipHour(ActorId a_actor, float a_now)
+	{
+		const auto it = m_entries.find(a_actor);
+		if (it != m_entries.end()) {
+			float& checked = it->second.pools.checked;
+			checked = checked > 0.0f ? std::min(checked + 1.0f / 24.0f, a_now) : a_now;
+		}
+	}
+
 	void PoolStore::Reset(ActorId a_actor)
 	{
 		if (a_actor == 0) {
@@ -434,7 +508,7 @@ namespace Core
 		for (const auto actor : Actors()) {
 			const Pools& p = m_entries.at(actor).pools;
 			Put(a_out, actor);
-			for (const float value : { p.vag, p.anal, p.oral, p.shown, p.lastVag, p.lastAnal, p.lastOral, p.overflow }) {
+			for (const float value : { p.vag, p.anal, p.oral, p.shown, p.lastVag, p.lastAnal, p.lastOral, p.overflow, p.checked }) {
 				Put(a_out, value);
 			}
 		}
@@ -444,7 +518,7 @@ namespace Core
 		}
 	}
 
-	bool PoolStore::Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve)
+	bool PoolStore::Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint32_t a_version)
 	{
 		Clear();
 		Reader        in{ a_bytes };
@@ -458,6 +532,9 @@ namespace Core
 			in.Get(saved);
 			for (float* value : { &p.vag, &p.anal, &p.oral, &p.shown, &p.lastVag, &p.lastAnal, &p.lastOral, &p.overflow }) {
 				in.Get(*value);
+			}
+			if (a_version >= 2) {
+				in.Get(p.checked);
 			}
 			if (!in.Ok()) {
 				Clear();

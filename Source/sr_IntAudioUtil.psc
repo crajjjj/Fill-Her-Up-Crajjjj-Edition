@@ -1,6 +1,6 @@
 Scriptname sr_IntAudioUtil Hidden
 {Every moan and expelling recording of Fill Her Up, played by AudioUtil (required since
-1.1.0; sr_inflateQuest.maintenance says so when it is not there).
+3.0.0; sr_inflateQuest.maintenance says so when it is not there).
 All calls pass blockLipSync=true: FHU owns the speaker's face through MFG
 (MouthOpen / EmotionWhenLeakage / ResetMfg), so AudioUtil must not fight the jaw.}
 

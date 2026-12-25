@@ -42,7 +42,7 @@ subs:
       - name: key
         type: String
         required: true
-        help: Dotted key, e.g. belly.morph1
+        help: Dotted key
   - name: seti
     func: SetI
     help: Write a whole-number setting

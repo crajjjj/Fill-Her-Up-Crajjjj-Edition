@@ -1,5 +1,5 @@
 Scriptname FHUTest Hidden
-{Console test harness for the 1.1.0 settings store and engine. The commands are in
+{Console test harness for the 3.0.0 settings store and engine. The commands are in
  SKSE\CustomConsole\FillHerUp.yaml (ConsoleUtil Extended), alias "fhu".}
 
 String Function Status() Global
@@ -94,7 +94,7 @@ String Function Pools() Global
 	String note = ""
 	sr_inflateQuest q = Inflater()
 	If q && !q.TakeOver(a)
-		note = " (a job from before 1.1.0 is still on her: her numbers are in StorageUtil until it ends)"
+		note = " (a job from before 3.0.0 is still on her: her numbers are in StorageUtil until it ends)"
 	EndIf
 	return a.GetLeveledActorBase().GetName() + ": " + FHUNative.DescribePools(a) + note
 EndFunction

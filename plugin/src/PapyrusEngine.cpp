@@ -226,7 +226,7 @@ namespace Papyrus
 			return out;
 		}
 
-		std::vector<float> Digest(Tag*, RE::Actor* a_actor, float a_rate, float a_ratio, float a_now, float a_poolMax)
+		std::vector<float> Digest(Tag*, RE::Actor* a_actor, float a_rate, float a_ratio, float a_now, float a_poolMax, std::int32_t a_steps)
 		{
 			std::vector<float> out(5, 0.0f);
 			if (!a_actor) {
@@ -237,7 +237,8 @@ namespace Papyrus
 					return;
 				}
 				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
-					const auto r = Core::Digest(p, std::max(Clean(a_rate), 0.0f), std::clamp(Clean(a_ratio), 0.0f, 1.0f), Clean(a_now), Clean(a_poolMax));
+					const auto r = Core::DigestSteps(p, std::max(Clean(a_rate), 0.0f), std::clamp(Clean(a_ratio), 0.0f, 1.0f), Clean(a_now), Clean(a_poolMax),
+						std::min(a_steps, Core::kMaxSkippedHours));
 					out = { r.done ? 1.0f : 0.0f, r.toAnal, r.removed, p.anal, p.oral };
 				});
 			});
@@ -249,19 +250,50 @@ namespace Papyrus
 			return Core::FillGap(PoolsOf(a_actor), a_hole, Clean(a_target), Clean(a_poolMax), Clean(a_oralMax));
 		}
 
-		std::int32_t PlanTick(Tag*, RE::Actor* a_actor, std::int32_t a_plugged, float a_now, float a_minHours, std::int32_t a_mode, float a_poolMax, float a_oralMax)
+		std::vector<float> PlanHours(Tag*, RE::Actor* a_actor, std::int32_t a_plugged, float a_now, float a_minHours, std::int32_t a_mode, float a_poolMax, float a_oralMax,
+			float a_leaveVag, float a_leaveAnal, float a_leaveOral, float a_digestRatio)
 		{
+			std::vector<float> out(7, 0.0f);
 			if (!a_actor) {
-				return 0;
+				return out;
 			}
 			Core::TickRules rules;
 			rules.minHours = Clean(a_minHours);
 			rules.noDeflation = (a_mode & 1) != 0;
 			rules.absorb = (a_mode & 2) != 0;
 			rules.digest = (a_mode & 4) != 0;
+			rules.skippedHours = (a_mode & 8) != 0;
 			rules.poolMax = Clean(a_poolMax);
 			rules.oralMax = Clean(a_oralMax);
-			return Core::PlanTick(PoolsOf(a_actor), a_plugged, Clean(a_now), rules, EngineState::Roll);
+			rules.leaveVag = std::max(Clean(a_leaveVag), 0.0f);
+			rules.leaveAnal = std::max(Clean(a_leaveAnal), 0.0f);
+			rules.leaveOral = std::max(Clean(a_leaveOral), 0.0f);
+			rules.digestRatio = std::clamp(Clean(a_digestRatio), 0.0f, 1.0f);
+			const float now = Clean(a_now);
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				if (!a_pools.Has(Id(a_actor))) {
+					return;
+				}
+				const auto plan = Core::PlanHours(a_pools.Get(Id(a_actor)), a_plugged, now, rules, EngineState::Roll);
+				a_pools.MarkChecked(Id(a_actor), now);
+				out = { static_cast<float>(plan.bits), static_cast<float>(plan.hours), plan.vag, plan.anal, plan.oral, static_cast<float>(plan.digestSteps), plan.digestAt };
+			});
+			return out;
+		}
+
+		// No check now. One actor: this hour is lost. Nobody named: everyone, up to now.
+		void SkipHours(Tag*, RE::Actor* a_actor, float a_now)
+		{
+			const float now = Clean(a_now);
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				if (a_actor) {
+					a_pools.SkipHour(Id(a_actor), now);
+					return;
+				}
+				for (const auto actor : a_pools.Actors()) {
+					a_pools.MarkChecked(actor, now);
+				}
+			});
 		}
 
 		// ---- jobs -------------------------------------------------------------------
@@ -482,8 +514,8 @@ namespace Papyrus
 				known = a_pools.Knows(Id(a_actor));
 			});
 			return RE::BSFixedString{ std::format(
-				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, job running: {}{}",
-				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, busy ? "yes" : "no",
+				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, last check {:.2f}, job running: {}{}",
+				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, p.checked, busy ? "yes" : "no",
 				known ? "" : ", never had anything here") };
 		}
 	}
@@ -507,7 +539,8 @@ namespace Papyrus
 		FHU_NATIVE(ResolveOverflow);
 		FHU_NATIVE(Digest);
 		FHU_NATIVE(FillGap);
-		FHU_NATIVE(PlanTick);
+		FHU_NATIVE(PlanHours);
+		FHU_NATIVE(SkipHours);
 		FHU_NATIVE(SetExecutors);
 		FHU_NATIVE(Enqueue);
 		FHU_NATIVE(StartQueued);

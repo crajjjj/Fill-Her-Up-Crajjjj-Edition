@@ -41,6 +41,7 @@ no_auto = 0              # nobody leaks by themselves over time
 absorb = 0               # with no_auto: vaginal and anal cum is absorbed hour by hour
 digest = 0               # swallowed cum moves on into the anal pool over time
 digestion_ratio = 50     # percent of digested cum that reaches the anal pool
+skipped_hours = 1        # hours spent waiting, sleeping or travelling count too (0 = all of them as one)
 removal_vaginal = 0.2    # amount leaving per pass
 removal_anal = 0.6
 removal_oral = 0.4
