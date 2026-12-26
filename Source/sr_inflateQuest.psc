@@ -63,7 +63,7 @@ GlobalVariable Property sr_OnEventAbsorbSpermOral Auto
 GlobalVariable Property sr_SendingSpermDataChance Auto
 GlobalVariable Property sr_SendingSpermDataCriterion Auto
 
-GlobalVariable Property SRSlotMask Auto
+GlobalVariable Property SRSlotMask Auto ; not read since 3.0.3, like the next one
 GlobalVariable Property SRSlotMaskB Auto
 Armor[] wornforms
 
@@ -182,6 +182,16 @@ String Property START_INFLATION = "sr.inflater.start" autoreadonly hidden
 String Property START_ABSORPTION = "sr.inflater.absorb" autoreadonly hidden
 String Property LEAK_UNEQUIP_LIST = "sr.inflater.leak.unequip.list" autoreadonly hidden
 String Property LEAK_UNEQUIP_AT = "sr.inflater.leak.unequip.at" autoreadonly hidden
+; Leaks drawn by Accurate Penetration: the hole one runs from now (1, 2 or 3; 0 = none)
+String Property PPA_LEAK = "sr.inflater.ppa.leak" autoreadonly hidden
+; its volume for one unit of a pool: 0.75, what most races add, is one ejaculation there
+float Property PPA_VOLUME = 3.0 autoreadonly hidden
+float Property PPA_MAX_VOLUME = 5.0 autoreadonly hidden ; the most in one go, a burst included
+float Property PPA_GUSH = 0.3 autoreadonly hidden ; what every leak starts with
+; still undressed for one that runs on after the animation: its hole (1, 2 or 3; 0 = no)
+String Property PPA_BARE = "sr.inflater.ppa.bare" autoreadonly hidden
+float Property PPA_BARE_SECONDS = 60.0 autoreadonly hidden ; and the longest she stays so
+float Property PPA_EMPTY = 0.1 autoreadonly hidden ; a hole with this little in it has run out
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
 String Property IMPREGNATED_AT_ANAL = "sr.inflater.impregnated.anal" autoreadonly hidden
 String Property LARVA_STEP_AT = "sr.inflater.larva.step.at" autoreadonly hidden
@@ -575,6 +585,9 @@ Function maintenance()
 		GoToState(previousState)
 	Else
 		GoToState("")
+	EndIf
+	If FormListCount(self, LEAK_UNEQUIP_LIST) > 0
+		RegisterForSingleUpdate(1.0) ; somebody still has to be dressed
 	EndIf
 	; a fill that landed while this ran could not start the hourly monitor
 	If GetState() == "" && (FormListCount(self, INFLATED_ACTORS) > 0 || RelistActors())
@@ -1477,9 +1490,10 @@ Function EquiprandomTongue(actor akActor, Bool BEquip)
 	endif
 EndFunction
 
-; Marked by its mod as not to be taken off: SexLabNoStrip and its like
+; Not to be taken off: a NoStrip keyword, a Devious Devices device, pubic hair, a slot the
+; user keeps
 bool Function StaysOn(Armor worn)
-	return hasNative && FHUNative.HasKeywordText(worn, "NoStrip")
+	return hasNative && FHUNative.StaysOn(worn, config.stripKeepSlots)
 EndFunction
 
 Function EquipLeak(Actor akActor, Armor leak)
@@ -1497,6 +1511,89 @@ Function EquipLeak(Actor akActor, Armor leak)
 	Utility.Wait(0.2)
 	akActor.equipItem(leak, abSilent=true)
 	FormListAdd(akActor, "sr.inflater.equipped_leak", leak)
+EndFunction
+
+; FHU's own white leak item for a hole
+Function EquipWhiteLeak(Actor akActor, int CumType)
+	if CumType == 1
+		EquipLeak(akActor, sr_VagLeak)
+	elseif CumType == 2
+		EquipLeak(akActor, sr_AnalLeak)
+	elseif CumType == 3
+		EquipLeak(akActor, sr_OralLeak)
+	endif
+EndFunction
+
+; ---- leaks drawn by Accurate Penetration --------------------------------------------
+; With its cum system switched on, cum runs out of the hole and down the skin instead of
+; FHU's leak items and SexLab's cum textures. Where it has no opening to work with (clothes,
+; male bodies) FHU shows its own.
+
+; It has one color for all cum: draugr and spriggan leaks stay FHU's own
+bool Function PPADraws(int spermtype)
+	return config.ppaLeaks && hasNative && spermtype != 2 && spermtype != 5
+EndFunction
+
+; Starts one. False = it draws nothing here. undressing: her clothes are on their way off
+bool Function StartPPALeak(Actor akActor, int CumType, int spermtype, bool undressing = false)
+	If !PPADraws(spermtype)
+		return false
+	EndIf
+	int can = FHUNative.LeakCheck(akActor, CumType)
+	int tries = 0
+	While can == 2 && undressing && tries < 5
+		Utility.Wait(0.2)
+		can = FHUNative.LeakCheck(akActor, CumType)
+		tries += 1
+	EndWhile
+	If can < 3
+		return false
+	EndIf
+	FHUNative.LeakPour(akActor, CumType, PPA_GUSH)
+	; it never says no: with its cum system off the hole just stays empty
+	tries = 0
+	While tries < 5
+		Utility.Wait(0.1)
+		If FHUNative.LeakHeld(akActor, CumType) > 0.0
+			SetIntValue(akActor, PPA_LEAK, CumType)
+			log("Accurate Penetration draws the leak of " + akActor.GetLeveledActorBase().GetName() + " from hole " + CumType)
+			return true
+		EndIf
+		tries += 1
+	EndWhile
+	log("Accurate Penetration took no cum: its cum system is switched off")
+	return false
+EndFunction
+
+; amount leaves the pool now: that much more runs out
+Function PourLeak(Actor akActor, int CumType, float amount)
+	If GetIntValue(akActor, PPA_LEAK) != CumType
+		return
+	EndIf
+	float volume = amount * PPA_VOLUME
+	If sr_Cumvariation.GetValue() == 1 && GetIntValue(akActor, ANIMATING_SPERMTYPE) == 1
+		volume *= 1.5 ; beasts: there is more of it
+	EndIf
+	If volume > PPA_MAX_VOLUME
+		volume = PPA_MAX_VOLUME
+	EndIf
+	FHUNative.LeakPour(akActor, CumType, volume)
+EndFunction
+
+; About a second after a pour. An empty hole then means that Accurate Penetration found no
+; opening after all and dropped the cum: FHU's own item shows the rest of this leak.
+Function CheckLeak(Actor akActor, int CumType)
+	If GetIntValue(akActor, PPA_LEAK) != CumType || FHUNative.LeakHeld(akActor, CumType) > 0.0
+		return
+	EndIf
+	UnsetIntValue(akActor, PPA_LEAK)
+	log("Accurate Penetration found no opening on " + akActor.GetLeveledActorBase().GetName() + " for hole " + CumType)
+	If akActor.Is3DLoaded() && !akActor.IsInCombat() && !isAnimating(akActor)
+		EquipWhiteLeak(akActor, CumType)
+		If GetIntValue(akActor, ANIMATING) == 0
+			ScheduleLeakUnequip(akActor) ; no animation: it stays a while after the drain
+		EndIf
+	EndIf
 EndFunction
 
 Function StartLeakageSoundEffect(Actor akActor, int CumType)
@@ -1547,6 +1644,8 @@ EndFunction
 ; ANIMATING = 0 -> NoAnim + Tongue + Emotion
 ; ANIMATING = 1 -> NoAnim + Tongue + Emotion
 Function StartLeakage(Actor akActor, int CumType, int animate)
+	UnsetIntValue(akActor, PPA_LEAK) ; from a leak that never reached StopLeakage
+	bool ppa = false ; Accurate Penetration draws this leak
 	bool isAnal
 	if Cumtype == 2
 		isAnal = true
@@ -1568,38 +1667,40 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		SetIntValue(akActor, ANIMATING_SPERMTYPE, GetSpermLastActor(akActor, CumType))
 		return
 	EndIf
-	
+
+	int spermtype = GetSpermLastActor(akActor, CumType) ; a roll among all of her partners: once per leak
+	SetIntValue(akActor, ANIMATING_SPERMTYPE, spermtype)
+
 	if animate < 0
 		; silent leak: no idle, no control theater - but still visibly drip.
 		; sweep orphans first (this branch returns before the main sweep below,
 		; and the sweep must precede our own tongue/overlay equips)
-		RemoveAllLeakItems(akActor)
+		SweepUnlessBare(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
-		if CumType == 1
-			EquipLeak(akActor, sr_VagLeak)
-		elseif CumType == 2
-			EquipLeak(akActor, sr_AnalLeak)
-		elseif CumType == 3
-			EquipLeak(akActor, sr_OralLeak)
+		ppa = StartPPALeak(akActor, CumType, spermtype)
+		if !ppa
+			EquipWhiteLeak(akActor, CumType)
+			StartLeakageAddCum(akActor, CumType)
 		endif
-		StartLeakageAddCum(akActor, CumType)
 		StartLeakageApplyPuddle(akActor, CumType)
-		; let the drip linger after the drain (removed after config.silentLeakSeconds,
-		; or by the next cycle/full drain/reset) so the leak is actually visible
-		ScheduleLeakUnequip(akActor)
+		if !ppa
+			; let the drip linger after the drain (removed after config.silentLeakSeconds,
+			; or by the next cycle/full drain/reset) so the leak is actually visible
+			ScheduleLeakUnequip(akActor)
+		endif
 		SetIntValue(akActor, ANIMATING, 0)
-		SetIntValue(akActor, ANIMATING_SPERMTYPE, GetSpermLastActor(akActor, CumType))
 		return
 	endIf
 
 	If akActor.IsInCombat() || isAnimating(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
-		StartLeakageAddCum(akActor, CumType)
+		If !StartPPALeak(akActor, CumType, spermtype)
+			StartLeakageAddCum(akActor, CumType)
+		EndIf
 		StartLeakageApplyPuddle(akActor, CumType)
 		SetIntValue(akActor, ANIMATING, 0)
-		SetIntValue(akActor, ANIMATING_SPERMTYPE, GetSpermLastActor(akActor, CumType))
 		log("StartLeakage Animation blocked for " + akActor.GetLeveledActorBase().GetName())
 		return
 	EndIf
@@ -1608,15 +1709,13 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	Armor leak1ForEquip = None
 	Armor leak2ForEquip = None
 	int animnum = 0
-	int spermtype = GetSpermLastActor(akActor, CumType)
-	SetIntValue(akActor, ANIMATING_SPERMTYPE, spermtype)
 
 	log("StartLeakage for " + akActor.GetLeveledActorBase().GetName() + "; animate:" + animate + "; CumType: " + CumType + "; spermtype: " + spermtype)
 
 	; sweep overlays orphaned by a prior interrupted cycle - must run BEFORE the
 	; equip branches below (the burst path equips its leak inside the branch, and
 	; sweeping later would strip it again)
-	RemoveAllLeakItems(akActor)
+	SweepUnlessBare(akActor)
 
 	If animate == 2
 		; Burst deflate 
@@ -1640,12 +1739,9 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 				TryPlayIdle(akactor, BaboAnimsStart[animnum])
 			EndIf
 		EndIf 
-		if CumType == 1
-			EquipLeak(akActor, sr_VagLeak)
-		elseif CumType == 2
-			EquipLeak(akActor, sr_AnalLeak)
-		elseif CumType == 3
-			EquipLeak(akActor, sr_OralLeak)
+		ppa = StartPPALeak(akActor, CumType, spermtype)
+		If !ppa
+			EquipWhiteLeak(akActor, CumType)
 		EndIf
 		If akActor == player
 			If ModEvent.Send(handle)
@@ -1867,6 +1963,22 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	SetIntValue(akActor, ANIMATE_NUM, animnum)
 	StartLeakageEmotionAndTongue(akActor, CumType)
 
+	If animate != 2 && PPADraws(spermtype) && FHUNative.LeakCheck(akActor, CumType) >= 2
+		If isStripArmorExpected
+			; clothes first: it needs the opening bare
+			ppa = StartPPALeak(akActor, CumType, spermtype, StripForLeak(akActor, CumType))
+			isStripArmorExpected = false
+		Else
+			ppa = StartPPALeak(akActor, CumType, spermtype)
+		EndIf
+		If ppa
+			leak1ForEquip = None
+			If leak2ForEquip == sr_ThickCum ; eggs, larvae and stones stay: they are no cum
+				leak2ForEquip = None
+			EndIf
+		EndIf
+	EndIf
+
 	If leak1ForEquip
 		EquipLeak(akActor, leak1ForEquip)
 	EndIf
@@ -1874,11 +1986,13 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		EquipLeak(akActor, leak2ForEquip)
 	EndIf
 
-	StartLeakageAddCum(akActor, CumType)
+	If !ppa
+		StartLeakageAddCum(akActor, CumType)
+	EndIf
 	StartLeakageApplyPuddle(akActor, CumType)
 
 	If isStripArmorExpected
-		StripActor(akActor)
+		StripForLeak(akActor, CumType)
 	EndIf
 EndFunction
 
@@ -1932,7 +2046,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 	if spermtype == 3;Spider
 		if sr_Cumvariation.getvalue() == 1 && CumType < 3
 			EquipLeak(akActor, sr_SpiderEggs)
-			StripActor(akActor)
+			StripForLeak(akActor, CumType)
 			Utility.wait(10.0)
 		endif
 	elseif spermtype == 4;Chaurus
@@ -1943,7 +2057,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 				else
 					EquipLeak(akActor, sr_ChaurusEggs)
 				endif
-				StripActor(akActor)
+				StripForLeak(akActor, CumType)
 				Utility.wait(10.0)
 			elseif CumType == 2
 				if akActor.getfactionrank(sr_Impregnatedanal) == 1
@@ -1951,7 +2065,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 				else
 					EquipLeak(akActor, sr_ChaurusEggs)
 				endif
-				StripActor(akActor)
+				StripForLeak(akActor, CumType)
 				Utility.wait(10.0)
 			elseif CumType == 3
 				EquipLeak(akActor, sr_ChaurusEggs)
@@ -1963,7 +2077,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 		if sr_Cumvariation.getvalue() == 1
 			EquipLeak(akActor, sr_AtronachStones)
 			if Cumtype < 3
-				StripActor(akActor)
+				StripForLeak(akActor, CumType)
 			endif
 			Utility.wait(10.0)
 		endif
@@ -1971,7 +2085,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 		if sr_Cumvariation.getvalue() == 1
 			EquipLeak(akActor, sr_AshHopperEggs)
 			if Cumtype < 3
-				StripActor(akActor)
+				StripForLeak(akActor, CumType)
 			endif
 			Utility.wait(10.0)
 		endif
@@ -2102,6 +2216,11 @@ Function EmotionWhenLeakage(actor akActor)
 EndFunction
 
 Function StopLeakage(Actor akActor, int cumType)
+	int runsOn = 0 ; the hole of a leak that would end under her clothes if she put them on now
+	If config.strip && cumType < 3 && FormListCount(akActor, "sr.inflater.unequipped") > 0 && RunsStill(akActor, GetIntValue(akActor, PPA_LEAK))
+		runsOn = GetIntValue(akActor, PPA_LEAK)
+	EndIf
+	UnsetIntValue(akActor, PPA_LEAK) ; what is still in the hole runs out by itself
 	int anim = GetIntValue(akActor, ANIMATING, 0)
 	int animnum = GetIntValue(akActor, ANIMATE_NUM, 0)
 	If anim > 0
@@ -2160,9 +2279,27 @@ Function StopLeakage(Actor akActor, int cumType)
 	EquiprandomTongue(akactor, false)
 	StopExpelSpell(akActor)
 	
-	If anim > 0
+	If runsOn > 0 && anim > 0
+		StayBare(akActor, runsOn)
+	ElseIf anim > 0
 		UnstripActor(akActor)
 	EndIf
+EndFunction
+
+; Accurate Penetration still has cum to let out of this hole, and nothing forbids to wait for it
+bool Function RunsStill(Actor akActor, int hole)
+	return hole > 0 && akActor.Is3DLoaded() && !akActor.IsInCombat() && FHUNative.LeakHeld(akActor, hole) > PPA_EMPTY
+EndFunction
+
+; She keeps off what UncoverHole took off until the hole has run out: clothes would hide the
+; opening, and Accurate Penetration drops what it cannot let out. OnUpdate dresses her again
+Function StayBare(Actor akActor, int hole)
+	RemoveLeak(akActor) ; eggs, larvae and stones end with the animation
+	SetIntValue(akActor, PPA_BARE, hole)
+	SetFloatValue(akActor, LEAK_UNEQUIP_AT, Utility.GetCurrentGameTime() + ((PPA_BARE_SECONDS * GetTimeScale()) / 86400.0))
+	FormListAdd(self, LEAK_UNEQUIP_LIST, akActor, false)
+	RegisterForSingleUpdate(1.0)
+	log(akActor.GetLeveledActorBase().GetName() + " stays undressed until hole " + hole + " has run out")
 EndFunction
 
 Function RestoreActors()
@@ -2337,9 +2474,25 @@ Function Mirror(Actor a)
 		MirrorValue(a, LAST_TIME_ORAL, p[6])
 		MirrorValue(a, ORAL_OVERFLOW, p[7])
 		If FHUNative.GetPoolSeq(a) == seq
+			EndBurst(a)
 			return
 		EndIf
 	EndWhile
+EndFunction
+
+; The burst is over as soon as she is back under the limit, whatever took the cum out: an
+; expulsion, another mod that absorbs it, digestion. It counts what a fill counts when it
+; starts one (vaginal + anal + oral). True: this call ended it.
+bool Function EndBurst(Actor a)
+	If !a.HasSpell(sr_inflateBurstSpell) || GetTotalCum(a) + GetOralCum(a) > GetPoolSize(a)
+		return false
+	EndIf
+	log(a.GetLeveledActorBase().GetName() + " is back under the limit, the burst ends")
+	a.RemoveSpell(sr_inflateBurstSpell)
+	If a == player
+		Notify("$FHU_BURST_END")
+	EndIf
+	return true
 EndFunction
 
 Function MirrorValue(Form f, String valueKey, float value)
@@ -2410,7 +2563,7 @@ bool Function DelistIfEmpty(Actor a)
 		return false
 	EndIf
 	FormListRemove(self, INFLATED_ACTORS, a, true)
-	RemoveAllLeakItems(a)
+	SweepUnlessBare(a)
 	RemoveFaction(a)
 	UnencumberActor(a)
 	If a == Player
@@ -2715,6 +2868,9 @@ State MonitoringInflation
 	; The game sends this once for a wait, a sleep or a journey: the plan covers all of its
 	; hours then, and what they took leaves her in one go.
 	Event OnUpdateGameTime()
+		If FormListCount(self, LEAK_UNEQUIP_LIST) > 0
+			RegisterForSingleUpdate(1.0) ; somebody who was away may be here again
+		EndIf
 		bool anyone = RelistActors()
 		int n = FormListCount(self, INFLATED_ACTORS)
 		if n > 0
@@ -3225,33 +3381,37 @@ Function UnstripActor(Actor akActor)
 EndFunction
 
 Function UnequipArmor(Actor target)
-;wornforms = new Armor[32]
+	UncoverHole(target, 0)
+EndFunction
 
-;int index = wornforms.length
-int index = 0
-Armor curr_armor
-Int CurrentArmorSlotsMaskB = Math.LeftShift(SRSlotMaskB.GetValue() As Int, 24)
-Int CurrentArmorSlotsMaskA = SRSlotMask.GetValue() As Int
+; What StripActor does for one leak: only the hole it runs out of. True when something came off
+bool Function StripForLeak(Actor akActor, int CumType)
+	return config.strip && UncoverHole(akActor, CumType) > 0
+EndFunction
 
-Int slotsChecked = Math.LogicalOr(CurrentArmorSlotsMaskA, CurrentArmorSlotsMaskB)
-
-int thisSlot = 0x01
-	while (thisSlot < 0x80000000)
-	if (Math.LogicalAnd(thisSlot, slotsChecked) != thisSlot)
-		curr_armor = target.GetWornForm(thisSlot) as Armor
-		if curr_armor
-			if !StaysOn(curr_armor) && (FormListFind(target, "sr.inflater.equipped_leak", curr_armor) == -1) && (FormListFind(target, "sr.inflater.equipped_tongue", curr_armor) == -1)
-				;wornforms[index] = curr_armor
-				Target.UnequipItem(curr_armor, false, true)
-				;log("UnequipArmor from " + target + ": " + curr_armor)
-				FormListAdd(target, "sr.inflater.unequipped", curr_armor)
-				index += 1
-			EndIf
-		endif
-	endif
-		thisSlot *= 2 ;double the number to move on to the next slot
-	endWhile
-	
+; Takes off what lies on a hole (1 vaginal, 2 anal, 0 either) and nothing else; EquipArmor
+; puts it back. Returns how many items came off
+int Function UncoverHole(Actor target, int hole)
+	If !hasNative || !target
+		return 0
+	EndIf
+	Form[] items = FHUNative.FindCovering(target, hole, config.stripKeepSlots)
+	If !items ; nothing found arrives as None
+		return 0
+	EndIf
+	int taken = 0
+	int i = 0
+	While i < items.Length
+		; the leak item and the tongue FHU itself put on her stay
+		If items[i] && FormListFind(target, "sr.inflater.equipped_leak", items[i]) == -1 && FormListFind(target, "sr.inflater.equipped_tongue", items[i]) == -1
+			log("UncoverHole " + hole + " of " + target + ": " + items[i])
+			FormListAdd(target, "sr.inflater.unequipped", items[i], false)
+			target.UnequipItem(items[i], false, true)
+			taken += 1
+		EndIf
+		i += 1
+	EndWhile
+	return taken
 EndFunction
 
 Function EquipArmor(Actor target)
@@ -3262,17 +3422,9 @@ Function EquipArmor(Actor target)
 		i -= 1
 		Armor curr_armor = FormListGet(target, "sr.inflater.unequipped", i) as Armor
 		if curr_armor && !target.IsEquipped(curr_armor)
-			bool inInventory = true ; false - TODO: need optimization
-			;Int iIndex = target.GetNumItems()
-			;While iIndex > 0
-			;	iIndex -= 1
-			;	If target.GetNthForm(iIndex) == curr_armor
-			;		inInventory = true
-			;	EndIf
-			;EndWhile
-			If inInventory
+			If target.GetItemCount(curr_armor) > 0 ; equipping what she gave away would make a new one
 				log("EquipArmor to " + target + ": " + curr_armor)
-				Target.equipItem(curr_armor, false, true)
+				Target.EquipItemEx(curr_armor, 0, false, false) ; EquipItem leaves a player-made enchantment off
 			Else
 				log("EquipArmor to " + target + ": " + curr_armor + " failed by !inInventory")
 			EndIf
@@ -3351,6 +3503,25 @@ Function RemoveAllLeakItems(Actor target, bool unused = true)
 	; restore gear a prior cycle displaced; EquipArmor equips over the worn
 	; overlay (no naked frame) and ends with RemoveLeak for the tracked items
 	EquipArmor(target)
+	SweepLeakItems(target)
+	; cancel any pending silent-drip removal - the overlay it targets is gone now
+	UnsetFloatValue(target, LEAK_UNEQUIP_AT)
+	UnsetIntValue(target, PPA_BARE)
+	FormListRemove(self, LEAK_UNEQUIP_LIST, target, true)
+EndFunction
+
+; RemoveAllLeakItems, but who is still undressed for a leak stays so: OnUpdate dresses her
+Function SweepUnlessBare(Actor target)
+	If GetIntValue(target, PPA_BARE) > 0 && GetFloatValue(target, LEAK_UNEQUIP_AT) > Utility.GetCurrentGameTime()
+		RemoveLeak(target)
+		SweepLeakItems(target)
+	Else
+		RemoveAllLeakItems(target)
+	EndIf
+EndFunction
+
+; Every leak item and tongue of Fill Her Up she has, in the tracking lists or not
+Function SweepLeakItems(Actor target)
 	RemoveLeakItem(target, sr_VagLeak)
 	RemoveLeakItem(target, sr_vagLeakBeast)
 	RemoveLeakItem(target, sr_vagLeakRotten)
@@ -3383,9 +3554,6 @@ Function RemoveAllLeakItems(Actor target, bool unused = true)
 	RemoveLeakItem(target, sr_linga9armor)
 	RemoveLeakItem(target, sr_linga10armor)
 	FormListClear(target, "sr.inflater.equipped_tongue")
-	; cancel any pending silent-drip removal - the overlay it targets is gone now
-	UnsetFloatValue(target, LEAK_UNEQUIP_AT)
-	FormListRemove(self, LEAK_UNEQUIP_LIST, target, true)
 EndFunction
 
 Function StopExpelSpell(Actor a)
@@ -3625,12 +3793,18 @@ Event OnUpdate()
 		m -= 1
 		Actor a = FormListGet(self, LEAK_UNEQUIP_LIST, m) as Actor
 		if !a
-			FormListRemoveAt(self, LEAK_UNEQUIP_LIST, m)
+			; not in memory: she keeps her place, and is dressed at the next look after she is
+			; back. Somebody who was deleted never is, so a long list lets them go
+			if m >= 32
+				FormListRemoveAt(self, LEAK_UNEQUIP_LIST, m)
+			endif
 		else
 			float due = GetFloatValue(a, LEAK_UNEQUIP_AT)
-			if due <= 0.0 || now >= due
-				if a.IsInFaction(inflaterAnimatingFaction)
-					; a new cycle is running - it manages the overlays now; check back shortly
+			int bare = GetIntValue(a, PPA_BARE)
+			if due <= 0.0 || now >= due || (bare > 0 && !RunsStill(a, bare))
+				if a.IsInFaction(inflaterAnimatingFaction) || (bare > 0 && InScene(a))
+					; a new cycle is running - it manages the overlays now; check back shortly.
+					; In a scene nobody wants her clothes back on either
 					if !hasPending || nextWait > 2.0
 						nextWait = 2.0
 						hasPending = true
@@ -3638,10 +3812,14 @@ Event OnUpdate()
 				else
 					UnstripActor(a) ; restore displaced gear and remove the lingering drip
 					UnsetFloatValue(a, LEAK_UNEQUIP_AT)
+					UnsetIntValue(a, PPA_BARE)
 					FormListRemoveAt(self, LEAK_UNEQUIP_LIST, m)
 				endif
 			else
 				float remaining = ((due - now) * 86400.0) / GetTimeScale() ; game-time delta back to real seconds
+				if bare > 0 && remaining > 2.0
+					remaining = 2.0 ; to see whether the hole has run out
+				endif
 				if !hasPending || remaining < nextWait
 					nextWait = remaining
 					hasPending = true

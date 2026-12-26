@@ -100,6 +100,9 @@ namespace Core
 		std::vector<std::string>                order;
 		std::unordered_map<std::string, Source> sources;
 		for (const auto& entry : _doc.Entries()) {
+			if (_schema.Retired(entry.section)) {
+				continue;
+			}
 			order.push_back(entry.key);
 			sources[entry.key].live = &entry;
 		}

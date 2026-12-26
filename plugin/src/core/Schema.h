@@ -59,10 +59,14 @@ namespace Core
 		const std::vector<SettingSpec>& Settings() const { return _settings; }  // file order
 		const SettingSpec*              Find(std::string_view a_key) const;
 		const PageSpec*                 FindPage(std::string_view a_section) const;
+		// A section of an older version that nothing reads any more. A user's file keeps
+		// it; the menu leaves it out.
+		bool                            Retired(std::string_view a_section) const;
 
 	private:
 		std::vector<PageSpec>                        _pages;
 		std::vector<SettingSpec>                     _settings;
+		std::vector<std::string>                     _retired;
 		std::unordered_map<std::string, std::size_t> _byKey;
 		std::string                                  _error;
 	};

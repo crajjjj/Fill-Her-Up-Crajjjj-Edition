@@ -6,6 +6,10 @@
 #              control = how to draw keys of the section that are not listed here
 # [[setting]]  key, group, label, tip, control (flag / int / percent / float /
 #              text / key), min, max, step, unit
+# retired      sections of older versions that nothing reads any more. A user's
+#              file may still hold them; the menu leaves them out.
+
+retired = ["strip_slots"]
 
 [[page]]
 section = "general"
@@ -19,11 +23,6 @@ note = "How much goes in and how much fits. The amount per race is on the Races 
 [[page]]
 section = "deflation"
 title = "Expelling"
-
-[[page]]
-section = "strip_slots"
-title = "Armor left on while expelling"
-parent = "deflation"
 
 [[page]]
 section = "events"
@@ -85,8 +84,16 @@ control = "flag"
 [[setting]]
 key = "general.strip"
 group = "Effects"
-label = "Strip chest armor while expelling"
+label = "Undress while expelling"
 control = "flag"
+tip = "Takes off only what covers the opening the cum runs out of, and puts it back on afterwards. If Accurate Penetration draws the leak, that is when the cum has run out, up to a minute later. Devious Devices and items marked NoStrip stay on."
+
+[[setting]]
+key = "general.strip_keep_slots"
+group = "Effects"
+label = "Slots that stay on"
+control = "text"
+tip = "Armor slot numbers whose items are never taken off, comma-separated, for example 49, 52. Leave empty for none."
 
 [[setting]]
 key = "general.puddles"
@@ -215,6 +222,14 @@ label = "Seconds a leak stays visible without the animation"
 control = "int"
 min = 5
 max = 120
+tip = "For Fill Her Up's own leak effects. Accurate Penetration has its own time."
+
+[[setting]]
+key = "deflation.ppa_leaks"
+group = "Animation"
+label = "Accurate Penetration draws the leaks"
+control = "flag"
+tip = "Cum runs out of the hole and down the skin. Needs Accurate Penetration with its cum system switched on (its own menu, page Cum). Under clothes, on male bodies and for draugr and spriggan cum Fill Her Up shows its own leak effects."
 
 [[setting]]
 key = "deflation.tongue"
@@ -286,200 +301,6 @@ label = "Oral"
 control = "float"
 min = 0.1
 max = 10.0
-
-# ---- Armor left on ----------------------------------------------------------
-
-[[setting]]
-key = "strip_slots.slot30"
-group = "Armor left on while expelling"
-label = "30 Head"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot31"
-group = "Armor left on while expelling"
-label = "31 Hair"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot32"
-group = "Armor left on while expelling"
-label = "32 Body"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot33"
-group = "Armor left on while expelling"
-label = "33 Hands"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot34"
-group = "Armor left on while expelling"
-label = "34 Forearms"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot35"
-group = "Armor left on while expelling"
-label = "35 Amulet"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot36"
-group = "Armor left on while expelling"
-label = "36 Ring"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot37"
-group = "Armor left on while expelling"
-label = "37 Feet"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot38"
-group = "Armor left on while expelling"
-label = "38 Calves"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot39"
-group = "Armor left on while expelling"
-label = "39 Shield"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot40"
-group = "Armor left on while expelling"
-label = "40 Tail"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot41"
-group = "Armor left on while expelling"
-label = "41 Long hair"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot42"
-group = "Armor left on while expelling"
-label = "42 Circlet"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot43"
-group = "Armor left on while expelling"
-label = "43 Ears"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot44"
-group = "Armor left on while expelling"
-label = "44 Face"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot45"
-group = "Armor left on while expelling"
-label = "45 Neck"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot46"
-group = "Armor left on while expelling"
-label = "46 Chest, outer"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot47"
-group = "Armor left on while expelling"
-label = "47 Back"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot48"
-group = "Armor left on while expelling"
-label = "48 Misc"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot49"
-group = "Armor left on while expelling"
-label = "49 Pelvis, outer"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot50"
-group = "Armor left on while expelling"
-label = "50"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot51"
-group = "Armor left on while expelling"
-label = "51"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot52"
-group = "Armor left on while expelling"
-label = "52 Pelvis, under"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot53"
-group = "Armor left on while expelling"
-label = "53 Leg, right"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot54"
-group = "Armor left on while expelling"
-label = "54 Leg, left"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot55"
-group = "Armor left on while expelling"
-label = "55 Face, jewelry"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot56"
-group = "Armor left on while expelling"
-label = "56 Chest, under"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot57"
-group = "Armor left on while expelling"
-label = "57 Shoulder"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot58"
-group = "Armor left on while expelling"
-label = "58 Arm, left"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot59"
-group = "Armor left on while expelling"
-label = "59 Arm, right"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot60"
-group = "Armor left on while expelling"
-label = "60 Misc"
-control = "flag"
-
-[[setting]]
-key = "strip_slots.slot61"
-group = "Armor left on while expelling"
-label = "61 Misc"
-control = "flag"
 
 # ---- Events -----------------------------------------------------------------
 

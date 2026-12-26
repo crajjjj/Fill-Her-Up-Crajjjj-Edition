@@ -49,6 +49,7 @@ float Property maxInflation auto hidden
 float property maxInflationDefault = 6.0 autoreadonly hidden
 float Property silentLeakSeconds = 20.0 auto hidden
 float Property silentLeakSecondsDefault = 20.0 autoreadonly hidden
+bool Property ppaLeaks = true auto hidden ; Accurate Penetration draws the leaks where it can
 
 bool property logging auto hidden
 bool property loggingDefault = true autoreadonly hidden
@@ -70,6 +71,7 @@ bool property VariousCum = true auto hidden
 bool property VariousCumDefault = true autoreadonly hidden
 bool property VariousCumIngredientsDefault = true autoreadonly hidden
 bool property strip auto hidden
+String property stripKeepSlots auto hidden ; "49, 52": armor slots that stay on
 bool property stripDefault = true autoreadonly hidden
 
 bool property statusMsg auto hidden
@@ -122,7 +124,7 @@ bool property eventsDefault = true autoreadonly hidden
 
 formlist property sr_InjectorFormlist auto
 
-GlobalVariable Property SRSlotMask auto
+GlobalVariable Property SRSlotMask auto ; not read since 3.0.3, like the next one
 GlobalVariable Property SRSlotMaskB auto
 
 float Property debugAmount auto hidden
@@ -413,6 +415,7 @@ Function ReadSettings()
 	allowFFCum = FHUNative.GetBool("general.allow_ff_cum", false)
 	cumEffects = FHUNative.GetBool("general.cum_effects", true)
 	strip = FHUNative.GetBool("general.strip", false)
+	stripKeepSlots = FHUNative.GetString("general.strip_keep_slots", "")
 	encumber = FHUNative.GetBool("general.encumber", false)
 	SFU_PlacePuddles = FHUNative.GetBool("general.puddles", false)
 	defKey = FHUNative.GetInt("general.expel_key", -1)
@@ -446,24 +449,7 @@ Function ReadSettings()
 	SpermRemovalAmountAnal = FHUNative.GetFloat("deflation.removal_anal", SpermRemovalAmountAnalDefault)
 	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
 	silentLeakSeconds = FHUNative.GetInt("deflation.silent_leak_seconds", 20) as float
-
-	; armor slots left on while expelling: bit n of the mask is slot 30 + n, kept in
-	; two globals (24 bits, then the top 8) because a global is a float
-	int maskA = 0
-	int maskB = 0
-	int slot = 0
-	while slot < 32
-		If FHUNative.GetInt("strip_slots.slot" + (slot + 30), 0) != 0
-			If slot < 24
-				maskA = Math.LogicalOr(maskA, Math.LeftShift(1, slot))
-			Else
-				maskB = Math.LogicalOr(maskB, Math.LeftShift(1, slot - 24))
-			EndIf
-		EndIf
-		slot += 1
-	endWhile
-	SRSlotMask.SetValue(maskA)
-	SRSlotMaskB.SetValue(maskB)
+	ppaLeaks = FHUNative.GetBool("deflation.ppa_leaks", true)
 
 	; ---- events -------------------------------------------------------------------
 	bool wasEvents = events
@@ -576,13 +562,6 @@ Function PushToNative()
 	FHUNative.SetFloat("deflation.removal_vaginal", SpermRemovalAmountVag)
 	FHUNative.SetFloat("deflation.removal_anal", SpermRemovalAmountAnal)
 	FHUNative.SetFloat("deflation.removal_oral", SpermRemovalAmountOral)
-
-	int mask = Math.LogicalOr(SRSlotMask.GetValue() as int, Math.LeftShift(SRSlotMaskB.GetValue() as int, 24))
-	int slot = 0
-	while slot < 32
-		FHUNative.SetBool("strip_slots.slot" + (slot + 30), Math.LogicalAnd(mask, Math.LeftShift(1, slot)) != 0)
-		slot += 1
-	endWhile
 
 	FHUNative.SetBool("events.enabled", events)
 	FHUNative.SetFloat("events.interval", eventManager.interval)
@@ -782,6 +761,11 @@ Event OnPageReset(String page)
 			AddTextOption("OStim", "$Installed")
 		Else
 			AddTextOption("OStim", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
+		If FHUNative.IsLoaded() && FHUNative.LeakCheck(inflater.player, 3) > 1
+			AddTextOption("Accurate Penetration", "$Installed")
+		Else ; or a version that cannot draw leaks
+			AddTextOption("Accurate Penetration", "$NotInstalled", OPTION_FLAG_DISABLED)
 		EndIf
 
 		SetCursorPosition(1)
@@ -1358,9 +1342,6 @@ bool Function ImportUserConfig()
 		eventManager.events[i].chance = JsonUtil.GetIntValue(userSettingsFile, "eventManager_event_" + eventManager.events[i].eventName, eventManager.events[i].chance)
 		i += 1
 	endWhile
-
-	SRSlotMask.SetValue(JsonUtil.GetIntValue(userSettingsFile, "SRSlotMaskA", SRSlotMask.GetValue() As Int))
-	SRSlotMaskB.SetValue(JsonUtil.GetIntValue(userSettingsFile, "SRSlotMaskB", SRSlotMaskB.GetValue() As Int))
 
 	; actors
 

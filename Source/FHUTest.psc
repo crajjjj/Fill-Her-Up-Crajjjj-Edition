@@ -12,6 +12,7 @@ String Function Status() Global
 	out += ", file untouched: " + FHUNative.IsPristine()
 	out += ", SexLab: " + (Game.GetModByName("SexLab.esm") != 255)
 	out += ", OStim: " + (sr_IntOStim.SceneFaction() != None)
+	out += ", Accurate Penetration: " + LeakText(FHUNative.LeakCheck(Game.GetPlayer(), 3))
 	return out
 EndFunction
 
@@ -98,6 +99,9 @@ String Function Pools() Global
 	If q && !q.TakeOver(a)
 		note = " (a job from before 3.0.0 is still on her: her numbers are in StorageUtil until it ends)"
 	EndIf
+	If q && a.HasSpell(q.sr_inflateBurstSpell)
+		note += ", bursting"
+	EndIf
 	return a.GetLeveledActorBase().GetName() + ": " + FHUNative.DescribePools(a) + note
 EndFunction
 
@@ -138,6 +142,92 @@ String Function Expel(float afAmount, int aiHoles) Global
 	EndIf
 	q.InflateQueued()
 	return "expel " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+EndFunction
+
+; The same for a mod that uses her cum up (SR_AbsorbEvent): it is gone without an expulsion
+String Function Absorb(float afAmount, int aiHoles) Global
+	sr_inflateQuest q = Inflater()
+	If !q
+		return "the Fill Her Up quest is not running"
+	EndIf
+	Actor a = Target()
+	int id = q.QueueAbsorbActor(a, false, aiHoles, afAmount, 1.0)
+	If id < 0
+		return "nothing queued (is FillHerUp.dll loaded?)"
+	EndIf
+	q.AbsorptionQueued()
+	return "absorb " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+EndFunction
+
+String Function LeakText(int aiCheck) Global
+	If aiCheck == 0
+		return "not installed"
+	ElseIf aiCheck == 1
+		return "this version cannot draw leaks"
+	ElseIf aiCheck == 2
+		return "no opening to leak from (clothes, or a body without one)"
+	EndIf
+	return "can draw leaks"
+EndFunction
+
+; Undressing without a leak, on the actor selected in the console (the player when none is).
+; asWhat: vaginal, anal or both = take off what covers it, back = put it on again, nothing =
+; only list what every worn armor covers. The switch general.strip is not asked
+String Function Strip(String asWhat) Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": "
+	If asWhat == "back"
+		Inflater().UnstripActor(a)
+		return who + "dressed again"
+	EndIf
+	String[] lines = FHUNative.DescribeWorn(a, FHUNative.GetString("general.strip_keep_slots", ""))
+	If !lines
+		return who + "wears no armor, or is not loaded"
+	EndIf
+	int i = 0
+	While i < lines.Length
+		MiscUtil.PrintConsole("  " + lines[i])
+		i += 1
+	EndWhile
+	int hole = 0
+	If asWhat == "vaginal"
+		hole = 1
+	ElseIf asWhat == "anal"
+		hole = 2
+	ElseIf asWhat != "both"
+		return who + lines.Length + " worn. Add vaginal, anal or both to take off what covers it, back to undo"
+	EndIf
+	return who + Inflater().UncoverHole(a, hole) + " taken off. fhu strip back puts it on again"
+EndFunction
+
+; A leak drawn by Accurate Penetration on the actor selected in the console, past the pools:
+; nothing leaves them. volume: one ejaculation is 2 to 2.5. hole: 1 vaginal, 2 anal, 4 oral
+String Function Leak(float afVolume, int aiHole) Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	EndIf
+	int hole = aiHole
+	If hole == 4
+		hole = 3
+	ElseIf hole != 1 && hole != 2
+		return "hole: 1 vaginal, 2 anal or 4 oral"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": "
+	int can = FHUNative.LeakCheck(a, hole)
+	If can < 3
+		return who + LeakText(can)
+	EndIf
+	FHUNative.LeakPour(a, hole, afVolume)
+	Utility.WaitMenuMode(0.5)
+	float held = FHUNative.LeakHeld(a, hole)
+	If held <= 0.0
+		return who + "nothing went in. Is the cum system of Accurate Penetration switched on?"
+	EndIf
+	return who + held + " inside, close the console and watch"
 EndFunction
 
 ; Runs the check that frees executors and actors whose job died, then lists the queue

@@ -1,3 +1,18 @@
+V3.0.3 (crajjj edition)
+- Soft dependency: Accurate Penetration (PPA), a version that can draw leaks, with its cum
+  system switched on (its own menu, page Cum). It then draws the leaks: cum runs out of the
+  hole and down the skin (SKSE Menu: Expelling, "Accurate Penetration draws the leaks")
+- Fill Her Up's own leak effects stay for clothed actors, male bodies, and draugr and
+  spriggan cum
+- Undressing while expelling works again (SKSE Menu: General, "Undress while expelling", off
+  by default). It takes off only what covers the opening the cum runs out of, and puts it
+  back on afterwards: when PPA draws the leak, once the cum has run out. Devious Devices,
+  NoStrip items and pubic hair stay on
+- The 32 armor slot switches are gone. "Slots that stay on" takes slot numbers instead
+- Bursting ends as soon as the cum is back under the limit, also when another mod uses it up,
+  in combat, or with both holes plugged. Before, it stayed (and kept hurting) until some
+  was pushed out
+
 V3.0.2 (crajjj edition)
 - The installer asks which mod plays your scenes: SexLab (with or without OStim), or OStim only
 - "OStim only" needs neither SexLab nor SexLab Aroused

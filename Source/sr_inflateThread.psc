@@ -43,6 +43,7 @@ bool cbSent = false
 float Property TIMER_TICK = 10.0 autoreadonly hidden
 ; A running job that shows no heartbeat for this many ticks has lost its stack
 int Property HEAL_TICKS = 6 autoreadonly hidden
+float Property LEAK_PART = 6.0 autoreadonly hidden ; WaitLeaking
 
 bool updateFHU = false
 int updateCumType = 0
@@ -581,6 +582,15 @@ Function Deflate()
 
 	log("Deflating from " + totalInf + " to " + deflateTarget + " in " + tme + " s")
 
+	float runsOut = cumAmount ; a job may ask for more than the hole holds
+	if isVaginal && runsOut > vagCum
+		runsOut = vagCum
+	elseif isAnal && runsOut > analCum
+		runsOut = analCum
+	elseif isOral && runsOut > oralCum
+		runsOut = oralCum
+	endif
+
 	leakType = Cumtype ; before the call: a stack that dies inside it still gets undone
 	inflater.StartLeakage(akActor, Cumtype, animate)
 	leakAnim = GetIntValue(akActor, inflater.ANIMATING)
@@ -594,7 +604,7 @@ Function Deflate()
 		; Only actually deflate if total cum is less than max belly size
 		inflater.SlifBelly(akActor, deflateTarget + rest, tme) ; SLIF NG takes it there in that time
 		If akActor.Is3DLoaded()
-			WaitAlive(tme)
+			WaitLeaking(akActor, Cumtype, tme, runsOut)
 		EndIf
 
 		if isAnal || isVaginal
@@ -616,7 +626,7 @@ Function Deflate()
 		inflater.ApplyBellyMorphs(akActor) ; the pools have the last word
 	Else
 		log("Deflate blocked by bursting")
-		WaitAlive(tme)
+		WaitLeaking(akActor, Cumtype, tme, runsOut)
 	endIf
 
 	inflater.StopLeakage(akActor, Cumtype)
@@ -635,7 +645,7 @@ Function Deflate()
 
 	if analCum <= 0.0 && vagCum <= 0.0 && OralCum <= 0.0
 		FormListRemove(inflater, inflater.INFLATED_ACTORS, akActor, true)
-		inflater.RemoveAllLeakItems(akActor) ; last visit for this actor - sweep any orphaned overlay before they leave the list
+		inflater.SweepUnlessBare(akActor) ; last visit for this actor - sweep any orphaned overlay before they leave the list
 		inflater.RemoveFaction(akActor)
 		inflater.UnencumberActor(akActor)
 		if akActor == inflater.player
@@ -760,7 +770,7 @@ Function Absorb()
 
 	if analCum == 0.0 && vagCum == 0.0 && OralCum == 0.0
 		FormListRemove(inflater, inflater.INFLATED_ACTORS, akActor, true)
-		inflater.RemoveAllLeakItems(akActor) ; last visit for this actor - sweep any orphaned overlay before they leave the list
+		inflater.SweepUnlessBare(akActor) ; last visit for this actor - sweep any orphaned overlay before they leave the list
 		inflater.RemoveFaction(akActor)
 		inflater.UnencumberActor(akActor)
 		if akActor == inflater.player
@@ -803,6 +813,28 @@ Function WaitAlive(float secs)
 		secs -= 1.0
 	endWhile
 	heartbeat += 1
+EndFunction
+
+; WaitAlive for a leak. One drawn by Accurate Penetration gets its cum bit by bit, so it runs
+; for as long as the belly goes down: a hole there is nearly empty after LEAK_PART seconds.
+Function WaitLeaking(Actor akActor, int CumType, float secs, float amount)
+	int parts = Math.Ceiling(secs / LEAK_PART)
+	if parts < 1
+		parts = 1
+	endif
+	float part = secs / parts
+	int n = 0
+	while n < parts
+		inflater.PourLeak(akActor, CumType, amount / parts)
+		if part > 1.0
+			WaitAlive(1.0)
+			inflater.CheckLeak(akActor, CumType)
+			WaitAlive(part - 1.0)
+		else
+			WaitAlive(part)
+		endif
+		n += 1
+	endWhile
 EndFunction
 
 ; This executor is running a job on a (alive or not: CheckAlive tells which). A job from

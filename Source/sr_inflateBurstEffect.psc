@@ -23,6 +23,9 @@ EndEvent
 
 Event OnUpdateGameTime()
 	inflater.log("OnUpdateGameTime() burst effect for " + t.GetLeveledActorBase().GetName())
+	If inflater.EndBurst(t)
+		return ; nothing left to burst from: no more damage, in combat or plugged either
+	EndIf
 	If !t.Is3DLoaded()
 		; actor isn't loaded - defer the whole tick (no penalty damage, no
 		; release) until the player is around to see it

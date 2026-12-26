@@ -14,7 +14,8 @@ female = 1           # females can be inflated
 male = 1             # males can be inflated
 allow_ff_cum = 0     # female and futa partners count as cum sources
 cum_effects = 1      # race-based buffs and debuffs on the player while cum is inside
-strip = 0            # take the chest armor off while expelling
+strip = 0            # while expelling, take off what covers the opening, and put it back after
+strip_keep_slots = ""   # armor slots that always stay on, e.g. "49, 52"
 encumber = 0         # slow actors down by how full they are
 puddles = 0          # leave a puddle where an actor expels
 expel_key = -1       # hold to push the cum out (DirectInput scan code, e.g. 81 = Num 3; -1 = none)
@@ -46,6 +47,7 @@ removal_vaginal = 0.2    # amount leaving per pass
 removal_anal = 0.6
 removal_oral = 0.4
 silent_leak_seconds = 20 # how long cum stays visible after a leak without the animation
+ppa_leaks = 1            # Accurate Penetration draws the leaks, if it is installed with its cum system on
 
 [events]
 enabled = 1          # periodic events (status lines, plug effects, ...)
@@ -68,41 +70,6 @@ npc_comments = 1
 follower_comments = 1
 moan = 1                 # sounds while cum is pushed out, leaks or is absorbed
 voice_pack_moans = 1     # 1 = moans of the actor's AudioUtil voice pack, 0 = Fill Her Up's own recordings
-
-# Armor slots that are LEFT ON while expelling (1 = never stripped).
-[strip_slots]
-slot30 = 1
-slot31 = 1
-slot32 = 1
-slot33 = 1
-slot34 = 1
-slot35 = 1
-slot36 = 1
-slot37 = 1
-slot38 = 1
-slot39 = 1
-slot40 = 1
-slot41 = 1
-slot42 = 1
-slot43 = 1
-slot44 = 0
-slot45 = 0
-slot46 = 0
-slot47 = 0
-slot48 = 0
-slot49 = 0
-slot50 = 0
-slot51 = 0
-slot52 = 0
-slot53 = 0
-slot54 = 0
-slot55 = 0
-slot56 = 0
-slot57 = 0
-slot58 = 0
-slot59 = 0
-slot60 = 0
-slot61 = 0
 
 # How much one orgasm of a partner of this race adds, before cum_mult. The name
 # is the race's editor ID. Any race not listed here uses inflation.unlisted_race;

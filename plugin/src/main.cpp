@@ -1,5 +1,6 @@
 #include "EngineState.h"
 #include "Env.h"
+#include "Leaks.h"
 #include "Menu.h"
 #include "Papyrus.h"
 #include "Races.h"
@@ -21,6 +22,7 @@ namespace
 				// every SKSE plugin is loaded, nothing draws yet: the safe moment to
 				// hand pages to SKSE Menu Framework. Only files are read here.
 				Env::DetectModules();
+				Leaks::Detect();
 				Settings::Init(Env::Get().configDir);
 				Menu::Register();
 				break;

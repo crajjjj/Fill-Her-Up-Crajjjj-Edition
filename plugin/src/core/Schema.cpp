@@ -75,6 +75,7 @@ namespace Core
 		if (!in) {
 			_pages.clear();
 			_settings.clear();
+			_retired.clear();
 			_byKey.clear();
 			_error = "the file cannot be read";
 			return false;
@@ -87,6 +88,7 @@ namespace Core
 	{
 		_pages.clear();
 		_settings.clear();
+		_retired.clear();
 		_byKey.clear();
 		_error.clear();
 		try {
@@ -110,6 +112,13 @@ namespace Core
 						page.title = page.section;
 					}
 					_pages.push_back(std::move(page));
+				}
+			}
+			if (const auto* retired = root["retired"].as_array()) {
+				for (const auto& node : *retired) {
+					if (const auto section = node.value<std::string>()) {
+						_retired.push_back(*section);
+					}
 				}
 			}
 			if (const auto* settings = root["setting"].as_array()) {
@@ -145,6 +154,7 @@ namespace Core
 		}
 		_pages.clear();
 		_settings.clear();
+		_retired.clear();
 		_byKey.clear();
 		return false;
 	}
@@ -153,6 +163,11 @@ namespace Core
 	{
 		const auto it = _byKey.find(std::string{ a_key });
 		return it != _byKey.end() ? &_settings[it->second] : nullptr;
+	}
+
+	bool Schema::Retired(std::string_view a_section) const
+	{
+		return std::find(_retired.begin(), _retired.end(), a_section) != _retired.end();
 	}
 
 	const PageSpec* Schema::FindPage(std::string_view a_section) const

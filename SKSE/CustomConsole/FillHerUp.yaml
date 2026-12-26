@@ -7,6 +7,7 @@
 #                    fhu pools          (click an actor first, or it is the player)
 #                    fhu fill 2 1       (2 units, vaginal)
 #                    fhu jobs
+#                    fhu leak 2 1       (a leak by Accurate Penetration, 2 units, vaginal)
 version: 1
 name: FillHerUp
 alias: fhu
@@ -15,7 +16,7 @@ help: Fill Her Up test harness (settings and engine)
 subs:
   - name: status
     func: Status
-    help: Versions of the DLL and the scripts, and whether the settings, the SKSE menu, SexLab and OStim are there
+    help: Versions of the DLL and the scripts, and whether the settings, the SKSE menu, SexLab, OStim and Accurate Penetration are there
   - name: reload
     func: Reload
     help: Re-read FillHerUp.toml after a hand edit
@@ -120,6 +121,38 @@ subs:
         type: int
         default: 1
         help: 1 vaginal, 2 anal, 4 oral, added up
+  - name: absorb
+    func: Absorb
+    help: Use up cum without an expulsion, as another mod can
+    args:
+      - name: amount
+        type: float
+        default: 1.0
+        help: How much
+      - name: holes
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal or 4 oral, one at a time
+  - name: leak
+    func: Leak
+    help: Let Accurate Penetration draw a leak on the selected actor (the pools stay as they are)
+    args:
+      - name: volume
+        type: float
+        default: 2.0
+        help: How much - one ejaculation is 2 to 2.5
+      - name: hole
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral
+  - name: strip
+    func: Strip
+    help: What every worn armor of the selected actor covers, and take off what is in the way of a leak
+    args:
+      - name: what
+        type: string
+        default: ""
+        help: vaginal, anal or both = take off what covers it, back = put it on again, empty = only list
   - name: heal
     func: Heal
     help: Free executors and actors whose job died, then list the queue

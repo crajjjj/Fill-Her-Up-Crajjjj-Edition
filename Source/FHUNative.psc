@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30002
+	return 30003
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.2"
+	return "3.0.3"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -64,9 +64,36 @@ bool Function SetBool(String asKey, bool abValue) Global
 	return SetInt(asKey, abValue as int)
 EndFunction
 
-; ---- keywords ----------------------------------------------------------------------
-; One of the form's keywords has asText in its editor ID, whatever the case
-bool Function HasKeywordText(Form akForm, String asText) Global Native
+; ---- leaks drawn by Accurate Penetration (optional) --------------------------------
+; Its cum system lets cum run out of a hole and down the skin. aiHole: 1 vaginal, 2 anal,
+; 3 oral.
+
+; Can it draw a leak on the actor as she is now?
+; 0 = not installed  1 = installed, but a version that cannot draw leaks
+; 2 = no opening on her: clothes cover it, her body has none, or she is not loaded
+; 3 = yes, if its cum system is switched on, which only LeakHeld can tell
+int Function LeakCheck(Actor akActor, int aiHole) Global Native
+
+; Puts cum into the hole, and it runs out from there. One ejaculation is 2 to 2.5. The work
+; is done a frame later and nothing says whether it was: ask LeakHeld after a moment.
+Function LeakPour(Actor akActor, int aiHole, float afVolume) Global Native
+
+; What is still inside. 0 = nothing, or no leak is drawn there
+float Function LeakHeld(Actor akActor, int aiHole) Global Native
+
+; ---- undressing --------------------------------------------------------------------
+; The worn armors that lie on a hole (1 vaginal, 2 anal, 0 either), read from their loaded
+; meshes. Never the body, a schlong, a tongue, a Devious Devices device, an item with a
+; NoStrip keyword, one without a name or a non-playable extra (pubic hair), nor one in asKeepSlots
+; ("49, 52"). Nothing found arrives as None: ask "If !items".
+Form[] Function FindCovering(Actor akActor, int aiHole, String asKeepSlots) Global Native
+
+; An item nothing may take off or replace: a NoStrip keyword, a Devious Devices device,
+; pubic hair, one in asKeepSlots
+bool Function StaysOn(Armor akArmor, String asKeepSlots) Global Native
+
+; One line per worn armor for the console: what it covers, or why it stays on
+String[] Function DescribeWorn(Actor akActor, String asKeepSlots) Global Native
 
 ; ---- races -------------------------------------------------------------------------
 ; How much one orgasm of a partner of this race adds, before the cum multiplier.

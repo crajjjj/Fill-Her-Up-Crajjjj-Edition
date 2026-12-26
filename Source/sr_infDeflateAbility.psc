@@ -147,7 +147,7 @@ Function SpermOutStart()
 			
 			If err != 10 ; If has cum
 				p.DamageActorValue("Stamina", ((p.GetActorValue("Stamina") / p.GetActorValuePercentage("Stamina")) * 0.4))				
-				If p.HasSpell(inflater.sr_inflateBurstSpell)
+				If p.HasSpell(inflater.sr_inflateBurstSpell) && !inflater.EndBurst(p)
 					err = 5
 					log("Bursting, can't deflate")
 				EndIf
@@ -304,6 +304,7 @@ Function doPush(int type)
 	endif
 
 	float originalCum = cum
+	float poured = cum ; what Accurate Penetration has let out so far, if it draws this leak
 	float elapsed = inflater.BELLY_SECONDS ; the first pass sends the belly at once
 	float delta = 0.05 * (1.0 / inflater.config.animMult)
 	;Cumout(actor p, currentInf);While Script
@@ -314,6 +315,9 @@ Function doPush(int type)
 		; one value per interval: SLIF NG smooths what lies between
 		if elapsed >= inflater.BELLY_SECONDS
 			inflater.SlifBelly(p, currentInf + rest, inflater.BELLY_SECONDS)
+			inflater.CheckLeak(p, type)
+			inflater.PourLeak(p, type, poured - cum)
+			poured = cum
 			elapsed = 0.0
 		endif
 
@@ -434,7 +438,7 @@ Function doPush(int type)
 			inflater.RemoveFaction(p)
 			if OralCum <= 0.0
 				StorageUtil.FormListRemove(inflater, inflater.INFLATED_ACTORS, p, true)
-				inflater.RemoveAllLeakItems(p) ; last visit for this actor - sweep any orphaned overlay before they leave the list
+				inflater.SweepUnlessBare(p) ; last visit for this actor - sweep any orphaned overlay before they leave the list
 				inflater.UnencumberActor(p)
 				inflater.sr_plugged.setValueInt(0)
 			endif
