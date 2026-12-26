@@ -1,4 +1,9 @@
-V3.0.0 (crajjj edition)
+V3.0.1 (crajjj edition)
+- Soft dependency: OStim Standalone. Its scenes fill like SexLab scenes do, for the player
+  and for NPCs. SexLab stays required
+- "No Auto Deflation" is now SKSE Menu: Expelling, "No automatic expelling"
+
+V3.0.0
 - Hard dependencies: SLIF NG (shapes the belly) and AudioUtil (plays the moans)
 - The old SL Inflation Framework is no longer supported: SLIF NG replaces it
 - Hours spent waiting, sleeping or travelling count: cum leaves, is absorbed or digested

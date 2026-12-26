@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30000
+	return 30001
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.0"
+	return "3.0.1"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is

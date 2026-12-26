@@ -591,17 +591,21 @@ Function Require(bool there, String loss)
 	EndIf
 EndFunction
 
-; FHU listens to SexLab only while it is enabled. Called on every load and when the
+; FHU listens to SexLab and OStim only while it is enabled. Called on every load and when the
 ; Enabled setting changes, so switching the mod on takes effect at once.
 Function RegisterSexLabEvents()
 	if config.enabled
 		RegisterForModEvent("HookOrgasmStart", "Orgasm")
 		RegisterForModEvent("HookAnimationEnd", "FHUSexlabEnd")
 		RegisterForModEvent("SexLabOrgasmSeparate", "OrgasmSeparate")
+		If config.OStimFaction
+			RegisterForModEvent("ostim_actor_orgasm", "OStimOrgasm")
+		EndIf
 	else
 		UnregisterForModEvent("HookOrgasmStart")
 		UnregisterForModEvent("HookAnimationEnd")
 		UnregisterForModEvent("SexLabOrgasmSeparate")
+		UnregisterForModEvent("ostim_actor_orgasm")
 	endif
 EndFunction
 
@@ -774,41 +778,108 @@ Event OrgasmSeparate(Form ActorRef, Int Thread)
 			return
 		EndIf
 		
-		String callback = ""
 		int i = actors.length
 		Actor[] cumSource = new Actor[1]
 		cumSource[0] = akActor
 
 		while i > 0
 			i -= 1
-			int cumSpot = anim.GetCum(i)
-			int actorGender = sexlab.GetGender(actors[i])
-		;	log(anim.name + " - cumSpot for position " + i + ": " + cumSpot)
-			If akActor != actors[i]
-				If ((actorGender == 1 && config.femaleEnabled) || (actorGender == 0 && config.maleEnabled)) && cumSpot != -1; && cumSpot != 2
-					; only inflate if the actor is female (or male pretending to be female!) and the animation position has cum effect set for something else than oral only
-					If actors[i] == player && sr_CumEffectsEnabled.GetValueInt() > 0
-						dialogue.modMod(30)
-						currentActors = cumSource
-						currentType = currentPool
-						RegisterForModEvent("fhu.playerInflated", "PlayerInflationDone")
-						callback = "fhu.playerInflated"
-					Else
-						callback = ""
-					EndIf
-						int tid = QueueActor(actors[i], true, currentPool, GetCumAmountForActor(actors[i], cumSource), 3.0, callback)
-						;sr_InjectorFormlist.addform(actors[i])
-						if tid < 0
-							warn("Inflaton slots full, skipping " + actors[i].GetLeveledActorBase().GetName() + "!")
-						Else
-							log(actors[i].GetLeveledActorBase().GetName() + ": fill queued as job " + tid + ".")
-						EndIf
-				EndIf
+			; a position the animation gives no cum effect takes nothing
+			If akActor != actors[i] && anim.GetCum(i) != -1
+				QueueSceneFill(actors[i], cumSource, currentPool)
 			EndIf
 		EndWhile
 		InflateQueued()
 	EndIf
 EndEvent
+
+; One receiver of a scene, SexLab or OStim: queues what the sources leave in her, if the
+; settings let her sex be filled. pool: the holes, VAGINAL + ANAL + ORAL. The caller starts
+; the queue (InflateQueued) once everybody is in it. Returns whether her fill is in it.
+bool Function QueueSceneFill(Actor a, Actor[] sources, int pool)
+	int gender = sexlab.GetGender(a)
+	If !((gender == 1 && config.femaleEnabled) || (gender == 0 && config.maleEnabled))
+		return false
+	EndIf
+	String callback = ""
+	If a == player && sr_CumEffectsEnabled.GetValueInt() > 0
+		dialogue.modMod(30)
+		currentActors = sources
+		currentType = pool
+		RegisterForModEvent("fhu.playerInflated", "PlayerInflationDone")
+		callback = "fhu.playerInflated"
+	EndIf
+	int tid = QueueActor(a, true, pool, GetCumAmountForActor(a, sources), 3.0, callback)
+	If tid < 0
+		warn("Inflaton slots full, skipping " + a.GetLeveledActorBase().GetName() + "!")
+		return false
+	EndIf
+	log(a.GetLeveledActorBase().GetName() + ": fill queued as job " + tid + ".")
+	return true
+EndFunction
+
+; Somebody in an OStim scene climaxed, player or NPC. The scene is the one he climaxes in:
+; OStim changes to a climax animation first. There is nothing to do when the scene ends,
+; because a fill outside SexLab resolves its oral overflow itself (sr_inflateThread).
+Event OStimOrgasm(string eventName, string sceneId, float threadId, Form sender)
+	Actor donor = sender as Actor
+	If !donor
+		return
+	EndIf
+	String donorName = donor.GetLeveledActorBase().GetName()
+	If sexlab.GetGender(donor) == 1 && !IsFFCumAllowed()
+		log("OStim: " + donorName + " climaxed, not a cum source by the settings.")
+		return
+	EndIf
+	Actor[] actors = sr_IntOStim.SceneActors(threadId as int)
+	int pos = -1
+	If actors && actors.length > 0
+		pos = actors.Find(donor)
+	EndIf
+	If pos < 0
+		log("OStim: " + donorName + " climaxed, but scene " + (threadId as int) + " is over already.")
+		return
+	EndIf
+
+	Actor[] cumSource = new Actor[1]
+	cumSource[0] = donor
+	int filled = 0
+	int holes
+	int i = actors.length
+	while i > 0
+		i -= 1
+		If i != pos && actors[i]
+			holes = sr_IntOStim.HolesFilled(sceneId, pos, i)
+			If holes != 0
+				log("OStim: " + donorName + " came in " + actors[i].GetLeveledActorBase().GetName() + ", holes " + holes + ", scene " + sceneId)
+				If QueueSceneFill(actors[i], cumSource, holes)
+					filled += 1
+					AddInjector(actors[i], holes, donor)
+				EndIf
+			EndIf
+		EndIf
+	EndWhile
+	If filled > 0
+		InflateQueued()
+	Else
+		log("OStim: " + donorName + " climaxed, nobody is filled, scene " + sceneId)
+	EndIf
+EndEvent
+
+; Remembers who came in her, for the pregnancy mods and for how the leak looks. Oral has
+; no such list.
+Function AddInjector(Actor a, int holes, Actor donor)
+	If Math.LogicalAnd(holes, VAGINAL) != 0
+		If a == player
+			sr_InjectorFormlist.AddForm(donor)
+		Else
+			FormListAdd(a, "sr.inflater.injector", donor, false)
+		EndIf
+	EndIf
+	If Math.LogicalAnd(holes, ANAL) != 0
+		FormListAdd(a, "sr.inflater.analinjector", donor, false)
+	EndIf
+EndFunction
 
 bool Function SeparateOrgasmEventsAvailable()
 	; Only SLSO's patched actor alias (classic SexLab) or SexLab p+ actually emit
@@ -857,30 +928,11 @@ Event Orgasm(int thread, bool hasPlayer)
 			;Debug.notification("Oral " + currentPool as int)
 		EndIf
 		
-		String callback = ""
 		int i = actors.length
 		while i > 0
 			i -= 1
-			int cumSpot = anim.GetCum(i)
-			int actorGender = sexlab.GetGender(actors[i])
-		;	log(anim.name + " - cumSpot for position " + i + ": " + cumSpot)
-			If ((actorGender == 1 && config.femaleEnabled) || (actorGender == 0 && config.maleEnabled)) && cumSpot != -1; && cumSpot != 2
-				; only inflate if the actor is female (or male pretending to be female!) and the animation position has cum effect set for something else than oral only
-				If actors[i] == player && sr_CumEffectsEnabled.GetValueInt() > 0
-					dialogue.modMod(30)
-					currentActors = actors
-					currentType = currentPool
-					RegisterForModEvent("fhu.playerInflated", "PlayerInflationDone")
-					callback = "fhu.playerInflated"
-				Else
-					callback = ""
-				EndIf
-				int tid = QueueActor(actors[i], true, currentPool, GetCumAmountForActor(actors[i], actors), 3.0, callback)
-				if tid < 0
-					warn("Inflaton slots full, skipping " + actors[i].GetLeveledActorBase().GetName() + "!")
-				Else
-					log(actors[i].GetLeveledActorBase().GetName() + ": fill queued as job " + tid + ".")
-				EndIf
+			If anim.GetCum(i) != -1
+				QueueSceneFill(actors[i], actors, currentPool)
 			EndIf
 		EndWhile
 		InflateQueued()
@@ -2734,7 +2786,7 @@ State MonitoringInflation
 			While n > 0
 				n -= 1
 				a = FormListGet(self, INFLATED_ACTORS, n) as Actor
-				if a && a.Is3DLoaded() && !a.IsDead() && !a.IsInCombat() && !a.IsInFaction(slAnimatingFaction) ; && a.GetCurrentScene() == none - we need it? moved to `isAnimating` function
+				if a && a.Is3DLoaded() && !a.IsDead() && !a.IsInCombat() && !InScene(a) ; && a.GetCurrentScene() == none - we need it? moved to `isAnimating` function
 					plugged = isPlugged(a)
 					If a == player
 						sr_plugged.setValueInt(plugged)
@@ -3932,11 +3984,19 @@ Function DropOldBellyBone(Actor a, bool firstPerson, bool female)
 	EndIf
 EndFunction
 
+; In a SexLab or an OStim scene
+bool Function InScene(Actor a)
+	If slAnimatingFaction && a.IsInFaction(slAnimatingFaction)
+		return true
+	EndIf
+	return config.OStimFaction && a.IsInFaction(config.OStimFaction)
+EndFunction
+
 bool Function isAnimating(Actor akActor) ; TODO too many dependency
 	If (akActor.IsOnMount() || akActor.GetCurrentScene() != none || akActor.GetSitState() != 0)
 		return true
 	EndIf
-	If (slAnimatingFaction && akActor.IsInFaction(slAnimatingFaction) ) 
+	If InScene(akActor)
 		return true
 	EndIf
 	If (config.zadAnimatingFaction && akActor.IsInFaction(config.zadAnimatingFaction) ) 

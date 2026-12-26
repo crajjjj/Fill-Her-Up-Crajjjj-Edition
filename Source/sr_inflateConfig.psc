@@ -186,6 +186,7 @@ bool BeeingFemale_Installed
 Faction Property zadAnimatingFaction auto 
 Faction Property DefeatFaction auto 
 Faction Property UDMinigameFaction auto 
+Faction Property OStimFaction auto hidden ; who is in an OStim scene; None without OStim
 Faction Property BathinginSkyrimFaction auto 
 
 bool property addedEvents = true autoreadonly hidden
@@ -272,6 +273,8 @@ Function VerifyMods()
 	If Game.GetModByName("UnforgivingDevices.esp") != 255
 		UDMinigameFaction		= Game.GetFormFromFile(0x00150DA3, "UnforgivingDevices.esp") as Faction
 	EndIf
+
+	OStimFaction = sr_IntOStim.SceneFaction()
 
 	If Game.GetModByName("Bathing in Skyrim.esp") != 255
 		; TODO:
@@ -768,6 +771,12 @@ Event OnPageReset(String page)
 			AddTextOption("$FHU_Fertility", "$Installed")
 		Else
 			AddTextOption("$FHU_Fertility", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
+
+		If OStimFaction
+			AddTextOption("OStim", "$Installed")
+		Else
+			AddTextOption("OStim", "$NotInstalled", OPTION_FLAG_DISABLED)
 		EndIf
 
 		SetCursorPosition(1)

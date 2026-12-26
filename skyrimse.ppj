@@ -10,7 +10,7 @@
     Final="false">
     <Variables>
         <!-- Set the name of your mod: -->
-        <Variable Name="ModName" Value="FHU crajjj edition 3.0.0" />
+        <Variable Name="ModName" Value="FHU crajjj edition 3.0.1" />
         <!-- <Variable Name="ModName" Value="FHU baka 2.0.3 patch" /> -->
         <!-- The folder where you store all of your mods -->
         <Variable Name="ModsFolder" Value="C:\Playground\Skyrim\mods" />
@@ -23,6 +23,7 @@
         <Import>.\dependencies\FNIS Sexy Move SE 7.2\Data\Source\Scripts</Import>
         <Import>.\dependencies\PapyrusUtil\Source\Scripts</Import>
         <Import>.\dependencies\SexLab Separate Orgasm\Scripts\Source</Import>
+        <Import>.\dependencies\OStim Standalone 7.5.2\Scripts\Source</Import>
         <Import>.\dependencies\SLAXSE2022\scripts\Source</Import>
         <Import>.\dependencies\MfgFix NG\source\scripts</Import>
         <Import>.\dependencies\Sexlab\scripts\Source</Import>

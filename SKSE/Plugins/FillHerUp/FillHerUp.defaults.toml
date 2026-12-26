@@ -37,7 +37,7 @@ animate = 1              # play the expel animations, fluids and stripping
 anim_mult = 1.0          # length of the expel animation (1.0 = 4 to 8 seconds)
 fail_chance = 50         # percent chance that pushing with the expel key fails
 tongue = 0               # the actor sticks her tongue out while expelling
-no_auto = 0              # nobody leaks by themselves over time
+no_auto = 0              # no automatic expelling: cum stays until it is pushed out or absorbed
 absorb = 0               # with no_auto: vaginal and anal cum is absorbed hour by hour
 digest = 0               # swallowed cum moves on into the anal pool over time
 digestion_ratio = 50     # percent of digested cum that reaches the anal pool

@@ -15,7 +15,7 @@ help: Fill Her Up test harness (settings and engine)
 subs:
   - name: status
     func: Status
-    help: Versions of the DLL and the scripts, and whether the settings and the SKSE menu are up
+    help: Versions of the DLL and the scripts, and whether the settings, the SKSE menu and OStim are there
   - name: reload
     func: Reload
     help: Re-read FillHerUp.toml after a hand edit

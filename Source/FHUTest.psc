@@ -10,6 +10,7 @@ String Function Status() Global
 	out += ", settings read: " + FHUNative.IsReady()
 	out += ", SKSE menu: " + FHUNative.HasMenu()
 	out += ", file untouched: " + FHUNative.IsPristine()
+	out += ", OStim: " + (sr_IntOStim.SceneFaction() != None)
 	return out
 EndFunction
 

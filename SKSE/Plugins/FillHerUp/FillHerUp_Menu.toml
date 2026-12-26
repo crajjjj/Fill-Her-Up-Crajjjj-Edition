@@ -231,16 +231,16 @@ control = "percent"
 [[setting]]
 key = "deflation.no_auto"
 group = "Over time"
-label = "No leaking over time"
+label = "No automatic expelling"
 control = "flag"
-tip = "Nobody loses cum by themselves. It stays until it is pushed out or absorbed."
+tip = "No Auto Deflation in older versions. Nobody loses cum by themselves: it stays until it is pushed out or absorbed. Only somebody filled past the limit still leaks the excess."
 
 [[setting]]
 key = "deflation.absorb"
 group = "Over time"
 label = "Absorb cum"
 control = "flag"
-tip = "Only with No leaking over time. Every game hour one hole absorbs its amount below and arousal rises. Plugs prevent it."
+tip = "Only with No automatic expelling. Every game hour one hole absorbs its amount below and arousal rises. Plugs prevent it."
 
 [[setting]]
 key = "deflation.digest"
