@@ -1,0 +1,69 @@
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+	<moduleName>Fill Her Up, crajjj edition</moduleName>
+	<!-- Everything but the plugin is the same for both choices. The zip keeps the layout of a
+	     Data folder with the SexLab plugin on top, so it also works unpacked by hand. -->
+	<requiredInstallFiles>
+		<folder source="CalienteTools" destination="CalienteTools" />
+		<folder source="Interface" destination="Interface" />
+		<folder source="meshes" destination="meshes" />
+		<folder source="Scripts" destination="Scripts" />
+		<folder source="SEQ" destination="SEQ" />
+		<folder source="SKSE" destination="SKSE" />
+		<folder source="Sound" destination="Sound" />
+		<folder source="Source" destination="Source" />
+		<folder source="textures" destination="textures" />
+		<file source="readme.txt" destination="readme.txt" />
+	</requiredInstallFiles>
+	<installSteps order="Explicit">
+		<installStep name="Your scene mod">
+			<optionalFileGroups order="Explicit">
+				<group name="Which mod plays your scenes?" type="SelectExactlyOne">
+					<plugins order="Explicit">
+						<plugin name="SexLab (with or without OStim)">
+							<description>For SexLab or SexLab P+. Needs SexLab.esm and SexLabAroused.esm. If you have OStim as well, its scenes fill too.</description>
+							<files>
+								<file source="sr_FillHerUp.esp" destination="sr_FillHerUp.esp" priority="0" />
+							</files>
+							<typeDescriptor>
+								<dependencyType>
+									<defaultType name="Optional" />
+									<patterns>
+										<pattern>
+											<dependencies operator="And">
+												<fileDependency file="SexLab.esm" state="Active" />
+											</dependencies>
+											<type name="Recommended" />
+										</pattern>
+									</patterns>
+								</dependencyType>
+							</typeDescriptor>
+						</plugin>
+						<plugin name="OStim only">
+							<description>For OStim Standalone without SexLab. Needs OStim.esp. SexLab and SexLab Aroused are not needed. Comments of NPCs go by how full she is, not by the cum on her skin.</description>
+							<files>
+								<file source="OStim only\sr_FillHerUp.esp" destination="sr_FillHerUp.esp" priority="0" />
+							</files>
+							<typeDescriptor>
+								<dependencyType>
+									<defaultType name="Optional" />
+									<patterns>
+										<pattern>
+											<dependencies operator="And">
+												<fileDependency file="OStim.esp" state="Active" />
+												<dependencies operator="Or">
+													<fileDependency file="SexLab.esm" state="Missing" />
+													<fileDependency file="SexLab.esm" state="Inactive" />
+												</dependencies>
+											</dependencies>
+											<type name="Recommended" />
+										</pattern>
+									</patterns>
+								</dependencyType>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+	</installSteps>
+</config>

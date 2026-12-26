@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30001
+	return 30002
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.1"
+	return "3.0.2"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -63,6 +63,10 @@ EndFunction
 bool Function SetBool(String asKey, bool abValue) Global
 	return SetInt(asKey, abValue as int)
 EndFunction
+
+; ---- keywords ----------------------------------------------------------------------
+; One of the form's keywords has asText in its editor ID, whatever the case
+bool Function HasKeywordText(Form akForm, String asText) Global Native
 
 ; ---- races -------------------------------------------------------------------------
 ; How much one orgasm of a partner of this race adds, before the cum multiplier.

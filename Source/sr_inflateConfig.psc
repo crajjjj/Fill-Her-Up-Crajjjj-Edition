@@ -773,6 +773,11 @@ Event OnPageReset(String page)
 			AddTextOption("$FHU_Fertility", "$NotInstalled", OPTION_FLAG_DISABLED)
 		EndIf
 
+		If inflater.sexlab
+			AddTextOption("SexLab", "$Installed")
+		Else
+			AddTextOption("SexLab", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
 		If OStimFaction
 			AddTextOption("OStim", "$Installed")
 		Else
@@ -851,7 +856,7 @@ Function UpdateActorInfo(Form akForm)
 
 	String genderString = "Male"
 	bool isMale = true
-	If inflater.sexlab.GetGender(akActor) == 1
+	If inflater.SexOf(akActor) == 1
 		genderString = "Female"
 		isMale = false
 	EndIf

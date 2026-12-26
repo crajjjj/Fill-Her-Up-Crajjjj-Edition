@@ -10,7 +10,7 @@
     Final="false">
     <Variables>
         <!-- Set the name of your mod: -->
-        <Variable Name="ModName" Value="FHU crajjj edition 3.0.1" />
+        <Variable Name="ModName" Value="FHU crajjj edition 3.0.2" />
         <!-- <Variable Name="ModName" Value="FHU baka 2.0.3 patch" /> -->
         <!-- The folder where you store all of your mods -->
         <Variable Name="ModsFolder" Value="C:\Playground\Skyrim\mods" />
@@ -60,11 +60,18 @@
             <Include>*.dds</Include>
         </Package> -->
     </Packages>
+    <!-- The OStim-only plugin is made from sr_FillHerUp.esp on every build. Never edit it. -->
+    <PreBuildEvent Description="OStim-only plugin" UseInBuild="true">
+        <Command>python tools\make_ostim_plugin.py</Command>
+    </PreBuildEvent>
     <!-- The following section is for .zip archive. You can enable it by setting Zip="true" in the PapyrusProject -->
     <!-- Full standalone install (FHU crajjj edition): the complete CORE module, not a script-only patch. -->
     <ZipFiles Output="Build">
         <ZipFile Name="@ModName" RootDir="." Compression="deflate">
             <Include NoRecurse="true">sr_FillHerUp.esp</Include>
+            <!-- The installer asks which scene mod plays; this is the plugin of its "OStim only" -->
+            <Match In="fomod">*.xml</Match>
+            <Match In="OStim only">sr_FillHerUp.esp</Match>
             <Include NoRecurse="true">readme.txt</Include>
             <Match In="Scripts">*.pex</Match>
             <Match In="Source">*.psc</Match>

@@ -1,3 +1,8 @@
+V3.0.2 (crajjj edition)
+- The installer asks which mod plays your scenes: SexLab (with or without OStim), or OStim only
+- "OStim only" needs neither SexLab nor SexLab Aroused
+- To change the choice later, install again and pick the other one
+
 V3.0.1 (crajjj edition)
 - Soft dependency: OStim Standalone. Its scenes fill like SexLab scenes do, for the player
   and for NPCs. SexLab stays required

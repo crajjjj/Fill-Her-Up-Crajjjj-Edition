@@ -55,7 +55,7 @@ EndEvent
 
 Function ProcessMessage()
 	Actor pl = inflater.player
-	int sex = inflater.sexlab.GetGender(pl)
+	int sex = inflater.SexOf(pl)
 	bool vag = inflater.GetVaginalCum(pl) > 0
 	bool an = inflater.GetAnalCum(pl) > 0
 	int pluggedType = inflater.IsPlugged(pl)
@@ -97,16 +97,16 @@ String Function GetMessage(int percent, bool plugged, int type, int sex = 1)
 	
 	String keyEither = skey + "either"
 	int count = JsonUtil.StringListCount(file, keyEither)
-	String[] all = sslUtility.StringArray(count)
+	String[] all = Utility.CreateStringArray(count)
 	JsonUtil.StringListSlice(file, keyEither, all)
 	
 	If type == 1 || (type == 3 && sex == 1) ; If it's Vaginal, or it's both AND they have a Vagina
 		String keyVag = skey + "vaginal"
 		count = JsonUtil.StringListCount(file, keyVag)
 		If count > 0
-			String[] vagMsg = sslUtility.StringArray(count)
+			String[] vagMsg = Utility.CreateStringArray(count)
 			JsonUtil.StringListSlice(file, keyVag, vagMsg)
-			all = sslUtility.MergeStringArray(vagMsg, all)
+			all = PapyrusUtil.MergeStringArray(all, vagMsg)
 		EndIf
 	EndIf
 	
@@ -114,9 +114,9 @@ String Function GetMessage(int percent, bool plugged, int type, int sex = 1)
 		String keyAn = skey + "anal"
 		count = JsonUtil.StringListCount(file, keyAn)
 		If count > 0 
-			String[] anMsg = sslUtility.StringArray(count)
+			String[] anMsg = Utility.CreateStringArray(count)
 			JsonUtil.StringListSlice(file, keyAn, anMsg)
-			all = sslUtility.MergeStringArray(anMsg, all)
+			all = PapyrusUtil.MergeStringArray(all, anMsg)
 		EndIf 
 	EndIf
 
@@ -127,7 +127,7 @@ Function display(String msg)
 	Int ln = self.msgLength
 	Int stringLength = stringutil.GetLength(msg)
 	Int parts = math.ceiling(stringLength as Float / ln as Float)
-	String[] split = sslutility.StringArray(parts)
+	String[] split = Utility.CreateStringArray(parts)
 	Int n = 0
 	if stringutil.Find(msg, " ", 0) == -1
 		while n < parts

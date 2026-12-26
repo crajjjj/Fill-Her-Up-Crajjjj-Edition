@@ -1,7 +1,6 @@
 Scriptname sr_inflateQuest extends Quest
 
 import StorageUtil
-import sr_HentairimUtils
 
 sr_inflateConfig Property config auto
 sr_infDeflateAbility Property defAlias Auto
@@ -82,7 +81,9 @@ Spell Property encumber20 Auto
 Spell Property encumber25 Auto
 
 Spell Property sr_expelcumspell Auto
-SexLabFramework Property sexlab auto
+; SexLab's quest and its animating faction, None without SexLab (FindSexLab). Only
+; sr_IntSexLab knows the quest as what it is.
+Quest Property sexlab auto
 Faction Property slAnimatingFaction auto
 
 Package Property stayStillPackage auto
@@ -555,6 +556,8 @@ Function maintenance()
 	Require(hasNative, "FillHerUp.dll is not loaded. Nothing fills or drains until it is.")
 	Require(SKSE.GetPluginVersion("SLIFNG") != -1, "SLIF NG is not installed. No belly grows without it.")
 	Require(SKSE.GetPluginVersion("AudioUtil") != -1, "AudioUtil is not installed. There are no moans without it.")
+	FindSexLab()
+	Require(sexlab != None || sr_IntOStim.SceneFaction() != None, "Neither SexLab nor OStim is installed. No scene fills anybody.")
 
 	RegisterSexLabEvents()
 	BaboAnimsSet()
@@ -579,6 +582,25 @@ Function maintenance()
 	EndIf
 EndFunction
 
+; SexLab and SexLab Aroused, looked up on every load: both are optional, may come or go
+; between two saves, and a save keeps what was found before
+Function FindSexLab()
+	Quest api = None
+	Faction inScene = None
+	If Game.GetModByName("SexLab.esm") != 255
+		api = Game.GetFormFromFile(0x000D62, "SexLab.esm") as Quest
+		inScene = Game.GetFormFromFile(0x00E50F, "SexLab.esm") as Faction
+	EndIf
+	sexlab = api
+	slAnimatingFaction = inScene
+	If !SLA_AnalPlug ; the OStim-only plugin does not name SexLab Aroused's keywords
+		SLA_AnalPlug = Keyword.GetKeyword("SLA_AnalPlug")
+		SLA_AnalPlugBeads = Keyword.GetKeyword("SLA_AnalPlugBeads")
+		SLA_AnalPlugTail = Keyword.GetKeyword("SLA_AnalPlugTail")
+		SLA_VaginalBeads = Keyword.GetKeyword("SLA_VaginalBeads")
+	EndIf
+EndFunction
+
 ; What FHU cannot do its work without. Said on every load, because nothing else shows it:
 ; a call into a mod that is not there only leaves a line in the Papyrus log.
 Function Require(bool there, String loss)
@@ -595,9 +617,11 @@ EndFunction
 ; Enabled setting changes, so switching the mod on takes effect at once.
 Function RegisterSexLabEvents()
 	if config.enabled
-		RegisterForModEvent("HookOrgasmStart", "Orgasm")
-		RegisterForModEvent("HookAnimationEnd", "FHUSexlabEnd")
-		RegisterForModEvent("SexLabOrgasmSeparate", "OrgasmSeparate")
+		If sexlab
+			RegisterForModEvent("HookOrgasmStart", "Orgasm")
+			RegisterForModEvent("HookAnimationEnd", "FHUSexlabEnd")
+			RegisterForModEvent("SexLabOrgasmSeparate", "OrgasmSeparate")
+		EndIf
 		If config.OStimFaction
 			RegisterForModEvent("ostim_actor_orgasm", "OStimOrgasm")
 		EndIf
@@ -623,9 +647,12 @@ event EggHatch()
 Endevent
 
 event FHUSexlabEnd(int tid, bool HasPlayer)
-	Actor[] actors = sexlab.HookActors(tid)
-	sslBaseAnimation anim = sexlab.HookAnimation(tid)
-	
+	If !sexlab
+		return
+	EndIf
+	Actor[] actors = sr_IntSexLab.SceneActors(sexlab, tid)
+	int holes = sr_IntSexLab.SceneHoles(sexlab, tid)
+
 	If actors.length == 0
 		log("Fill her up sex end: no actors, aborting")
 		return
@@ -638,10 +665,10 @@ event FHUSexlabEnd(int tid, bool HasPlayer)
 	log("Fill her up sex end")
 	int iinjector = 0
 	String injectorstring = ""
-	if anim.hasTag("Vaginal");Do I need both vaginal and anal case?
+	if Math.LogicalAnd(holes, VAGINAL) != 0;Do I need both vaginal and anal case?
 		injectorstring = "sr.inflater.injector"
 		iinjector = 1
-	elseif anim.hasTag("Anal")
+	elseif Math.LogicalAnd(holes, ANAL) != 0
 		injectorstring = "sr.inflater.analinjector"
 		iinjector = 2
 	endif
@@ -712,7 +739,7 @@ Event OrgasmSeparate(Form ActorRef, Int Thread)
 	; iClimaxType==SLSO; on classic/SLSO it is the SexLab bool). When it is off, the
 	; legacy HookOrgasmStart path handles the scene, so ignore stray separate-orgasm
 	; events here to avoid double-counting (and the console spam some setups produce).
-	If !sexlab.config.SeparateOrgasms
+	If !sexlab || !sr_IntSexLab.SeparateOrgasms(sexlab)
 		return
 	EndIf
 	actor akActor = ActorRef as actor
@@ -720,84 +747,35 @@ Event OrgasmSeparate(Form ActorRef, Int Thread)
 		return
 	EndIf
 
-	Actor[] actors = sexlab.HookActors(thread)
-	sslBaseAnimation anim = sexlab.HookAnimation(thread)
-	SslThreadController threadContr = SexLab.GetController(thread)
-	int Stage = threadContr.Stage
-	
- 	int pos = GetActorPositionFromList(actors, akActor)
-    ;String stageTagsAll = GetStageTagsAsString(animation, Stage)
-    String penetrationLabel = sr_HentairimUtils.PenetrationLabel(anim, Stage, pos)
-    String oralLabel = sr_HentairimUtils.OralLabel(anim, Stage, pos)
-    String stimulationLabel = sr_HentairimUtils.StimulationLabel(anim, Stage, pos)
-    String penisActionLabel = sr_HentairimUtils.PenisActionLabel(anim, Stage, pos)
-    String endingLabel = sr_HentairimUtils.EndingLabel(anim, Stage, pos)
-    ;log(">>Penetration:" + penetrationLabel + ".Oral:" + oralLabel + ".Stimul:" + stimulationLabel + ".Penis:" + penisActionLabel + ".Ending:" + endingLabel  )
-
-	Bool inflateTrigger = false
-	Bool legacyCondition = anim.hasTag("Vaginal") || anim.hasTag("Oral") || anim.hasTag("Anal") || anim.hasTag("Blowjob")
-	Bool isCummedInside = false
-	Bool isDP = false
-
-    Bool isVaginalInside = true
-    Bool isAnalInside = true
-    Bool isOralInside= true
-
-    if isAnimationHentairimTaggedStrings(penetrationLabel, oralLabel, stimulationLabel, endingLabel, penisActionLabel)
-		log(">>Actor:" + akActor.GetLeveledActorBase().GetName() + ":p[" + pos + "],s["+ stage + "]. Penetration:" + penetrationLabel + ".Oral:" + oralLabel + ".Stimul:" + stimulationLabel + ".Penis:" + penisActionLabel + ".Ending:" + endingLabel)
-    	isVaginalInside = IsGivingVaginalPenetration(penisActionLabel)
-    	isAnalInside =  IsGivingAnalPenetration(penisActionLabel)
-    	isOralInside =  IsGettingSuckedoff(penisActionLabel)
-		inflateTrigger = legacyCondition && (isVaginalInside || isAnalInside || isOralInside )
-    Else
-		log(">>Actor:" + akActor.GetLeveledActorBase().GetName() + ":p[" + pos + "],s["+ stage + "]. No hentairim stage tags detected. Fallback to regular tags")
-		inflateTrigger = legacyCondition
-    endif
-
-	If inflateTrigger
-		If (!IsFFCumAllowed() && sexlab.MaleCount(actors) < 1 && sexlab.CreatureCount(actors) < 1)
-			return
-		EndIf
-		
-		int currentPool = 0
-		If anim.hasTag("Vaginal") && isVaginalInside
-			log(">>(SLSO) Vaginal penetration detected.")
-			currentPool = Math.LogicalOr(currentPool, VAGINAL)
-		EndIf
-		If anim.hasTag("Anal") && isAnalInside
-			log(">>(SLSO) Anal penetration detected")
-			currentPool = Math.LogicalOr(currentPool, ANAL)
-		EndIf
-		If (anim.hasTag("Oral") || anim.hasTag("Blowjob")) && isOralInside
-			log(">>(SLSO) Oral penetration detected")
-			currentPool = Math.LogicalOr(currentPool, ORAL)
-			;Debug.notification("Oral " + currentPool as int)
-		EndIf
-
-		If currentPool == 0
-			return
-		EndIf
-		
-		int i = actors.length
-		Actor[] cumSource = new Actor[1]
-		cumSource[0] = akActor
-
-		while i > 0
-			i -= 1
-			; a position the animation gives no cum effect takes nothing
-			If akActor != actors[i] && anim.GetCum(i) != -1
-				QueueSceneFill(actors[i], cumSource, currentPool)
-			EndIf
-		EndWhile
-		InflateQueued()
+	Actor[] actors = sr_IntSexLab.SceneActors(sexlab, Thread)
+	int pool = sr_IntSexLab.ClimaxHoles(sexlab, Thread, akActor, self)
+	If pool == 0 || !HasCumSource(actors)
+		return
 	EndIf
+
+	Actor[] cumSource = new Actor[1]
+	cumSource[0] = akActor
+	Actor[] receivers = sr_IntSexLab.Receivers(sexlab, Thread)
+	int i = receivers.length
+	while i > 0
+		i -= 1
+		If receivers[i] && receivers[i] != akActor
+			QueueSceneFill(receivers[i], cumSource, pool)
+		EndIf
+	EndWhile
+	InflateQueued()
 EndEvent
+
+; Somebody in the scene can leave cum: a man or a creature, or anybody when women count too
+bool Function HasCumSource(Actor[] actors)
+	return IsFFCumAllowed() || sr_IntSexLab.HasMaleOrCreature(sexlab, actors)
+EndFunction
 
 ; One receiver of a scene, SexLab or OStim: queues what the sources leave in her, if the
 ; settings let her sex be filled. pool: the holes, VAGINAL + ANAL + ORAL. The caller starts
 ; the queue (InflateQueued) once everybody is in it. Returns whether her fill is in it.
 bool Function QueueSceneFill(Actor a, Actor[] sources, int pool)
-	int gender = sexlab.GetGender(a)
+	int gender = SexOf(a)
 	If !((gender == 1 && config.femaleEnabled) || (gender == 0 && config.maleEnabled))
 		return false
 	EndIf
@@ -827,7 +805,7 @@ Event OStimOrgasm(string eventName, string sceneId, float threadId, Form sender)
 		return
 	EndIf
 	String donorName = donor.GetLeveledActorBase().GetName()
-	If sexlab.GetGender(donor) == 1 && !IsFFCumAllowed()
+	If SexOf(donor) == 1 && !IsFFCumAllowed()
 		log("OStim: " + donorName + " climaxed, not a cum source by the settings.")
 		return
 	EndIf
@@ -891,7 +869,7 @@ bool Function SeparateOrgasmEventsAvailable()
 	EndIf
 	; Not SKSE.GetPluginVersion("SexLabUtil"): classic SexLab ships that DLL too, so
 	; the test was true everywhere and classic + "Separate Orgasms" never inflated.
-	return IsSexLabPPlus()
+	return sr_IntSexLab.IsPPlus()
 EndFunction
 
 Event Orgasm(int thread, bool hasPlayer)
@@ -901,42 +879,30 @@ Event Orgasm(int thread, bool hasPlayer)
 	; SLSO's "always orgasm" options), so ignore it here to avoid inflating twice.
 	; With base SexLab's own "Separate Orgasms" toggle this hook is the ONLY
 	; signal we get, so it must be handled here.
-	If sexlab.config.SeparateOrgasms && SeparateOrgasmEventsAvailable()
+	If !sexlab
+		return
+	EndIf
+	If sr_IntSexLab.SeparateOrgasms(sexlab) && SeparateOrgasmEventsAvailable()
 		log("Orgasm hook for thread " + thread + ": deferred to separate-orgasm events.")
 		return
 	EndIf
 	log("Orgasm hook for thread " + thread + ": handling on the legacy path.")
-	Actor[] actors = sexlab.HookActors(thread)
-	sslBaseAnimation anim = sexlab.HookAnimation(thread)
-	If anim.hasTag("Vaginal") || anim.hasTag("Oral") || anim.hasTag("Anal") || anim.hasTag("Blowjob")
-		If ( !IsFFCumAllowed() && sexlab.MaleCount(actors) < 1 && sexlab.CreatureCount(actors) < 1)
-			return 
-		EndIf
-		
-		int currentPool = 0
-		If anim.hasTag("Vaginal")
-			logAndPrint(">> Vaginal penetration detected.")
-			currentPool = Math.LogicalOr(currentPool, VAGINAL)
-		EndIf
-		If anim.hasTag("Anal")
-			logAndPrint(">> Anal penetration detected")
-			currentPool = Math.LogicalOr(currentPool, ANAL)
-		EndIf
-		If anim.hasTag("Oral") || anim.hasTag("Blowjob")
-			logAndPrint(">> Oral penetration detected")
-			currentPool = Math.LogicalOr(currentPool, ORAL)
-			;Debug.notification("Oral " + currentPool as int)
-		EndIf
-		
-		int i = actors.length
-		while i > 0
-			i -= 1
-			If anim.GetCum(i) != -1
-				QueueSceneFill(actors[i], actors, currentPool)
-			EndIf
-		EndWhile
-		InflateQueued()
+	Actor[] actors = sr_IntSexLab.SceneActors(sexlab, thread)
+	int pool = sr_IntSexLab.SceneHoles(sexlab, thread)
+	If pool == 0 || !HasCumSource(actors)
+		return
 	EndIf
+	logAndPrint(">> Everybody climaxed, holes " + pool)
+
+	Actor[] receivers = sr_IntSexLab.Receivers(sexlab, thread)
+	int i = receivers.length
+	while i > 0
+		i -= 1
+		If receivers[i]
+			QueueSceneFill(receivers[i], actors, pool)
+		EndIf
+	EndWhile
+	InflateQueued()
 EndEvent
 
 bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
@@ -1020,10 +986,16 @@ Function FHUmoanSoundAfterEffect(ObjectReference aksource, int type, int CumType
 	MfgConsoleFuncExt.ResetMfg(aksource as Actor)
 EndFunction
 
-; SexLab P+ reports 2.x; classic SexLab 1.6x
-bool Function IsSexLabPPlus()
-	String ver = SexLabUtil.GetStringVer()
-	return StringUtil.Find(ver, "2.") == 0
+; 0 male, 1 female, 2 or 3 a creature. SexLab knows it better than the body does: there
+; the player can choose what somebody counts as.
+int Function SexOf(Actor a)
+	If sexlab
+		return sr_IntSexLab.Gender(sexlab, a)
+	EndIf
+	If !a.HasKeyword(ActorTypeNPC)
+		return 2
+	EndIf
+	return a.GetLeveledActorBase().GetSex()
 EndFunction
 
 float Function GetCumAmountForActor(Actor a, Actor[] all)
@@ -1033,20 +1005,24 @@ float Function GetCumAmountForActor(Actor a, Actor[] all)
 	while i > 0
 		i -= 1
 		current = all[i]
-		If current != a && current.haskeyword(ActortypeNPC) && ( sexlab.GetGender(current) != 1 || IsFFCumAllowed() )
-			tot += (RaceAmount(current.GetLeveledActorBase().GetRace()) * cumMult)
-		Elseif current != a && !current.haskeyword(ActortypeNPC) && ( sexlab.GetGender(current) != 1 || IsFFCumAllowed() )
-			tot += VerifyRace(current)
+		If current != a && (SexOf(current) != 1 || IsFFCumAllowed())
+			If current.haskeyword(ActortypeNPC)
+				tot += (RaceAmount(current.GetLeveledActorBase().GetRace()) * cumMult)
+			Else
+				tot += VerifyRace(current)
+			EndIf
 		EndIf
 	endWhile
 	return tot
 EndFunction
 
+; The creature type in SexLab's words ("Wolves"), "" without SexLab or for a creature it
+; does not know
 String Function GetCreatureRaceKey(Actor Target)
-        String RaceKey = sslCreatureAnimationSlots.GetRaceKey(Target.GetLeveledActorBase().GetRace())
-        if RaceKey
-                Return RaceKey
-        endif
+	If !sexlab
+		return ""
+	EndIf
+	return sr_IntSexLab.CreatureKey(Target.GetLeveledActorBase().GetRace())
 EndFunction
 
 int Function GetRaceIndex(string RaceName)
@@ -1160,9 +1136,7 @@ int Function GetCreatureRaceint(Actor Target)
                 return -1
         endif
 
-        String RaceName = sslCreatureAnimationSlots.GetRaceKey(Target.GetLeveledActorBase().GetRace())
-        ;log(RaceName + " get registered in Fill Her Up")
-        return GetRaceIndex(RaceName)
+        return GetRaceIndex(GetCreatureRaceKey(Target))
 EndFunction
 
 Float Function VerifyRace(Actor CreatureActor)
@@ -1503,9 +1477,14 @@ Function EquiprandomTongue(actor akActor, Bool BEquip)
 	endif
 EndFunction
 
+; Marked by its mod as not to be taken off: SexLabNoStrip and its like
+bool Function StaysOn(Armor worn)
+	return hasNative && FHUNative.HasKeywordText(worn, "NoStrip")
+EndFunction
+
 Function EquipLeak(Actor akActor, Armor leak)
 	Armor curr_armor = akActor.GetWornForm(leak.GetSlotMask()) as Armor
-	if curr_armor && SexLabUtil.HasKeywordSub(curr_armor, "NoStrip")
+	if curr_armor && StaysOn(curr_armor)
 		return
 	endif
 	If curr_armor
@@ -1538,15 +1517,9 @@ EndFunction
 
 
 Function StartLeakageAddCum(Actor akActor, int CumType)
-	If CumType == 1
-		sexlab.AddCum(akActor, true, false, false)
-	elseif CumType == 2
-		sexlab.AddCum(akActor, false, false, true)
-	elseif CumType == 3
-		sexlab.AddCum(akActor, false, true, false)
-	else
-		sexlab.AddCum(akActor)
-	endif
+	If sexlab
+		sr_IntSexLab.AddCum(sexlab, akActor, CumType)
+	EndIf
 EndFunction
 
 Function StartLeakageEmotionAndTongue(Actor akActor, int CumType)
@@ -2331,7 +2304,7 @@ Function ImportActor(Actor a)
 	If GetOralCum(a) > 0.0
 		UpdateOralFaction(a)
 	EndIf
-	If !a.IsInFaction(slAnimatingFaction)
+	If !InSexLabScene(a)
 		HandleOralOverflow(a) ; her scene may have ended while that job still held her
 	EndIf
 EndFunction
@@ -3267,7 +3240,7 @@ int thisSlot = 0x01
 	if (Math.LogicalAnd(thisSlot, slotsChecked) != thisSlot)
 		curr_armor = target.GetWornForm(thisSlot) as Armor
 		if curr_armor
-			if !SexLabUtil.HasKeywordSub(curr_armor, "NoStrip") && (FormListFind(target, "sr.inflater.equipped_leak", curr_armor) == -1) && (FormListFind(target, "sr.inflater.equipped_tongue", curr_armor) == -1)
+			if !StaysOn(curr_armor) && (FormListFind(target, "sr.inflater.equipped_leak", curr_armor) == -1) && (FormListFind(target, "sr.inflater.equipped_tongue", curr_armor) == -1)
 				;wornforms[index] = curr_armor
 				Target.UnequipItem(curr_armor, false, true)
 				;log("UnequipArmor from " + target + ": " + curr_armor)
@@ -3696,7 +3669,7 @@ EndFunction
 ; Whether female/female (and futa) partners count as cum sources. SexLab p+ ships
 ; the AllowFFCum property but hides its MCM toggle, so honor FHU's own option too.
 bool Function IsFFCumAllowed()
-	return sexlab.config.AllowFFCum || config.allowFFCum
+	return config.allowFFCum || (sexlab && sr_IntSexLab.AllowsFFCum(sexlab))
 EndFunction
 
 ; The vaginal + anal belly as last drawn (behind the pools while a fill ramps)
@@ -3722,19 +3695,25 @@ int Function isPlugged(Actor akActor);4Oral is not ready WIP
 		return -1
 	EndIf
 
-	If akActor.WornHasKeyword(SLA_AnalPlug) && (akActor.WornHasKeyword(SLA_VaginalBeads) || sexlab.GetGender(akActor) == 0)
+	bool slaVaginal = WearsOne(akActor, SLA_VaginalBeads)
+	If WearsOne(akActor, SLA_AnalPlug) && (slaVaginal || SexOf(akActor) == 0)
 		return 3
 	endif
 
-	If akActor.WornHasKeyword(zad_DeviousPlugAnal) && (akActor.WornHasKeyword(zad_DeviousPlugVaginal) || sexlab.GetGender(akActor) == 0)
+	If akActor.WornHasKeyword(zad_DeviousPlugAnal) && (akActor.WornHasKeyword(zad_DeviousPlugVaginal) || SexOf(akActor) == 0)
 		return 3
-	ElseIf akActor.WornHasKeyword(zad_DeviousPlugVaginal) || akActor.WornHasKeyword(SLA_VaginalBeads)
+	ElseIf akActor.WornHasKeyword(zad_DeviousPlugVaginal) || slaVaginal
 		return 1
-	ElseIf akActor.WornHasKeyword(zad_DeviousPlugAnal) || akActor.WornHasKeyword(SLA_AnalPlug)  || akActor.WornHasKeyword(SLA_AnalPlugBeads) || akActor.WornHasKeyword(SLA_AnalPlugTail)
+	ElseIf akActor.WornHasKeyword(zad_DeviousPlugAnal) || WearsOne(akActor, SLA_AnalPlug) || WearsOne(akActor, SLA_AnalPlugBeads) || WearsOne(akActor, SLA_AnalPlugTail)
 		return 2
 	Else
 		return 0
 	EndIf		
+EndFunction
+
+; akKeyword may be None: its mod is not installed
+bool Function WearsOne(Actor akActor, Keyword akKeyword)
+	return akKeyword && akActor.WornHasKeyword(akKeyword)
 EndFunction
 
 int Function isGagged(Actor akActor);0 = Not gagged, 1 = PermitOral Gagged, 2 = Gagged
@@ -3984,12 +3963,13 @@ Function DropOldBellyBone(Actor a, bool firstPerson, bool female)
 	EndIf
 EndFunction
 
+bool Function InSexLabScene(Actor a)
+	return slAnimatingFaction && a.IsInFaction(slAnimatingFaction)
+EndFunction
+
 ; In a SexLab or an OStim scene
 bool Function InScene(Actor a)
-	If slAnimatingFaction && a.IsInFaction(slAnimatingFaction)
-		return true
-	EndIf
-	return config.OStimFaction && a.IsInFaction(config.OStimFaction)
+	return InSexLabScene(a) || (config.OStimFaction && a.IsInFaction(config.OStimFaction))
 EndFunction
 
 bool Function isAnimating(Actor akActor) ; TODO too many dependency

@@ -175,7 +175,7 @@ Function TakeNext()
 	isAnal = Math.LogicalAnd(inflater.ANAL, jobMask) != 0
 	isOral = Math.LogicalAnd(inflater.ORAL, jobMask) != 0
 	If Math.LogicalAnd(inflater.VAGINAL, jobMask) != 0
-		If inflater.sexlab.GetGender(t) == 1
+		If inflater.SexOf(t) == 1
 			isVaginal = true
 		Else
 			isAnal = true
@@ -249,7 +249,7 @@ Function TryStart()
 				SendJobCallback(t, inflater.GetVaginalCum(t), inflater.GetAnalCum(t), inflater.GetOralCum(t))
 			endif
 		endif
-		if !t.IsInFaction(inflater.slAnimatingFaction)
+		if !inflater.InSexLabScene(t)
 			; no scene, or it ended while the fill waited or ramped: the scene end is
 			; what resolves the oral overflow, and it is not coming
 			inflater.HandleOralOverflow(t)

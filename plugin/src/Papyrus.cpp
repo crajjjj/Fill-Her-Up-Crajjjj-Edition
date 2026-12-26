@@ -73,6 +73,21 @@ namespace Papyrus
 			return Settings::Set(Str(a_key), Str(a_value));
 		}
 
+		// Papyrus hands a text over in whatever casing the game met it in first
+		bool HasKeywordText(Tag*, RE::TESForm* a_form, RE::BSFixedString a_text)
+		{
+			const auto* holder = a_form ? a_form->As<RE::BGSKeywordForm>() : nullptr;
+			const auto  text = Str(a_text);
+			if (!holder || text.empty()) {
+				return false;
+			}
+			const auto same = [](unsigned char a_left, unsigned char a_right) { return std::tolower(a_left) == std::tolower(a_right); };
+			return std::ranges::any_of(holder->GetKeywords(), [&](const RE::BGSKeyword* a_keyword) {
+				const auto id = a_keyword ? Str(a_keyword->formEditorID) : std::string{};
+				return !std::ranges::search(id, text, same).empty();
+			});
+		}
+
 		float GetRaceAmount(Tag*, RE::TESRace* a_race)
 		{
 			return static_cast<float>(Races::HumanoidAmount(a_race));
@@ -168,6 +183,7 @@ namespace Papyrus
 		FHU_NATIVE(SetInt);
 		FHU_NATIVE(SetFloat);
 		FHU_NATIVE(SetString);
+		FHU_NATIVE(HasKeywordText);
 		FHU_NATIVE(GetRaceAmount);
 		FHU_NATIVE(GetCreatureAmount);
 		FHU_NATIVE(SetRaceAmount);
