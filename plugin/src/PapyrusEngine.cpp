@@ -178,6 +178,22 @@ namespace Papyrus
 			return out;
 		}
 
+		std::vector<float> FillSpill(Tag*, RE::Actor* a_actor, std::int32_t a_mask, float a_amount, std::int32_t a_belted, float a_now, float a_poolMax, float a_oralMax, std::int32_t a_exits)
+		{
+			std::vector<float> out(12, 0.0f);
+			if (!a_actor) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const auto r = Core::Fill(p, a_mask, Clean(a_amount), a_belted, Clean(a_now), Clean(a_poolMax), Clean(a_oralMax), a_exits);
+					out = { r.changed ? 1.0f : 0.0f, r.before.vag, r.before.anal, r.before.oral, p.vag, p.anal, p.oral, r.before.shown, r.target, r.bursting ? 1.0f : 0.0f,
+						r.outAnus, r.outMouth };
+				});
+			});
+			return out;
+		}
+
 		std::vector<float> CommitFill(Tag*, RE::Actor* a_actor, float a_drawn, float a_poolMax)
 		{
 			std::vector<float> out(5, 0.0f);
@@ -203,6 +219,24 @@ namespace Papyrus
 				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
 					const bool emptied = Core::Drain(p, a_hole, std::max(Clean(a_amount), 0.0f));
 					out = { emptied ? 1.0f : 0.0f, p.vag, p.anal, p.oral };
+				});
+			});
+			return out;
+		}
+
+		std::vector<float> SetPool(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax)
+		{
+			std::vector<float> out(5, 0.0f);
+			if (!a_actor || a_hole < 1 || a_hole > 3) {
+				return out;
+			}
+			With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
+				if (a_jobs.IsBusy(Id(a_actor))) {
+					return;
+				}
+				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+					const bool bursting = Core::SetPool(p, a_hole, std::max(Clean(a_amount), 0.0f), Clean(a_now), Clean(a_poolMax), Clean(a_oralMax));
+					out = { 1.0f, p.vag, p.anal, p.oral, bursting ? 1.0f : 0.0f };
 				});
 			});
 			return out;
@@ -534,8 +568,10 @@ namespace Papyrus
 		FHU_NATIVE(NextFilled);
 		FHU_NATIVE(AnyoneFilled);
 		FHU_NATIVE(Fill);
+		FHU_NATIVE(FillSpill);
 		FHU_NATIVE(CommitFill);
 		FHU_NATIVE(Drain);
+		FHU_NATIVE(SetPool);
 		FHU_NATIVE(ResolveOverflow);
 		FHU_NATIVE(Digest);
 		FHU_NATIVE(FillGap);

@@ -200,6 +200,9 @@ float Property POUR_ML = 30.0 autoreadonly hidden ; millilitres for 1 of a pool
 ; second when nearly empty, and what is added to that at a full belly
 float Property POUR_SPURT = 20.0 autoreadonly hidden
 float Property POUR_SPURT_FULL = 30.0 autoreadonly hidden
+; The leak other mods were told of (FHU_LeakStart): its hole (1, 2 or 3; 0 = none)
+String Property LEAK_TOLD = "sr.inflater.leak.told" autoreadonly hidden
+String Property LEAK_SOUND = "sr.inflater.leak.sound" autoreadonly hidden ; the handle of its sound
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
 String Property IMPREGNATED_AT_ANAL = "sr.inflater.impregnated.anal" autoreadonly hidden
 String Property LARVA_STEP_AT = "sr.inflater.larva.step.at" autoreadonly hidden
@@ -567,6 +570,7 @@ Function maintenance()
 
 	RegisterForModEvent("dhlp-Suspend", "OnDhlpSuspend" )
 	RegisterForModEvent("dhlp-Resume", "OnDhlpResume" )
+	RegisterForModEvent("FHU_DebugSetPool", "OnDebugSetPool")
 	; a suspend whose resume never came (scene interrupted, then saved) would
 	; otherwise hold auto-deflation for the rest of the save
 	dhlpSuspend = false
@@ -936,6 +940,9 @@ bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
 	bool needUpdate = false
 	if DeflateActor.isinfaction(inflaterAnimatingFaction)
 		needUpdate = true
+		If sr_SexlabMoanSound.GetValue() == 1 && GetIntValue(DeflateActor, LEAK_TOLD) == cumType
+			LeakSound(DeflateActor, cumType)
+		EndIf
 		if cumType < 3
 			if GetInflationPercentage(DeflateActor) < 50
 				FHUmoanSoundEffect(aksource, 1, cumType)
@@ -1601,17 +1608,20 @@ String Function PourLiquid(int spermtype)
 	return "cum"
 EndFunction
 
+; How full the pool behind this hole is: 1.0 at its size, up to 1.2 in the burst zone
+float Function Fullness(Actor akActor, int CumType)
+	If CumType == 3
+		return GetOralCum(akActor) / GetOralPoolSize(akActor)
+	EndIf
+	return GetInflationPercentage(akActor) / 100.0
+EndFunction
+
 ; Starts one. False = PourFX pours nothing here
 bool Function StartPour(Actor akActor, int CumType, int spermtype)
 	If !config.pourLeaks || !hasNative
 		return false
 	EndIf
-	float full
-	If CumType == 3
-		full = GetOralCum(akActor) / GetOralPoolSize(akActor)
-	Else
-		full = GetInflationPercentage(akActor) / 100.0
-	EndIf
+	float full = Fullness(akActor, CumType)
 	If !FHUNative.PourSpurts(akActor, CumType, PourLiquid(spermtype), (POUR_SPURT + POUR_SPURT_FULL * full) * config.leakStrength, 0.0)
 		return false
 	EndIf
@@ -1634,6 +1644,97 @@ Function PourOut(Actor akActor, int CumType, float perSecond)
 	If GetIntValue(akActor, POUR_LEAK) != CumType ; the leak was stopped meanwhile: this may have begun a new pour
 		FHUNative.PourStop(akActor)
 	EndIf
+EndFunction
+
+; ---- every leak, whoever draws it -----------------------------------------------------
+; Other mods hear of it: RegisterForModEvent("FHU_LeakStart", ...) and "FHU_LeakStop", with
+; (string eventName, string hole, float full, Form who). hole: "Vaginal", "Anal" or "Oral".
+; full: 0.0 to 1.0, how full she is there. Every start gets its stop, with full = 0.0.
+
+String Function HoleName(int CumType)
+	If CumType == 1
+		return "Vaginal"
+	ElseIf CumType == 2
+		return "Anal"
+	EndIf
+	return "Oral"
+EndFunction
+
+Function LeakStarted(Actor akActor, int CumType)
+	LeakEnded(akActor) ; one that never got to its end
+	float full = Fullness(akActor, CumType)
+	If full > 1.0
+		full = 1.0
+	EndIf
+	SetIntValue(akActor, LEAK_TOLD, CumType)
+	akActor.SendModEvent("FHU_LeakStart", HoleName(CumType), full)
+	log("Leak starts: " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(CumType) + ", full " + full)
+	If sr_SexlabMoanSound.GetValue() == 1 ; FHU's own recordings have it mixed in
+		LeakSound(akActor, CumType)
+	EndIf
+EndFunction
+
+Function LeakEnded(Actor akActor)
+	int hole = GetIntValue(akActor, LEAK_TOLD)
+	If hole <= 0
+		return
+	EndIf
+	UnsetIntValue(akActor, LEAK_TOLD)
+	UnsetIntValue(akActor, LEAK_SOUND) ; a sound that still plays rings out
+	akActor.SendModEvent("FHU_LeakStop", HoleName(hole), 0.0)
+	log("Leak ends: " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(hole))
+EndFunction
+
+; The leak is heard, under whatever she moans
+Function LeakSound(Actor akActor, int CumType)
+	If !config.leakSounds || sr_MoanSound.GetValue() != 1
+		return
+	EndIf
+	int handle = sr_IntAudioUtil.PlayLeak(akActor, CumType, Fullness(akActor, CumType) >= 0.5, GetIntValue(akActor, LEAK_SOUND))
+	If handle > 0
+		SetIntValue(akActor, LEAK_SOUND, handle)
+	EndIf
+EndFunction
+
+; ---- overflow: in a scene, what a full pool cannot hold leaves by the other end ----------
+
+; The open ends for FHUNative.FillSpill: ANAL and ORAL added up, 0 = nothing spills
+int Function SpillExits(Actor akActor)
+	If !config.overflowLeak || !config.animDeflate || !akActor.Is3DLoaded() || !InScene(akActor)
+		return 0
+	EndIf
+	int exits = 0
+	int plugged = isPlugged(akActor)
+	If plugged != 2 && plugged != 3 && !isBelted(akActor, 2)
+		exits += ANAL
+	EndIf
+	If !WearsOne(akActor, zad_DeviousGag) || isGagged(akActor) != 2
+		exits += ORAL
+	EndIf
+	return exits
+EndFunction
+
+; The scene goes on meanwhile: no animation, no undressing, and her face and her voice stay
+; the scene's
+Function StartSpill(Actor akActor, int CumType)
+	UnsetIntValue(akActor, PPA_LEAK)
+	StopPour(akActor)
+	int spermtype = GetSpermLastActor(akActor, CumType)
+	SetIntValue(akActor, ANIMATING_SPERMTYPE, spermtype)
+	LeakStarted(akActor, CumType)
+	If sr_SexlabMoanSound.GetValue() != 1
+		LeakSound(akActor, CumType) ; no recording plays here
+	EndIf
+	StartPour(akActor, CumType, spermtype)
+	If !StartPPALeak(akActor, CumType, spermtype)
+		StartLeakageAddCum(akActor, CumType)
+	EndIf
+EndFunction
+
+Function StopSpill(Actor akActor)
+	UnsetIntValue(akActor, PPA_LEAK) ; what is still in the hole runs out by itself
+	StopPour(akActor)
+	LeakEnded(akActor)
 EndFunction
 
 Function StopPour(Actor akActor)
@@ -1743,6 +1844,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		SweepUnlessBare(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
+		LeakStarted(akActor, CumType)
 		pour = StartPour(akActor, CumType, spermtype)
 		ppa = StartPPALeak(akActor, CumType, spermtype)
 		if !ppa && !pour
@@ -1763,6 +1865,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	If akActor.IsInCombat() || isAnimating(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
+		LeakStarted(akActor, CumType)
 		pour = StartPour(akActor, CumType, spermtype)
 		If !StartPPALeak(akActor, CumType, spermtype)
 			StartLeakageAddCum(akActor, CumType)
@@ -1806,6 +1909,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 				TryPlayIdle(akactor, BaboAnimsStart[animnum])
 			EndIf
 		EndIf 
+		LeakStarted(akActor, CumType)
 		pour = StartPour(akActor, CumType, spermtype)
 		ppa = StartPPALeak(akActor, CumType, spermtype)
 		If !ppa && !pour
@@ -2039,6 +2143,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 			undressing = StripForLeak(akActor, CumType)
 			isStripArmorExpected = false
 		EndIf
+		LeakStarted(akActor, CumType)
 		pour = StartPour(akActor, CumType, spermtype)
 		If canPPA
 			ppa = StartPPALeak(akActor, CumType, spermtype, undressing)
@@ -2293,6 +2398,7 @@ Function StopLeakage(Actor akActor, int cumType)
 	EndIf
 	UnsetIntValue(akActor, PPA_LEAK) ; what is still in the hole runs out by itself
 	StopPour(akActor)
+	LeakEnded(akActor)
 	int anim = GetIntValue(akActor, ANIMATING, 0)
 	int animnum = GetIntValue(akActor, ANIMATE_NUM, 0)
 	If anim > 0
@@ -2627,6 +2733,57 @@ Function SendDroppedCallback(Actor a, String callback, bool isFill)
 		ModEvent.PushFloat(eid, GetOralCum(a))
 	EndIf
 	ModEvent.Send(eid)
+EndFunction
+
+; A slider on the Debug page of the SKSE menu. strArg: the hole, numArg: what it holds now
+Event OnDebugSetPool(string eventName, string strArg, float numArg, Form sender)
+	SetHole(sender as Actor, strArg as int, numArg)
+EndEvent
+
+; For testing (the Debug page, "fhu set"): hole 1 (vaginal), 2 (anal) or 3 (oral) holds amount
+; from now on, 0 = empty. At once, without an animation, a message or a callback. False = nothing
+; was changed: the mod is off, or a job is on the actor.
+bool Function SetHole(Actor a, int hole, float amount)
+	If !a || !config.enabled || GetState() == "maintenance" || !EngineReady() || !TakeOver(a)
+		return false
+	EndIf
+	float[] r = FHUNative.SetPool(a, hole, amount, GameDaysPassed.GetValue(), GetPoolSize(a), GetOralPoolSize(a))
+	If !r || r.length < 5 || r[0] <= 0.0
+		return false
+	EndIf
+	log("Set by hand: " + a.GetLeveledActorBase().GetName() + ", vaginal " + r[1] + ", anal " + r[2] + ", oral " + r[3])
+	Mirror(a) ; ends a burst too
+	If hole == 1 && r[1] <= 0.0
+		EndImpregnation(a, 1)
+		If a == player
+			sr_InjectorFormlist.revert()
+		Else
+			FormListClear(a, "sr.inflater.injector")
+		EndIf
+	ElseIf hole == 2 && r[2] <= 0.0
+		EndImpregnation(a, 2)
+		FormListClear(a, "sr.inflater.analinjector")
+	EndIf
+	If r[1] + r[2] + r[3] > 0.0
+		FormListAdd(self, INFLATED_ACTORS, a, false)
+		If GetState() == ""
+			GoToState("MonitoringInflation")
+		EndIf
+		If r[4] > 0.0 && !a.HasMagicEffectWithKeyword(sr_WhyWontYouDispel)
+			a.AddSpell(sr_inflateBurstSpell, false)
+		EndIf
+	EndIf
+	ApplyBellyMorphs(a)
+	UpdateOralFaction(a)
+	If !DelistIfEmpty(a)
+		UpdateFaction(a)
+		EncumberActor(a)
+	EndIf
+	If a == player
+		SendPlayerCumUpdate(r[1], false)
+		SendPlayerCumUpdate(r[2], true)
+	EndIf
+	return true
 EndFunction
 
 ; Nobody stays in the list with nothing in her
@@ -3185,6 +3342,7 @@ Function ResetActorState(Form f)
         ; copy another script is just making (Mirror) ends up empty too
         If a && hasNative
 			StopPour(a)
+			LeakEnded(a)
 			FHUNative.ForgetActor(a)
         EndIf
         UnsetFloatValue(f, INFLATION_AMOUNT)

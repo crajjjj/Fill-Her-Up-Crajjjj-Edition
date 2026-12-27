@@ -6,6 +6,7 @@
 #              control = how to draw keys of the section that are not listed here
 # [[setting]]  key, group, label, tip, control (flag / int / percent / float /
 #              text / key), min, max, step, unit
+#              The group "Troubleshooting" is drawn on the Debug page.
 # retired      sections and keys of older versions that nothing reads any more. A
 #              user's file may still hold them; the menu leaves them out.
 
@@ -227,6 +228,13 @@ max = 5.0
 tip = "How much cum PourFX and Accurate Penetration let out. 2.0 is twice as much."
 
 [[setting]]
+key = "deflation.overflow_leaks"
+group = "Animation"
+label = "Overflow leaks out of the other end"
+control = "flag"
+tip = "In a scene: once the stomach is full, more oral cum leaks from the anus, and once the belly is full, more anal cum leaks from the mouth. An anal plug, a belt or a gag stops it. Off: it moves into the other pool, if there is room."
+
+[[setting]]
 key = "deflation.puddles"
 group = "Animation"
 label = "Leave puddles"
@@ -412,4 +420,31 @@ key = "messages.voice_pack_moans"
 group = "Sound"
 label = "Moans from the actor's voice pack"
 control = "flag"
-tip = "On: the moans the actor also has in scenes, as loud as the voice pack's mod sets them. Off: Fill Her Up's own recordings, made for expelling. Their volume is fhu in SKSE\\Plugins\\AudioUtil\\config\\FHU_sounds.toml."
+tip = "On: the moans the actor also has in scenes. Off: Fill Her Up's own recordings, made for expelling."
+
+[[setting]]
+key = "messages.leak_sounds"
+group = "Sound"
+label = "Leaking sounds under the moans"
+control = "flag"
+tip = "Played together with the voice pack's moans. Fill Her Up's own recordings have such sounds mixed in already."
+
+[[setting]]
+key = "messages.voice_volume"
+group = "Sound"
+label = "Voice volume"
+control = "int"
+min = 0
+max = 100
+unit = "%"
+tip = "The moans, and Fill Her Up's own recordings. Moans of a voice pack also follow the volume its mod sets, so 100% is as loud as in scenes."
+
+[[setting]]
+key = "messages.leak_volume"
+group = "Sound"
+label = "Leaking sounds volume"
+control = "int"
+min = 0
+max = 100
+unit = "%"
+tip = "The leaking sounds under the moans."

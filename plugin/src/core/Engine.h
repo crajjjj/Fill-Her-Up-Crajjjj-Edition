@@ -59,6 +59,8 @@ namespace Core
 		Pools before;
 		float target = 0.0f;    // the vaginal + anal belly to ramp to
 		bool  bursting = false; // the whole belly is past the pool size
+		float outAnus = 0.0f;   // what left her by the other end (a_exits)
+		float outMouth = 0.0f;
 	};
 
 	// One fill. a_mask says which holes take a share (already settled for the
@@ -66,7 +68,10 @@ namespace Core
 	// nothing and its share is lost, the oral share still lands. Anal cum past the
 	// burst zone backs up into the mouth, oral cum past the oral pool is kept as
 	// overflow. `shown` is left alone until CommitFill.
-	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax);
+	// a_exits: the ends that let out what the other one cannot hold. With kAnal the oral
+	// overflow leaves by the anus instead of waiting, with kOral the anal cum past the
+	// burst zone leaves by the mouth instead of going into the oral pool.
+	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax, int a_exits = 0);
 
 	// After the ramp: `shown` catches up with the pools. True when they moved while
 	// it ran (overflow resolved at scene end, digestion, a reset), so the belly the
@@ -76,6 +81,12 @@ namespace Core
 	// Take a_amount out of one hole (1 vaginal, 2 anal, 3 oral). True when the pool
 	// ended empty (below kEmptyBelow counts, and stops its timer).
 	bool Drain(Pools& a_pools, int a_hole, float a_amount);
+
+	// The Debug page: hole a_hole (1, 2, 3) holds a_amount from now on, as far as it fits
+	// (vaginal and anal share the burst zone), and nothing below kEmptyBelow. No share is
+	// lost and nothing backs up. The timer of the hole starts when it grows. True: the whole
+	// belly is past the pool size.
+	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax);
 
 	struct OverflowResult
 	{

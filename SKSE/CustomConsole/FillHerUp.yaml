@@ -10,6 +10,8 @@
 #                    fhu leak 2 1       (a leak by Accurate Penetration, 2 units, vaginal)
 #                    fhu pour 150 1     (an even stream by PourFX, 150 ml/s, vaginal)
 #                    fhu spurt 50 1     (a leak by PourFX, the first spurt 50 ml/s, vaginal)
+#                    fhu spill 1 2      (an overflow, 1 unit out of the anus)
+#                    fhu leaksound 1 0  (a leaking sound, vaginal, mild)
 version: 1
 name: FillHerUp
 alias: fhu
@@ -187,6 +189,42 @@ subs:
         type: String
         default: cum
         help: cum, cum_yellow, cum_green, or any other PourFX knows
+  - name: set
+    func: SetPool
+    help: Set what a hole of the selected actor holds, at once and without an animation
+    args:
+      - name: amount
+        type: float
+        default: 0.0
+        help: How much it holds from now on, 0 = empty
+      - name: hole
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral
+  - name: spill
+    func: Spill
+    help: Show an overflow on the selected actor as a scene does (the pools stay as they are)
+    args:
+      - name: amount
+        type: float
+        default: 1.0
+        help: How much, in units of a pool
+      - name: hole
+        type: int
+        default: 2
+        help: Where it comes out - 2 anal, 4 oral
+  - name: leaksound
+    func: LeakSound
+    help: Play a leaking sound on the selected actor, or say that there are no files for it
+    args:
+      - name: hole
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral
+      - name: heavy
+        type: int
+        default: 0
+        help: 1 = the one for an actor who is at least half full
   - name: strip
     func: Strip
     help: What every worn armor of the selected actor covers, and take off what is in the way of a leak

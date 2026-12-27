@@ -84,6 +84,33 @@ namespace
 		}
 	}
 
+	// The Debug page sets one hole by hand
+	void SetByHand(const CheckFn& Check)
+	{
+		constexpr float max = 6.0f;
+		constexpr float oralMax = 2.0f;
+		const auto near = [](float a, float b) { return a - b < 0.001f && b - a < 0.001f; };
+
+		Pools p;
+		bool  burst = SetPool(p, 1, 3.0f, 10.0f, max, oralMax);
+		Check(!burst && near(p.vag, 3.0f) && near(p.shown, 3.0f) && p.lastVag == 10.0f && p.checked == 10.0f && p.anal == 0.0f && p.oral == 0.0f,
+			"set by hand: an empty hole takes the amount and its timer starts", "");
+		burst = SetPool(p, 1, 1.0f, 11.0f, max, oralMax);
+		Check(!burst && near(p.vag, 1.0f) && near(p.shown, 1.0f) && p.lastVag == 10.0f && p.checked == 10.0f, "set by hand: less in it leaves the timer alone", "");
+		burst = SetPool(p, 2, 50.0f, 12.0f, max, oralMax);
+		Check(burst && near(p.anal, 6.2f) && near(p.shown, 7.2f) && p.lastAnal == 12.0f, "set by hand: both belly holes share the burst zone", "");
+		burst = SetPool(p, 3, 50.0f, 13.0f, max, oralMax);
+		Check(burst && near(p.oral, oralMax) && p.overflow == 0.0f && p.lastOral == 13.0f, "set by hand: the stomach takes what it holds and nothing waits", "");
+		SetPool(p, 2, 0.0f, 14.0f, max, oralMax);
+		SetPool(p, 3, 0.05f, 14.0f, max, oralMax);
+		burst = SetPool(p, 1, 0.0f, 14.0f, max, oralMax);
+		Check(!burst && p.Empty() && p.lastVag == 0.0f && p.lastAnal == 0.0f && p.lastOral == 0.0f, "set by hand: 0, or next to nothing, empties a hole and stops its timer", "");
+		p = Pools{};
+		p.anal = 9.0f;  // the pool size was lowered under what she holds
+		SetPool(p, 1, 1.0f, 15.0f, max, oralMax);
+		Check(p.vag == 0.0f && p.anal == 9.0f, "set by hand: no room leaves the hole empty, never below 0", "");
+	}
+
 	// sr_inflateQuest.FillGap
 	float OldFillGap(const Pools& p, int h, float targetLevel, float max, float oralMax)
 	{
@@ -219,6 +246,33 @@ namespace
 			Fill(q, kAnal, 4.0f, 0, 1.0f, max, oralMax);
 			Check(q.oral == oralMax && Near(q.overflow, 2.5f + (3.0f + 8.0f - cap) - oralMax), "what the mouth cannot hold waits as overflow", Show(q));
 		}
+		// with an open end, what one pool cannot hold leaves by the other one
+		{
+			Pools p;
+			p.oral = 2.5f;
+			p.anal = 1.0f;
+			auto r = Fill(p, kOral, 4.0f, 0, 1.0f, max, oralMax, kAnal | kOral);
+			Check(p.oral == oralMax && p.overflow == 0.0f && p.anal == 1.0f, "a full stomach keeps its limit and queues nothing", Show(p));
+			Check(Near(r.outAnus, 2.5f + 4.0f * kOralKept - oralMax) && r.outMouth == 0.0f, "the oral excess leaves by the anus", std::to_string(r.outAnus));
+			Pools q;
+			q.vag = 3.0f;
+			q.anal = 4.0f;
+			q.oral = 0.5f;
+			r = Fill(q, kAnal, 2.0f, 0, 1.0f, max, oralMax, kAnal | kOral);
+			Check(Near(q.anal, cap - 3.0f) && q.oral == 0.5f && q.lastOral == 0.0f && r.changed, "a full belly leaves the oral pool alone", Show(q));
+			Check(Near(r.outMouth, 9.0f - cap) && r.outAnus == 0.0f, "the anal excess leaves by the mouth", std::to_string(r.outMouth));
+			Pools plugged;
+			plugged.oral = 2.5f;
+			r = Fill(plugged, kOral, 4.0f, 0, 1.0f, max, oralMax, kOral);
+			Check(r.outAnus == 0.0f && Near(plugged.overflow, 2.5f + 4.0f * kOralKept - oralMax), "a plugged anus: it waits, as before", Show(plugged));
+			Pools gagged;
+			gagged.anal = cap;
+			r = Fill(gagged, kAnal, 1.0f, 0, 1.0f, max, oralMax, kAnal);
+			Check(r.outMouth == 0.0f && Near(gagged.oral, 1.0f), "a gagged mouth: it backs up, as before", Show(gagged));
+			Pools room;
+			r = Fill(room, kVaginal | kAnal | kOral, 3.0f, 0, 1.0f, max, oralMax, kAnal | kOral);
+			Check(r.outAnus == 0.0f && r.outMouth == 0.0f, "nothing leaves while there is room", "");
+		}
 		// a vaginal fill at the cap is cut off, not moved
 		{
 			Pools p;
@@ -257,6 +311,7 @@ namespace
 		std::mt19937                          rng{ 20261224 };
 		std::uniform_real_distribution<float> unit{ 0.0f, 1.0f };
 		int                                   mismatches = 0;
+		int                                   lost = 0;
 		std::string                           first;
 		for (int i = 0; i < 20000; ++i) {
 			Pools p;
@@ -269,8 +324,15 @@ namespace
 			const float amount = unit(rng) < 0.05f ? 0.0f : unit(rng) * 10.0f;
 			const float now = 1.0f + unit(rng) * 100.0f;
 			Pools       old = p;
+			Pools       open = p;
 			OldInflate(old, mask & kVaginal, mask & kAnal, mask & kOral, amount, now, max, oralMax);
 			Fill(p, mask, amount, 0, now, max, oralMax);
+			// open ends change where the excess goes, never how much there is
+			const auto spilled = Fill(open, mask, amount, 0, now, max, oralMax, kAnal | kOral);
+			const auto all = [](const Pools& a) { return a.vag + a.anal + a.oral + a.overflow; };
+			if (std::abs(all(open) + spilled.outAnus + spilled.outMouth - all(p)) > 1e-3f || spilled.outAnus < 0.0f || spilled.outMouth < 0.0f || open.oral > oralMax) {
+				++lost;
+			}
 			if (!SamePools(p, old)) {
 				if (mismatches++ == 0) {
 					first = "mask " + std::to_string(mask) + " amount " + std::to_string(amount) + ": " + Show(p) + " / old " + Show(old);
@@ -283,6 +345,7 @@ namespace
 			}
 		}
 		Check(mismatches == 0, "20000 random fills match the old script and stay inside the limits", first);
+		Check(lost == 0, "the same fills with open ends lose nothing and add nothing", std::to_string(lost));
 
 		// draining
 		{
@@ -1171,6 +1234,7 @@ namespace
 void EngineTests(const CheckFn& a_check)
 {
 	PoolMath(a_check);
+	SetByHand(a_check);
 	Tick(a_check);
 	Hours(a_check);
 	Store(a_check);

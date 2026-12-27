@@ -1,7 +1,7 @@
 #pragma once
 
 // The Fill Her Up pages in SKSE Menu Framework's Mod Control Panel: one page per
-// section of FillHerUp.toml, drawn from Core::Model, and the Races page.
+// section of FillHerUp.toml, drawn from Core::Model, the Races page and the Debug page.
 
 namespace Menu
 {

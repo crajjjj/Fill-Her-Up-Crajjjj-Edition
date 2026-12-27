@@ -11,7 +11,7 @@ namespace Core
 	// Kept in float on purpose: these are the formulas the scripts ran in Papyrus
 	// floats, and saves made by them hold the results.
 
-	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax)
+	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax, int a_exits)
 	{
 		FillResult result;
 		result.before = a_pools;
@@ -62,11 +62,15 @@ namespace Core
 				a_pools.lastVag = a_now;
 				result.changed = true;
 			}
+			if (backedUp > 0.0f && (a_exits & kOral)) {
+				result.outMouth = backedUp;
+				backedUp = 0.0f;
+			}
 			if (oral || backedUp > 0.0f) {
 				a_pools.oral += oralShare;
 				a_pools.oral += backedUp;
 				if (a_pools.oral > a_oralMax) {
-					a_pools.overflow += a_pools.oral - a_oralMax;
+					(a_exits & kAnal ? result.outAnus : a_pools.overflow) += a_pools.oral - a_oralMax;
 					a_pools.oral = a_oralMax;
 				}
 				a_pools.lastOral = a_now;
@@ -103,6 +107,28 @@ namespace Core
 			a_pools.shown = (a_pools.anal <= 0.0f && a_pools.vag <= 0.0f) ? 0.0f : a_pools.anal + a_pools.vag;
 		}
 		return emptied;
+	}
+
+	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax)
+	{
+		const bool  hadCum = a_pools.HasCum();
+		const float cap = a_poolMax * kBurstMult;
+		float&      pool = a_hole == 1 ? a_pools.vag : (a_hole == 2 ? a_pools.anal : a_pools.oral);
+		float&      last = a_hole == 1 ? a_pools.lastVag : (a_hole == 2 ? a_pools.lastAnal : a_pools.lastOral);
+		const float room = a_hole == 1 ? cap - a_pools.anal : (a_hole == 2 ? cap - a_pools.vag : a_oralMax);
+		const float before = pool;
+		pool = std::min(a_amount, room);
+		if (pool < kEmptyBelow) {
+			pool = 0.0f;
+			last = 0.0f;
+		} else if (pool > before || last <= 0.0f) {
+			last = a_now;
+		}
+		a_pools.shown = std::min(a_pools.vag + a_pools.anal, cap);
+		if (a_pools.HasCum() && (!hadCum || a_pools.checked <= 0.0f)) {
+			a_pools.checked = a_now;  // as in Fill
+		}
+		return a_pools.shown + a_pools.oral > a_poolMax;
 	}
 
 	OverflowResult ResolveOverflow(Pools& a_pools, float a_now, float a_poolMax)

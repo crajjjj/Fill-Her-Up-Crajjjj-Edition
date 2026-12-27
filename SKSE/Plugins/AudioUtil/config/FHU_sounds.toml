@@ -8,18 +8,11 @@
 # when no pack ships the category. Voice packs that just re-record the wavs
 # keep working with no toml at all - same folders, higher file priority.
 #
-# This file is additive only: the FHU1 slot and the [groups] fhu volume below.
+# This file is additive only: the FHU1 slot. The volumes are in the SKSE Menu (Fill Her Up,
+# Messages and sound).
 # It sets no base-only globals ([general]/[lipsync]/[gag] toggles) - those live
 # in the installed BASE AudioUtil.toml (SLO VE's or another preset).
 # Key/name matching is case- and space-insensitive. Reload in-game: au reload.
-
-[groups]
-# FHU's lines play in their own "fhu" volume group (passed on both PlayLine
-# calls in sr_IntAudioUtil), separate from the shared pc/partner voice groups -
-# so FHU audio has its own level the voice-pack's voice slider does not touch.
-# No MCM: edit this 0.0-1.0 value and `au reload`. [groups] is additive, so
-# this merges onto the base without overriding it.
-fhu = 1.0
 
 # FHU-bundled voice lines, reached via PlayVoiceFromSlot("FHU1", ...) - never
 # resolved from an actor (sex "all" keeps it out of the blind default-by-sex
@@ -39,6 +32,12 @@ FHU_DeflateOral = 'Sound\fx\FillHerUp\OralCumDeflate'          # expelling it ba
 FHU_DeflateOralFail = 'Sound\fx\FillHerUp\OralCumDeflationFail' # gag/choke - the expulsion fails
 FHU_DeflateOralAfter = 'Sound\fx\FillHerUp\OralCumDeflateAfter' # gasps after the expulsion
 FHU_CumDenial = 'Sound\fx\FillHerUp\CumDenial'                  # wants to expel but can't (plug/belt)
+# The leak itself, without a voice: played under the moans of the actor's voice pack
+# (sr_IntAudioUtil.PlayLeak). wav, xwm or fuz, a few seconds each: add or delete files as
+# you like, a folder without any stays silent.
+FHU_LeakMild = 'Sound\fx\FillHerUp\Leak\Mild'
+FHU_LeakHeavy = 'Sound\fx\FillHerUp\Leak\Heavy'
+FHU_LeakOral = 'Sound\fx\FillHerUp\Leak\Oral'
 # Not played by Fill Her Up today (kept for a future burst effect), resolvable by
 # name for audits and other consumer mods.
 FHU_MoanMild = 'Sound\fx\FillHerUp\CumDeflationMild'

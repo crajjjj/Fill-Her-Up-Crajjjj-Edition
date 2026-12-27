@@ -13,6 +13,16 @@ String Function VoiceGroup(Actor akActor) Global
 	Return "partner_low"
 EndFunction
 
+; The two sliders of the page "Messages and sound", 0.0 to 1.0. They come on top of the volume
+; the voice pack's mod sets for the group. Read with every sound, so a slider works at once.
+Float Function VoiceVolume() Global
+	Return FHUNative.GetInt("messages.voice_volume", 100) / 100.0
+EndFunction
+
+Float Function LeakVolume() Global
+	Return FHUNative.GetInt("messages.leak_volume", 100) / 100.0
+EndFunction
+
 ; One channel per actor: a new moan replaces her still-playing one instead of
 ; stacking, matching the cadence of the deflation tick.
 String Function MoanChannel(Actor akActor) Global
@@ -31,17 +41,45 @@ Function PlayMoan(Actor akActor, Int Strength) Global
 	ElseIf Strength >= 45
 		category = "PenetrativeGrunts"
 	EndIf
-	AudioUtil.PlayVoice(akActor, category, 1.0, VoiceGroup(akActor), MoanChannel(akActor), true)
+	AudioUtil.PlayVoice(akActor, category, VoiceVolume(), VoiceGroup(akActor), MoanChannel(akActor), true)
 EndFunction
 
 ; One of FHU's own lines (the FHU_* categories of FHU_sounds.toml), in the volume group
-; "fhu" set there. The actor's voice pack first: a pack that ships the category plays it
+; "fhu". The actor's voice pack first: a pack that ships the category plays it
 ; in her voice, and a gagged actor resolves her muffled gag slot. Then FHU's recording.
 Function PlayLine(Actor akActor, String Category) Global
 	If !akActor
 		Return
 	EndIf
-	If AudioUtil.PlayVoice(akActor, Category, 1.0, "fhu", MoanChannel(akActor), true) == 0
-		AudioUtil.PlayVoiceFromSlot("FHU1", Category, akActor, 1.0, "fhu", MoanChannel(akActor), true)
+	Float volume = VoiceVolume()
+	If AudioUtil.PlayVoice(akActor, Category, volume, "fhu", MoanChannel(akActor), true) == 0
+		AudioUtil.PlayVoiceFromSlot("FHU1", Category, akActor, volume, "fhu", MoanChannel(akActor), true)
 	EndIf
+EndFunction
+
+; The category for a leak out of hole 1 (vaginal), 2 (anal) or 3 (oral)
+String Function LeakCategory(Int CumType, Bool Heavy) Global
+	If CumType == 3
+		Return "FHU_LeakOral"
+	ElseIf Heavy
+		Return "FHU_LeakHeavy"
+	EndIf
+	Return "FHU_LeakMild"
+EndFunction
+
+; The sound of the leak itself, no voice: on a channel of its own, so it plays together with
+; whatever she moans. One that still plays goes on. Returns its handle, 0 = nothing plays:
+; a folder without files is normal, and asked first because AudioUtil would warn about it.
+Int Function PlayLeak(Actor akActor, Int CumType, Bool Heavy, Int Playing) Global
+	If !akActor
+		Return 0
+	EndIf
+	If Playing > 0 && AudioUtil.IsHandlePlaying(Playing)
+		Return Playing
+	EndIf
+	String category = LeakCategory(CumType, Heavy)
+	If AudioUtil.GetCategoryFileCount("FHU1", category) <= 0
+		Return 0
+	EndIf
+	Return AudioUtil.PlayVoiceFromSlot("FHU1", category, akActor, LeakVolume(), "fhu_leak", "FHULeak" + akActor.GetFormID(), true)
 EndFunction

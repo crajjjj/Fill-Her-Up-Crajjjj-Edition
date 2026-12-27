@@ -130,6 +130,23 @@ String Function Fill(float afAmount, int aiHoles) Global
 	return "fill " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
 EndFunction
 
+; What the Debug page of the SKSE menu does: the hole of the actor selected in the console holds
+; this much from now on, 0 = empty. hole: 1 vaginal, 2 anal, 4 oral
+String Function SetPool(Float afAmount, int aiHole) Global
+	sr_inflateQuest q = Inflater()
+	If !q
+		return "the Fill Her Up quest is not running"
+	EndIf
+	int hole = HoleNumber(aiHole)
+	If hole == 0
+		return "hole: 1 vaginal, 2 anal or 4 oral"
+	EndIf
+	If !q.SetHole(Target(), hole, afAmount)
+		return "not changed: a fill or an expulsion is running, or Fill Her Up is switched off"
+	EndIf
+	return Pools()
+EndFunction
+
 ; The same for an expulsion (the cum leaves her, with the animation)
 String Function Expel(float afAmount, int aiHoles) Global
 	sr_inflateQuest q = Inflater()
@@ -289,6 +306,48 @@ String Function Spurt(float afFirst, int aiHole, float afSeconds, String asLiqui
 		return who + "PourFX found no body to pour from"
 	EndIf
 	return who + "spurted for " + afSeconds + " s, " + afFirst + " ml/s at first"
+EndFunction
+
+; An overflow on the actor selected in the console, as a scene shows it, past the pools:
+; nothing enters or leaves them. hole: where it comes out, 2 anal or 4 oral
+String Function Spill(float afAmount, int aiHole) Global
+	sr_inflateQuest q = Inflater()
+	If !q || !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded, or the quest is not running"
+	EndIf
+	int hole = HoleNumber(aiHole)
+	If hole < 2
+		return "hole: 2 anal or 4 oral"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": "
+	If a.IsInFaction(q.inflaterAnimatingFaction)
+		return who + "busy, try again in a moment"
+	EndIf
+	q.StartSpill(a, hole)
+	q.PourLeak(a, hole, afAmount)
+	q.PourOut(a, hole, afAmount / 3.0)
+	Utility.Wait(3.0)
+	q.StopSpill(a)
+	return who + "let out " + afAmount + " from hole " + aiHole
+EndFunction
+
+; A leaking sound on the actor selected in the console. hole: 1 vaginal, 2 anal, 4 oral.
+; heavy: 1 = the one for an actor who is at least half full
+String Function LeakSound(int aiHole, int aiHeavy) Global
+	int hole = HoleNumber(aiHole)
+	If hole == 0
+		return "hole: 1 vaginal, 2 anal or 4 oral"
+	EndIf
+	String category = sr_IntAudioUtil.LeakCategory(hole, aiHeavy != 0)
+	int files = AudioUtil.GetCategoryFileCount("FHU1", category)
+	If files <= 0
+		return category + ": no sound files yet (folders: FHU_sounds.toml)"
+	EndIf
+	If sr_IntAudioUtil.PlayLeak(Target(), hole, aiHeavy != 0, 0) <= 0
+		return category + ": " + files + " files, but AudioUtil played none (see AudioUtil.log)"
+	EndIf
+	return category + ": plays one of " + files + " files"
 EndFunction
 
 ; Runs the check that frees executors and actors whose job died, then lists the queue

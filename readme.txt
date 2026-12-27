@@ -1,3 +1,22 @@
+V3.0.5 (crajjj edition)
+- In a scene, what a full pool cannot hold leaks out of the other end right away: oral cum
+  from the anus, anal cum from the mouth. An anal plug, a belt or a gag stops it; then it moves
+  into the other pool as before (SKSE Menu: Expelling, "Overflow leaks out of the other end")
+- Leaking sounds play under the voice pack's moans (SKSE Menu: Messages and sound). The files are
+  in Sound\fx\FillHerUp\Leak: Mild, Heavy (at least half full) and Oral. Add your own wav, xwm
+  or fuz files there, or delete the ones you do not like
+- Two volume sliders on the same page: one for the voice, one for the leaking sounds. They
+  replace the volume "fhu" in FHU_sounds.toml
+- Leaking sounds: OpenNSFW Sound Pack | @lehornysfx3d, @Salty145yiff. CC BY 4.0
+  (http://creativecommons.org/licenses/by/4.0/), cut, mixed and changed in volume
+- New page "Debug" in the SKSE Menu: sliders that set how full you are, and how full the actor is
+  you look at (or have selected in the console). The two log settings of the General page
+  are there now
+- For mod authors: the mod events FHU_LeakStart and FHU_LeakStop, sent by the actor who
+  leaks. strArg is "Vaginal", "Anal" or "Oral", numArg how full the actor is there (0.0 to
+  1.0, 0.0 with the stop). Every start gets its stop. None are sent with "Play expel
+  animations" off
+
 V3.0.4 (crajjj edition)
 - The installer can bring Accurate Penetration (PPA) 0.0.45b, a newer build that can draw the
   leaks (page "Leaks", not ticked by default). It is an update for 0.0.45: PPA 0.0.45 itself has to be

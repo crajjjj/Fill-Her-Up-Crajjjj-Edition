@@ -36,6 +36,7 @@ int healTicks = 0
 ; what a dead stack leaves behind for ReleaseDead to undo
 int leakType = 0 ; the cum type StartLeakage ran for, 0 = no leak running
 int leakAnim = 0 ; the ANIMATING value StartLeakage wrote
+int spillType = 0 ; the hole a fill's overflow leaves by now, 0 = none
 bool cbSent = false
 
 ; The executor's one timer cadence while a job runs: the moan tick and the liveness
@@ -44,6 +45,7 @@ float Property TIMER_TICK = 10.0 autoreadonly hidden
 ; A running job that shows no heartbeat for this many ticks has lost its stack
 int Property HEAL_TICKS = 6 autoreadonly hidden
 float Property LEAK_PART = 6.0 autoreadonly hidden ; WaitLeaking
+float Property SPILL_SECONDS = 3.0 autoreadonly hidden ; the shortest an overflow runs
 
 bool updateFHU = false
 int updateCumType = 0
@@ -334,6 +336,7 @@ Function ClearJob()
 	healTicks = 0
 	leakType = 0
 	leakAnim = 0
+	spillType = 0
 	cbSent = false
 	canWait = false
 	cancelled = false
@@ -406,10 +409,11 @@ Function Inflate()
 	; The whole fill in one step in the DLL: the split between the holes, the cap at the
 	; burst zone (anal cum past it backs up into the mouth) and the oral overflow, which
 	; waits for the scene end. Nothing else can write the pools in between, which is what
-	; used to lose fills.
+	; used to lose fills. In a scene the excess of a full pool leaves by the other end
+	; instead, if that is open (SpillExits).
 	float poolMax = inflater.GetPoolSize(akActor)
-	float[] r = FHUNative.Fill(akActor, mask, cumAmount, belted, inflater.GameDaysPassed.GetValue(), poolMax, inflater.GetOralPoolSize(akActor))
-	If !r || r.length < 10 || r[0] <= 0.0
+	float[] r = FHUNative.FillSpill(akActor, mask, cumAmount, belted, inflater.GameDaysPassed.GetValue(), poolMax, inflater.GetOralPoolSize(akActor), inflater.SpillExits(akActor))
+	If !r || r.length < 12 || r[0] <= 0.0
 		log("Blocked by a belt, or nothing to add: done.")
 		return
 	EndIf
@@ -424,6 +428,13 @@ Function Inflate()
 	float inflationTarget = r[8]
 	; the whole belly (vaginal + anal + oral) past the normal pool size
 	bool bursting = r[9] > 0.0
+	; one leak at a time: with both pools full at once, the end that lets out more shows it
+	int spillHole = 2
+	float spilled = r[10]
+	If r[11] > spilled
+		spillHole = 3
+		spilled = r[11]
+	EndIf
 
 	log("Status: current inflation: " + r[7] + ", target: " + inflationTarget + ", vaginal cum: " + vagCum + ", anal cum: " + analCum + ", oral cum: " + oralCum )
 	if tme > 6.0
@@ -431,6 +442,19 @@ Function Inflate()
 	endif
 	if inflater.config.bellyScale
 		inflater.SlifBelly(akActor, inflationTarget + oralCum, tme) ; SLIF NG takes it there in that time
+	endif
+	if spilled > 0.02
+		log("No room for " + spilled + ": it leaves by hole " + spillHole)
+		float spillTime = tme
+		if spillTime < SPILL_SECONDS
+			spillTime = SPILL_SECONDS
+		endif
+		spillType = spillHole ; before the call: a stack that dies inside it still gets undone
+		inflater.StartSpill(akActor, spillHole)
+		WaitLeaking(akActor, spillHole, spillTime, spilled)
+		inflater.StopSpill(akActor)
+		spillType = 0
+	elseif inflater.config.bellyScale
 		WaitAlive(tme)
 	endif
 
@@ -906,6 +930,9 @@ Function ReleaseDead()
 				SetIntValue(a, inflater.ANIMATING, leakAnim)
 			endif
 			inflater.StopLeakage(a, leakType)
+		endif
+		if spillType > 0
+			inflater.StopSpill(a)
 		endif
 		if Holds(a)
 			a.RemoveFromFaction(inflater.inflaterAnimatingFaction)

@@ -47,6 +47,7 @@ silent_leak_seconds = 20 # how long cum stays visible after a leak without the a
 ppa_leaks = 1            # Accurate Penetration draws the leaks, if it is installed with its cum system on
 pour_leaks = 1           # PourFX pours the leaks, if it is installed (together with Accurate Penetration)
 leak_strength = 1.0      # how much cum both let out
+overflow_leaks = 1       # in a scene, what a full stomach or belly cannot hold leaks out of the other end
 puddles = 1              # what PourFX pours leaves a puddle
 strip = 1                # while expelling, take off what covers the opening, and put it back after
 
@@ -71,6 +72,9 @@ npc_comments = 1
 follower_comments = 1
 moan = 1                 # sounds while cum is pushed out, leaks or is absorbed
 voice_pack_moans = 1     # 1 = moans of the actor's AudioUtil voice pack, 0 = Fill Her Up's own recordings
+leak_sounds = 1          # leaking sounds under the voice pack's moans (the recordings of 0 have them mixed in)
+voice_volume = 100       # percent, for the moans and Fill Her Up's own recordings
+leak_volume = 100        # percent, for the leaking sounds
 
 # How much one orgasm of a partner of this race adds, before cum_mult. The name
 # is the race's editor ID. Any race not listed here uses inflation.unlisted_race;

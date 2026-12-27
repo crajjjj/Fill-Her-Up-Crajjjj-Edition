@@ -10,7 +10,7 @@ namespace Env
 		// vendored header binds it to. The header's ImGui wrappers call through
 		// GetProcAddress with NO null check, so a missing export is a crash at the
 		// call site; probing them all here turns that into "menu disabled" at load.
-		// Keep in step with Menu.cpp, RacesPage.cpp and KeyCapture.cpp.
+		// Keep in step with Menu.cpp, RacesPage.cpp, DebugPage.cpp and KeyCapture.cpp.
 		constexpr std::array kFrameworkExports{
 			"AddSectionItem",
 			"RegisterInpoutEvent",  // sic: the framework's own spelling

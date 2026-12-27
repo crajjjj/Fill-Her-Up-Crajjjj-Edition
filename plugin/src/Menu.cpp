@@ -1,5 +1,6 @@
 #include "Menu.h"
 
+#include "DebugPage.h"
 #include "Env.h"
 #include "KeyCapture.h"
 #include "Notify.h"
@@ -26,6 +27,8 @@ namespace Menu
 		constexpr std::size_t kNone = static_cast<std::size_t>(-1);
 		constexpr auto        kReopenGap = 1s;  // no frame drawn for this long: the menu was closed
 		constexpr std::size_t kRacesThunk = kMaxPages - 1;  // the Races page, which is not drawn from the model
+		constexpr std::size_t kDebugThunk = kMaxPages - 2;  // the Debug page: DebugPage, and the settings of the group below
+		constexpr auto        kDebugGroup = "Troubleshooting"sv;  // a group of that name is on the Debug page, whatever its section
 		constexpr auto        kRetryFailed = 2s;  // a value the file refused is tried again this often
 		constexpr std::size_t kTextCapacity = 4096;  // bytes a text field can hold, terminator included
 
@@ -309,6 +312,16 @@ namespace Menu
 			}
 		}
 
+		void DrawGroup(const Core::Group& a_group, bool a_open)
+		{
+			if (Ui::CollapsingHeader(a_group.title.c_str(), a_open ? Ui::ImGuiTreeNodeFlags_DefaultOpen : 0)) {
+				for (const auto index : a_group.rows) {
+					DrawRow(index);
+				}
+				Ui::Spacing();
+			}
+		}
+
 		void DrawPage(std::size_t a_page, bool a_titled)
 		{
 			auto& page = g_model.Pages()[a_page];
@@ -320,23 +333,36 @@ namespace Menu
 			}
 			for (const auto& group : page.groups) {
 				// a section drawn on another section's page starts closed: it is the
-				// long tail (32 armor slots, one line per event)
-				if (Ui::CollapsingHeader(group.title.c_str(), a_titled ? 0 : Ui::ImGuiTreeNodeFlags_DefaultOpen)) {
-					for (const auto index : group.rows) {
-						DrawRow(index);
-					}
-					Ui::Spacing();
+				// long tail (one line per event)
+				if (group.title != kDebugGroup) {
+					DrawGroup(group, !a_titled);
 				}
 			}
 			Ui::PopID();
 		}
 
-		std::vector<std::size_t> RowsOf(const std::vector<std::size_t>& a_pages)
+		void DrawDebugSettings()
+		{
+			for (std::size_t i = 0; i < g_model.Pages().size(); ++i) {
+				for (const auto& group : g_model.Pages()[i].groups) {
+					if (group.title == kDebugGroup) {
+						Ui::PushID(static_cast<int>(2000 + i));
+						DrawGroup(group, true);
+						Ui::PopID();
+					}
+				}
+			}
+		}
+
+		// What the "reset" of a page resets: the groups drawn on it
+		std::vector<std::size_t> RowsOf(const std::vector<std::size_t>& a_pages, bool a_debug)
 		{
 			std::vector<std::size_t> rows;
 			for (const auto page : a_pages) {
 				for (const auto& group : g_model.Pages()[page].groups) {
-					rows.insert(rows.end(), group.rows.begin(), group.rows.end());
+					if ((group.title == kDebugGroup) == a_debug) {
+						rows.insert(rows.end(), group.rows.begin(), group.rows.end());
+					}
 				}
 			}
 			return rows;
@@ -366,7 +392,7 @@ namespace Menu
 		{
 			Ui::Separator();
 			Ui::PushID(static_cast<int>(5000 + a_thunk));
-			const auto  rows = RowsOf(a_pages);
+			const auto  rows = RowsOf(a_pages, a_thunk == kDebugThunk);
 			std::size_t changed = 0;
 			for (const auto index : rows) {
 				const auto& row = g_model.Rows()[index];
@@ -427,7 +453,7 @@ namespace Menu
 			if (g_reloadAsked) {
 				g_reloadAsked = false;
 				Reopened();
-				RacesPage::Reopened();
+				RacesPage::Reopened();  // not DebugPage: it shows nothing of the file, and would lose its target
 				if (g_model.Ok()) {
 					Changed();  // asked for by hand: bring the scripts in step too
 				}
@@ -475,6 +501,7 @@ namespace Menu
 					}
 					Reopened();
 					RacesPage::Reopened();
+					DebugPage::Reopened();
 					if (lost) {
 						// the re-read dropped it, so say so instead of showing nothing
 						g_writeError = "A change made before the menu was last closed could not be written to FillHerUp.toml (is the file read-only?) and was dropped.";
@@ -490,7 +517,7 @@ namespace Menu
 					std::vector<std::size_t> pages;
 					if (g_model.Ok()) {
 						for (std::size_t i = 0; i < g_model.Pages().size(); ++i) {
-							if (!RaceSection(g_model.Pages()[i].section) && ThunkOf(g_model.Pages()[i]) == a_thunk) {
+							if (!RaceSection(g_model.Pages()[i].section) && (a_thunk == kDebugThunk || ThunkOf(g_model.Pages()[i]) == a_thunk)) {
 								pages.push_back(i);
 							}
 						}
@@ -500,10 +527,17 @@ namespace Menu
 						Ui::TextUnformatted("Nothing is written while the file is in this state, and the mod runs on its default settings. Fix it in a text editor, then press Reload from disk.");
 						Ui::PopTextWrapPos();
 					}
-					const std::string home = a_thunk < g_registered.size() ? g_registered[a_thunk] : std::string{};
-					for (const auto page : pages) {
-						// a section drawn on another section's page starts closed
-						DrawPage(page, g_model.Pages()[page].section != home);
+					if (a_thunk == kDebugThunk) {
+						DebugPage::Draw();
+						if (g_model.Ok()) {
+							DrawDebugSettings();
+						}
+					} else {
+						const std::string home = a_thunk < g_registered.size() ? g_registered[a_thunk] : std::string{};
+						for (const auto page : pages) {
+							// a section drawn on another section's page starts closed
+							DrawPage(page, g_model.Pages()[page].section != home);
+						}
 					}
 					DrawFooter(a_thunk, pages);
 				}
@@ -550,6 +584,7 @@ namespace Menu
 				std::scoped_lock lock{ g_lock };
 				KeyCapture::Reset();
 				RacesPage::Closed();
+				DebugPage::Closed();
 				if (!g_model.Ok()) {
 					return;
 				}
@@ -582,10 +617,10 @@ namespace Menu
 			}
 
 			SKSEMenuFramework::SetSection("Fill Her Up");
-			// one page per section that has no parent; the last thunk is the Races page
+			// one page per section that has no parent; the last two thunks are the Debug and Races pages
 			if (g_model.Ok()) {
 				for (const auto& page : g_model.Pages()) {
-					if (page.parent.empty() && !RaceSection(page.section) && g_registered.size() < kRacesThunk) {
+					if (page.parent.empty() && !RaceSection(page.section) && g_registered.size() < kDebugThunk) {
 						g_registered.push_back(page.section);
 						SKSEMenuFramework::AddSectionItem(page.title, kThunks[g_registered.size() - 1]);
 					}
@@ -598,9 +633,10 @@ namespace Menu
 				SKSEMenuFramework::AddSectionItem("Settings", kThunks[0]);
 			}
 			SKSEMenuFramework::AddSectionItem("Races", kThunks[kRacesThunk]);
+			SKSEMenuFramework::AddSectionItem("Debug", kThunks[kDebugThunk]);
 			SKSEMenuFramework::AddEvent(&OnEvent, 0.0f);  // lives as long as the game
 			KeyCapture::Register();
-			logger::info("Menu registered: section \"Fill Her Up\", {} settings page(s) and the Races page.", g_registered.size());
+			logger::info("Menu registered: section \"Fill Her Up\", {} settings page(s), Races and Debug.", g_registered.size());
 		} catch (const std::exception& e) {
 			logger::error("menu registration failed: {}", e.what());
 		} catch (...) {

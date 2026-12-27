@@ -52,6 +52,8 @@ float Property silentLeakSecondsDefault = 20.0 autoreadonly hidden
 bool Property ppaLeaks = true auto hidden ; Accurate Penetration draws the leaks where it can
 bool Property pourLeaks = true auto hidden ; and PourFX pours them
 float Property leakStrength = 1.0 auto hidden ; how much both let out
+bool Property overflowLeak = true auto hidden ; in a scene, what a full pool cannot hold leaves by the other end
+bool Property leakSounds = true auto hidden ; the leak is heard under the voice pack's moans
 
 bool property logging auto hidden
 bool property loggingDefault = true autoreadonly hidden
@@ -451,6 +453,7 @@ Function ReadSettings()
 	ppaLeaks = FHUNative.GetBool("deflation.ppa_leaks", true)
 	pourLeaks = FHUNative.GetBool("deflation.pour_leaks", true)
 	leakStrength = FHUNative.GetFloat("deflation.leak_strength", 1.0)
+	overflowLeak = FHUNative.GetBool("deflation.overflow_leaks", true)
 	SFU_PlacePuddles = FHUNative.GetBool("deflation.puddles", true)
 	strip = FHUNative.GetBool("deflation.strip", true)
 
@@ -493,6 +496,7 @@ Function ReadSettings()
 	sr_MoanSound.SetValueInt(MoanSound as int)
 	SexlabMoanSound = FHUNative.GetBool("messages.voice_pack_moans", true)
 	sr_SexlabMoanSound.SetValueInt(SexlabMoanSound as int)
+	leakSounds = FHUNative.GetBool("messages.leak_sounds", true)
 
 	; ---- what a change asks for ---------------------------------------------------
 	ApplyConfig()

@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30003
+	return 30005
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.4"
+	return "3.0.5"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -190,6 +190,12 @@ bool Function AnyoneFilled() Global Native
 ; [9] 1 = the whole belly is past the pool size (burst)
 float[] Function Fill(Actor akActor, int aiMask, float afAmount, int aiBelted, float afNow, float afPoolMax, float afOralMax) Global Native
 
+; Fill, with ends that let out what the other one cannot hold. aiExits: 2 = the oral overflow
+; leaves by the anus instead of waiting for the scene end, + 4 = the anal cum past the burst
+; zone leaves by the mouth instead of going into the oral pool.
+; [0] to [9] as in Fill  [10] out of the anus  [11] out of the mouth
+float[] Function FillSpill(Actor akActor, int aiMask, float afAmount, int aiBelted, float afNow, float afPoolMax, float afOralMax, int aiExits) Global Native
+
 ; After the ramp: the drawn belly catches up with the pools.
 ; [0] 1 = they moved while it ran, draw the belly again
 ; [1] vaginal  [2] anal  [3] oral  [4] the drawn belly
@@ -198,6 +204,11 @@ float[] Function CommitFill(Actor akActor, float afDrawn, float afPoolMax) Globa
 ; Take afAmount out of hole 1 (vaginal), 2 (anal) or 3 (oral).
 ; [0] 1 = that pool is empty now   [1] vaginal  [2] anal  [3] oral
 float[] Function Drain(Actor akActor, int aiHole, float afAmount) Global Native
+
+; The Debug page: hole 1 / 2 / 3 holds afAmount from now on, as far as it fits. Refused while a
+; job is on the actor. Ask sr_inflateQuest.SetHole, which does the rest of it too.
+; [0] 1 = done  [1] vaginal  [2] anal  [3] oral  [4] 1 = past the pool size (burst)
+float[] Function SetPool(Actor akActor, int aiHole, float afAmount, float afNow, float afPoolMax, float afOralMax) Global Native
 
 ; Scene end: the oral overflow moves down into the anal pool as far as it has room.
 ; [0] what was waiting  [1] what moved  [2] anal  [3] vaginal
