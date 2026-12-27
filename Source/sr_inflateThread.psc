@@ -620,10 +620,8 @@ Function Deflate()
 	leakAnim = GetIntValue(akActor, inflater.ANIMATING)
 	RegisterFHUUpdate(Cumtype)
 
-	; only for the normal moans: it would cut off the recording StartLeakage just started
-	If akActor.Is3DLoaded() && inflater.sr_MoanSound.GetValue() == 1 && inflater.sr_SexlabMoanSound.GetValue() == 1
-		inflater.Moan(akActor)
-	EndIf
+	; No moan of our own here: StartLeakage already started one on her moan channel, in both
+	; modes, and a second would cut it off (a voice pack's own FHU line included)
 	if isOral || deflateTarget < maxInflation
 		; Only actually deflate if total cum is less than max belly size
 		inflater.SlifBelly(akActor, deflateTarget + rest, tme) ; SLIF NG takes it there in that time
