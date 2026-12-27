@@ -37,6 +37,8 @@ What plays:
   neither              nothing                     nothing
 
 When cum is absorbed, she gives one short moan from her voice pack.
+With "Play expel animations" off (page Expelling) no leak is shown, so none is heard either:
+only the moans play.
 In a voice pack without Fill Her Up lines she moans the way she does in scenes.
 
 
