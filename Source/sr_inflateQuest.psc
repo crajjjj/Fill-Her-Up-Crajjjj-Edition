@@ -203,6 +203,11 @@ float Property POUR_SPURT_FULL = 30.0 autoreadonly hidden
 ; The leak other mods were told of (FHU_LeakStart): its hole (1, 2 or 3; 0 = none)
 String Property LEAK_TOLD = "sr.inflater.leak.told" autoreadonly hidden
 String Property LEAK_SOUND = "sr.inflater.leak.sound" autoreadonly hidden ; the handle of its sound
+; The opening a leak makes (see OpenHole): our NiOverride key, who has one (pruned when it closes),
+; and the morph value at a full pool
+String Property HOLE_KEY = "Fill Her Up Leak" autoreadonly hidden
+String Property HOLE_LIST = "sr.inflater.holes.open" autoreadonly hidden
+float Property HOLE_OPEN_MAX = 0.6 autoreadonly hidden
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
 String Property IMPREGNATED_AT_ANAL = "sr.inflater.impregnated.anal" autoreadonly hidden
 String Property LARVA_STEP_AT = "sr.inflater.larva.step.at" autoreadonly hidden
@@ -587,6 +592,7 @@ Function maintenance()
 	(sr_inflateExternalEventManager as sr_inflateExternalEventController).RegisterModEvent()
 	defAlias.Maintenance()
 	RemoveCreampieItems()
+	CloseAllHoles()
 	bDeflateAnimation = false
 	If hasNative
 		StartEngine()
@@ -1667,6 +1673,7 @@ Function LeakStarted(Actor akActor, int CumType)
 		full = 1.0
 	EndIf
 	SetIntValue(akActor, LEAK_TOLD, CumType)
+	OpenHole(akActor, CumType, full)
 	akActor.SendModEvent("FHU_LeakStart", HoleName(CumType), full)
 	log("Leak starts: " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(CumType) + ", full " + full)
 	If sr_SexlabMoanSound.GetValue() == 1 ; FHU's own recordings have it mixed in
@@ -1681,8 +1688,90 @@ Function LeakEnded(Actor akActor)
 	EndIf
 	UnsetIntValue(akActor, LEAK_TOLD)
 	UnsetIntValue(akActor, LEAK_SOUND) ; a sound that still plays rings out
+	CloseHole(akActor)
 	akActor.SendModEvent("FHU_LeakStop", HoleName(hole), 0.0)
 	log("Leak ends: " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(hole))
+EndFunction
+
+; ---- the opening: the body opens where the leak comes out -------------------------------
+; Apropos's wear-and-tear morphs (its WearAndTear_Morphs.txt: Labiaspread, VaginaHole,
+; AnalLoose_v2) under our own NiOverride key. NiOverride adds the values of every key on a
+; morph, so Apropos's wear and this opening stack. A leak is exclusive per actor (LEAK_TOLD),
+; so one key is enough and closing clears all of it. Oral has no opening: the mouth is MFG's.
+; The names are in a BodySlide female body (femalebody.tri). Every change rebuilds the whole
+; body on the main thread (UpdateModelWeight), so nothing is set where it cannot change
+; anything: switched off (deflation.leak_morphs), a male body, or the value already there.
+Function OpenHole(Actor akActor, int CumType, float full)
+	If CumType == 3 || full < 0.05 || !FHUNative.GetBool("deflation.leak_morphs", true)
+		return
+	EndIf
+	If akActor.GetLeveledActorBase().GetSex() != 1
+		return
+	EndIf
+	FormListAdd(self, HOLE_LIST, akActor, false)
+	SetHoleOpen(akActor, CumType, full * HOLE_OPEN_MAX)
+EndFunction
+
+Function SetHoleOpen(Actor akActor, int CumType, float value)
+	bool changed = false
+	If CumType == 1
+		changed = SetHoleMorph(akActor, "Labiaspread", value)
+		changed = SetHoleMorph(akActor, "VaginaHole", value) || changed
+	ElseIf CumType == 2
+		changed = SetHoleMorph(akActor, "AnalLoose_v2", value)
+	EndIf
+	If changed && akActor.Is3DLoaded()
+		NiOverride.UpdateModelWeight(akActor)
+	EndIf
+EndFunction
+
+; True when the morph held another value under our key
+bool Function SetHoleMorph(Actor akActor, String morph, float value)
+	If Math.abs(NiOverride.GetBodyMorph(akActor, morph, HOLE_KEY) - value) < 0.001
+		return false
+	EndIf
+	NiOverride.SetBodyMorph(akActor, morph, HOLE_KEY, value)
+	return true
+EndFunction
+
+; The leak ended, or the actor was reset: the body closes at once. One clear, no wait.
+Function CloseHole(Actor akActor)
+	FormListRemove(self, HOLE_LIST, akActor, false)
+	If NiOverride.HasBodyMorphKey(akActor, HOLE_KEY)
+		NiOverride.ClearBodyMorphKeys(akActor, HOLE_KEY)
+		If akActor.Is3DLoaded()
+			NiOverride.UpdateModelWeight(akActor)
+		EndIf
+	EndIf
+EndFunction
+
+; A save keeps the openings of leaks that were running when it was made: close them on load.
+; Only the ones listed when this starts: every NiOverride call lets other threads in, and a
+; leak that starts meanwhile adds its own entry, which must stay (its LeakEnded closes it).
+Function CloseAllHoles()
+	Form[] listed = FormListToArray(self, HOLE_LIST)
+	If !listed
+		return
+	EndIf
+	int gone = 0 ; entries of forms that no longer exist
+	int i = 0
+	While i < listed.Length
+		Actor a = listed[i] as Actor
+		If a
+			CloseHole(a)
+		Else
+			gone += 1
+		EndIf
+		i += 1
+	EndWhile
+	i = FormListCount(self, HOLE_LIST)
+	While gone > 0 && i > 0
+		i -= 1
+		If !FormListGet(self, HOLE_LIST, i)
+			FormListRemoveAt(self, HOLE_LIST, i)
+			gone -= 1
+		EndIf
+	EndWhile
 EndFunction
 
 ; The leak is heard, under whatever she moans
@@ -3343,6 +3432,7 @@ Function ResetActorState(Form f)
         If a && hasNative
 			StopPour(a)
 			LeakEnded(a)
+			CloseHole(a)
 			FHUNative.ForgetActor(a)
         EndIf
         UnsetFloatValue(f, INFLATION_AMOUNT)

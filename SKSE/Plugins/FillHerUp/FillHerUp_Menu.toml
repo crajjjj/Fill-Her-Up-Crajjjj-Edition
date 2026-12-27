@@ -235,6 +235,13 @@ control = "flag"
 tip = "In a scene: once the stomach is full, more oral cum leaks from the anus, and once the belly is full, more anal cum leaks from the mouth. An anal plug, a belt or a gag stops it. Off: it moves into the other pool, if there is room."
 
 [[setting]]
+key = "deflation.leak_morphs"
+group = "Animation"
+label = "Body morphs while leaking"
+control = "flag"
+tip = "Three BodySlide morphs (Labiaspread, VaginaHole, AnalLoose_v2) on a female body while it leaks, cleared when the leak ends. Every change rebuilds the body. Bodies without these morphs, such as UBE, show nothing: switch it off there."
+
+[[setting]]
 key = "deflation.puddles"
 group = "Animation"
 label = "Leave puddles"
