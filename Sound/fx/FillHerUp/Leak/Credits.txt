@@ -1,4 +1,1 @@
-Sound effects: OpenNSFW Sound Pack (@OpenNSFWSP)
-Contributors: @lehornysfx3d, @Salty145yiff (Twitter/X)
-License: CC BY 4.0, http://creativecommons.org/licenses/by/4.0/
-Changes: cut, mixed, filtered, converted to mono and changed in volume for Fill Her Up.
+Leaking sounds: DuskWanderer, made for Fill Her Up.

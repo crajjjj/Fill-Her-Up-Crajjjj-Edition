@@ -33,13 +33,18 @@ FHU_DeflateOralFail = 'Sound\fx\FillHerUp\OralCumDeflationFail' # gag/choke - th
 FHU_DeflateOralAfter = 'Sound\fx\FillHerUp\OralCumDeflateAfter' # gasps after the expulsion
 FHU_CumDenial = 'Sound\fx\FillHerUp\CumDenial'                  # wants to expel but can't (plug/belt)
 # The leak itself, without a voice: played under the moans of the actor's voice pack
-# (sr_IntAudioUtil.PlayLeak). wav, xwm or fuz, a few seconds each: add or delete files as
-# you like, a folder without any stays silent.
-FHU_LeakMild = 'Sound\fx\FillHerUp\Leak\Mild'
-FHU_LeakHeavy = 'Sound\fx\FillHerUp\Leak\Heavy'
+# (sr_IntAudioUtil.PlayLeak). Per hole; Heavy = at least half full. wav, xwm or fuz, a few
+# seconds each: add or delete files as you like, a folder without any stays silent.
+FHU_LeakVaginalMild = 'Sound\fx\FillHerUp\Leak\Vaginal\Mild'
+FHU_LeakVaginalHeavy = 'Sound\fx\FillHerUp\Leak\Vaginal\Heavy'
+FHU_LeakAnalMild = 'Sound\fx\FillHerUp\Leak\Anal\Mild'
+FHU_LeakAnalHeavy = 'Sound\fx\FillHerUp\Leak\Anal\Heavy'
 FHU_LeakOral = 'Sound\fx\FillHerUp\Leak\Oral'
-# Not played by Fill Her Up today (kept for a future burst effect), resolvable by
-# name for audits and other consumer mods.
+# The old generic expelling moans. FHU does not play these files: with the moans of her
+# own voice pack, FHU asks HER pack for FHU_MoanMild / FHU_MoanHard (and FHU_CumDenial when
+# the expel fails) and falls back on the pack's usual moans. A pack that replaces these files
+# by path names them in its own slot, e.g. FHU_MoanMild = 'Sound\fx\FillHerUp\CumDeflationMild'.
+# Listed here so they stay resolvable by name for audits and other consumer mods.
 FHU_MoanMild = 'Sound\fx\FillHerUp\CumDeflationMild'
 FHU_MoanHard = 'Sound\fx\FillHerUp\CumDeflationHard'
 

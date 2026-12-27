@@ -44,6 +44,36 @@ Function PlayMoan(Actor akActor, Int Strength) Global
 	AudioUtil.PlayVoice(akActor, category, VoiceVolume(), VoiceGroup(akActor), MoanChannel(akActor), true)
 EndFunction
 
+; A moan while she expels, when the moans come from her own voice pack. The pack's own line
+; for the moment if its slot has one, else its usual moan. Type 1 mild, 2 hard, 3 the expel
+; fails: FHU_MoanMild, FHU_MoanHard, FHU_CumDenial, and for the mouth FHU_DeflateOral or
+; FHU_DeflateOralFail. FHU's own files are never played here: a pack that replaced them by
+; path (the "Custom" option of SLO VE voice packs, player only) names them in its slot.
+Function PlayExpelMoan(Actor akActor, Int CumType, Int Type) Global
+	If !akActor
+		Return
+	EndIf
+	String category = "FHU_MoanMild"
+	If CumType == 3
+		category = "FHU_DeflateOral"
+		If Type == 3
+			category = "FHU_DeflateOralFail"
+		EndIf
+	ElseIf Type == 2
+		category = "FHU_MoanHard"
+	ElseIf Type == 3
+		category = "FHU_CumDenial"
+	EndIf
+	If AudioUtil.PlayVoice(akActor, category, VoiceVolume(), VoiceGroup(akActor), MoanChannel(akActor), true) > 0
+		Return
+	EndIf
+	If Type == 2
+		PlayMoan(akActor, 90)
+	Else
+		PlayMoan(akActor, 50)
+	EndIf
+EndFunction
+
 ; One of FHU's own lines (the FHU_* categories of FHU_sounds.toml), in the volume group
 ; "fhu". The actor's voice pack first: a pack that ships the category plays it
 ; in her voice, and a gagged actor resolves her muffled gag slot. Then FHU's recording.
@@ -61,10 +91,15 @@ EndFunction
 String Function LeakCategory(Int CumType, Bool Heavy) Global
 	If CumType == 3
 		Return "FHU_LeakOral"
-	ElseIf Heavy
-		Return "FHU_LeakHeavy"
 	EndIf
-	Return "FHU_LeakMild"
+	String hole = "Vaginal"
+	If CumType == 2
+		hole = "Anal"
+	EndIf
+	If Heavy
+		Return "FHU_Leak" + hole + "Heavy"
+	EndIf
+	Return "FHU_Leak" + hole + "Mild"
 EndFunction
 
 ; The sound of the leak itself, no voice: on a channel of its own, so it plays together with

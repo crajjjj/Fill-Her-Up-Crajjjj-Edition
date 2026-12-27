@@ -2,13 +2,16 @@ V3.0.5 (crajjj edition)
 - In a scene, what a full pool cannot hold leaks out of the other end right away: oral cum
   from the anus, anal cum from the mouth. An anal plug, a belt or a gag stops it; then it moves
   into the other pool as before (SKSE Menu: Expelling, "Overflow leaks out of the other end")
-- Leaking sounds play under the voice pack's moans (SKSE Menu: Messages and sound). The files are
-  in Sound\fx\FillHerUp\Leak: Mild, Heavy (at least half full) and Oral. Add your own wav, xwm
-  or fuz files there, or delete the ones you do not like
+- Leaking sounds play under the voice pack's moans (SKSE Menu: Messages and sound), each hole
+  its own. The files are in Sound\fx\FillHerUp\Leak: Vaginal and Anal (each Mild, and Heavy for
+  at least half full) and Oral. Add your own wav, xwm or fuz files there, or delete the ones
+  you do not like
+- Leaking sounds by DuskWanderer
+- With the moans of the voice pack, a pack can give its own moans for expelling: categories
+  FHU_MoanMild, FHU_MoanHard and FHU_CumDenial (a failed expel), FHU_DeflateOral and
+  FHU_DeflateOralFail for the mouth. A pack without them plays its usual moans as before
 - Two volume sliders on the same page: one for the voice, one for the leaking sounds. They
   replace the volume "fhu" in FHU_sounds.toml
-- Leaking sounds: OpenNSFW Sound Pack | @lehornysfx3d, @Salty145yiff. CC BY 4.0
-  (http://creativecommons.org/licenses/by/4.0/), cut, mixed and changed in volume
 - New page "Debug" in the SKSE Menu: sliders that set how full you are, and how full the actor is
   you look at (or have selected in the console). The two log settings of the General page
   are there now

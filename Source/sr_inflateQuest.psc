@@ -983,12 +983,8 @@ Function FHUmoanSoundEffect(ObjectReference aksource, int type, int CumType); lo
 		return
 	endif
 	if sr_SexlabMoanSound.getvalue() == 1
-		; the moans of her own voice pack
-		if type == 2
-			sr_IntAudioUtil.PlayMoan(a, 90)
-		else
-			sr_IntAudioUtil.PlayMoan(a, 50)
-		endif
+		; the moans of her own voice pack: its FHU line for this moment if it has one
+		sr_IntAudioUtil.PlayExpelMoan(a, CumType, type)
 		return
 	endif
 	String line = "FHU_CumDenial"
