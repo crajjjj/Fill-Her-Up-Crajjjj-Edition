@@ -15,6 +15,7 @@ V3.0.5 (crajjj edition)
   FHU_DeflateOralFail for the mouth. A pack without them plays its usual moans as before
 - Two volume sliders on the same page: one for the voice, one for the leaking sounds. They
   replace the volume "fhu" in FHU_sounds.toml
+- Khajiit and Argonians drain from the lips: the leak from the mouth started inside the muzzle
 - New page "Debug" in the SKSE Menu: sliders that set how full you are, and how full the actor is
   you look at (or have selected in the console). The two log settings of the General page
   are there now

@@ -32,11 +32,76 @@ namespace Pour
 			RE::NiPoint3 offset;
 			RE::NiPoint3 direction;
 		};
+		constexpr std::int32_t     kOral = 3;
 		const std::array<Mouth, 3> kMouths{ {
 			{ "NPC Pelvis [Pelv]", { 0.0f, -1.2f, -4.2f }, { 0.0f, 0.25f, -1.0f } },
 			{ "NPC Pelvis [Pelv]", { 0.0f, -5.0f, -2.5f }, { 0.0f, -0.6f, -0.8f } },
 			{ "NPC Head [Head]", { 0.0f, 8.8f, -4.2f }, { 0.0f, 0.6f, -0.8f } },
 		} };
+
+		// A beast has the head bone of a human, in the same place, with a muzzle on it. Its lip,
+		// measured on the vanilla head meshes (High Poly Head's sit within 0.1 of them) under
+		// the faces FHU holds while a leak runs (MouthOpen and EmotionWhenLeakage), is 2.3
+		// (Khajiit) to 4.8 (Argonian) units further forward, on a jaw shallower than a chin.
+		// Each point stands to its jaw as the human one does: just behind the skin, two thirds
+		// of the way down from the parted lips to the bottom of the jaw.
+		enum class Muzzle : std::uint8_t
+		{
+			kKhajiit,
+			kArgonian
+		};
+		constexpr std::array<RE::NiPoint3, 2> kMuzzleLips{ {
+			{ 0.0f, 11.1f, -4.4f },
+			{ 0.0f, 13.6f, -2.6f },
+		} };
+
+		// a_word in lower case
+		bool Names(const char* a_text, std::string_view a_word)
+		{
+			if (!a_text) {
+				return false;
+			}
+			const std::string_view text{ a_text };
+			return std::search(text.begin(), text.end(), a_word.begin(), a_word.end(), [](char a, char b) {
+				return std::tolower(static_cast<unsigned char>(a)) == b;
+			}) != text.end();
+		}
+
+		std::optional<Muzzle> MuzzleNamed(const char* a_text)
+		{
+			if (Names(a_text, "argonian")) {
+				return Muzzle::kArgonian;
+			}
+			if (Names(a_text, "khajiit")) {
+				return Muzzle::kKhajiit;
+			}
+			return std::nullopt;
+		}
+
+		// By the face she wears, whose files name the head they shape (FemaleHeadKhajiit.tri, or
+		// High Poly Head's copy of it): a custom race with a human head keeps the human mouth.
+		// The race's editor ID only when her record lists no face. The list is read directly:
+		// TESNPC::GetCurrentHeadPartByType dereferences what it finds. Null = a human mouth.
+		std::optional<Muzzle> MuzzleOf(RE::Actor* a_actor)
+		{
+			const auto* npc = a_actor->GetActorBase();
+			if (npc && npc->headParts) {
+				for (std::int8_t i = 0; i < npc->numHeadParts; ++i) {
+					const auto* part = npc->headParts[i];
+					if (!part || part->type != RE::BGSHeadPart::HeadPartType::kFace) {
+						continue;
+					}
+					for (const auto& morph : part->morphs) {
+						if (const auto found = MuzzleNamed(morph.GetModel())) {
+							return found;
+						}
+					}
+					return MuzzleNamed(part->GetModel());
+				}
+			}
+			const auto* race = a_actor->GetRace();
+			return race ? MuzzleNamed(race->formEditorID.c_str()) : std::nullopt;
+		}
 
 		using Mean = std::shared_ptr<std::atomic<float>>;
 
@@ -76,10 +141,14 @@ namespace Pour
 		Running* Begin(RE::Actor* a_actor, std::int32_t a_hole, const std::string& a_liquid, float a_flow)
 		{
 			std::erase_if(g_running, [](const auto& a_entry) { return !g_isPouring(a_entry.second.handle); });
+			const auto& mouth = kMouths[a_hole - 1];
+			auto        offset = mouth.offset;
+			if (const auto muzzle = a_hole == kOral ? MuzzleOf(a_actor) : std::nullopt) {
+				offset = kMuzzleLips[std::to_underlying(*muzzle)];
+			}
 			const auto pour = [&](const std::string& a_name) {
-				const auto& [node, offset, direction] = kMouths[a_hole - 1];
-				return g_pour(a_actor, node, a_name.c_str(), std::clamp(a_flow, kLeast, kMost), kLongest, 0.0f, 0.0f, kNodeSpace,
-					direction.x, direction.y, direction.z, offset.x, offset.y, offset.z);
+				return g_pour(a_actor, mouth.node, a_name.c_str(), std::clamp(a_flow, kLeast, kMost), kLongest, 0.0f, 0.0f, kNodeSpace,
+					mouth.direction.x, mouth.direction.y, mouth.direction.z, offset.x, offset.y, offset.z);
 			};
 			auto handle = pour(a_liquid);
 			if (handle <= 0 && _strnicmp(a_liquid.c_str(), "cum", 3) == 0) {
