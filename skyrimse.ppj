@@ -74,7 +74,7 @@
             <Match In="OStim only">sr_FillHerUp.esp</Match>
             <!-- A release of PourFX, installed by the page "Leaks" (tools\update_pourfx.py) -->
             <Match In="PourFX">*</Match>
-            <!-- The update for Accurate Penetration 0.0.45, the same page. An exact copy of its
+            <!-- Accurate Penetration 0.0.45b, an update for 0.0.45, the same page. An exact copy of its
                  author's package, bundled with their permission: never edit it -->
             <Match In="Accurate Penetration">*</Match>
             <Include NoRecurse="true">readme.txt</Include>

@@ -1,6 +1,6 @@
 V3.0.4 (crajjj edition)
-- The installer can bring the update that Accurate Penetration (PPA) 0.0.45 needs to draw the
-  leaks (page "Leaks", not ticked by default). It is an update: PPA 0.0.45 itself has to be
+- The installer can bring Accurate Penetration (PPA) 0.0.45b, a newer build that can draw the
+  leaks (page "Leaks", not ticked by default). It is an update for 0.0.45: PPA 0.0.45 itself has to be
   installed, Fill Her Up has to overwrite it (in MO2: place it below PPA), and PPA's cum
   system has to be switched on in PPA's own menu. PPA is by asdt123123, included with
   permission: https://www.nexusmods.com/skyrimspecialedition/mods/172002
