@@ -1,0 +1,171 @@
+# PourFX - liquid poured from any point.
+#
+# These are the defaults. To tune your game, put the tables and keys you want to change
+# into a file of your own next to this one, PourFX_User.toml; an update replaces this
+# file and never touches yours. In game, "pour reload" reads both again.
+
+[general]
+enabled = true
+debug_log = false       # every pour that starts, in PourFX.log
+max_pours = 8           # running at once; one more closes the one that has run the longest
+max_distance = 5000     # game units from the camera; farther pours are not drawn
+
+[stream]
+width = 1.5             # how thick streams and drops are drawn. 1 is true to life, and true to life looks thin: 120 ml a second is a stream about 1 cm wide
+unsteady = 0.4          # 0 = straight as from a tap, 1 = a shaky hand
+cohesion = 1.0          # how long a stream holds before it breaks into drops; below 1 sooner, above 1 later
+splash = 1.0            # spray thrown up where a stream lands; 0 = none
+max_drops = 64          # drops and spray in the air per pour; every 32 are one draw call
+hit_actors = true       # streams break on actors; off, they pass through
+
+[puddle]
+enabled = true
+largest = 0.6           # metres, the radius a puddle stops growing at
+life = 45               # seconds a puddle stays after the last drop
+drying = 15             # seconds it then takes to shrink away
+lift = 0.4              # game units a puddle floats above the ground; raise it if puddles flicker or sink into a floor
+
+# Liquids. The names are what scripts and the console ask for. The first five values are
+# physics: density (kg per cubic metre), surface tension (N/m), viscosity (Pa s), splash
+# (scales the spray) and depth (metres a puddle stands high; thicker liquids spread less).
+# The rest is the look. width = 1.5 in a liquid's table draws that one thicker, on top of
+# [stream] width. The color is in the meshes: mesh = "wine" borrows another liquid's,
+# tools\make_meshes.py in the source makes new ones.
+
+[liquid.water]
+density = 1000
+tension = 0.072
+viscosity = 0.001
+splash = 1.0
+depth = 0.004
+opacity = 0.35
+shine = 2.0
+gloss = 300
+reflection = 0.8
+
+[liquid.ale]
+density = 1010
+tension = 0.045
+viscosity = 0.002
+splash = 0.9
+depth = 0.004
+opacity = 0.72
+shine = 1.5
+gloss = 200
+reflection = 0.5
+
+[liquid.wine]
+density = 990
+tension = 0.05
+viscosity = 0.0015
+splash = 0.8
+depth = 0.004
+opacity = 0.90
+shine = 1.5
+gloss = 200
+reflection = 0.4
+
+[liquid.milk]
+density = 1030
+tension = 0.05
+viscosity = 0.002
+splash = 0.7
+depth = 0.005
+opacity = 0.97
+shine = 1.0
+gloss = 120
+reflection = 0.15
+
+[liquid.honey]
+density = 1420
+tension = 0.06
+viscosity = 8.0
+splash = 0.0
+depth = 0.012
+opacity = 0.86
+shine = 2.5
+gloss = 250
+reflection = 0.5
+
+[liquid.blood]
+density = 1060
+tension = 0.056
+viscosity = 0.004
+splash = 0.7
+depth = 0.005
+opacity = 0.95
+shine = 1.6
+gloss = 200
+reflection = 0.3
+
+[liquid.diluted_milk]
+density = 1010
+tension = 0.055
+viscosity = 0.0013
+splash = 0.85
+depth = 0.004
+opacity = 0.62
+shine = 1.4
+gloss = 180
+reflection = 0.35
+
+[liquid.diluted_milk_yellow]
+density = 1010
+tension = 0.055
+viscosity = 0.0013
+splash = 0.85
+depth = 0.004
+opacity = 0.62
+shine = 1.4
+gloss = 180
+reflection = 0.35
+
+[liquid.diluted_milk_green]
+density = 1010
+tension = 0.055
+viscosity = 0.0013
+splash = 0.85
+depth = 0.004
+opacity = 0.62
+shine = 1.4
+gloss = 180
+reflection = 0.35
+
+[liquid.cum]
+mesh = "milk"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2
+
+[liquid.cum_yellow]
+mesh = "diluted_milk_yellow"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2
+
+[liquid.cum_green]
+mesh = "diluted_milk_green"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2

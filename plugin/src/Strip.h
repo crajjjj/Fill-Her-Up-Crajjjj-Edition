@@ -14,7 +14,6 @@
 //     item is what an NPC wears and may come off
 //   - pubic hair that is an ordinary wearable item, known by its name or mesh path
 //   - an item with a NoStrip keyword, or a Devious Devices device
-//   - an item in a slot the caller asked to keep
 // HDT-SMP collision proxies inside an outfit ("Virtual..." shapes) and culled shapes do not
 // count towards their item.
 
@@ -32,7 +31,7 @@ namespace Strip
 
 	// Every armor the actor's 3D shows, with what it covers. Empty when the 3D is not
 	// loaded. Walks the scene graph: call from the main thread only.
-	std::vector<Item> Survey(RE::Actor* a_actor, std::uint32_t a_keepSlots);
+	std::vector<Item> Survey(RE::Actor* a_actor);
 
 	// The natives, called by Papyrus::Register
 	void RegisterNatives(RE::BSScript::IVirtualMachine* a_vm);

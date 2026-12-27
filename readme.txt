@@ -2,13 +2,22 @@ V3.0.3 (crajjj edition)
 - Soft dependency: Accurate Penetration (PPA), a version that can draw leaks, with its cum
   system switched on (its own menu, page Cum). It then draws the leaks: cum runs out of the
   hole and down the skin (SKSE Menu: Expelling, "Accurate Penetration draws the leaks")
-- Fill Her Up's own leak effects stay for clothed actors, male bodies, and draugr and
-  spriggan cum
-- Undressing while expelling works again (SKSE Menu: General, "Undress while expelling", off
-  by default). It takes off only what covers the opening the cum runs out of, and puts it
-  back on afterwards: when PPA draws the leak, once the cum has run out. Devious Devices,
-  NoStrip items and pubic hair stay on
-- The 32 armor slot switches are gone. "Slots that stay on" takes slot numbers instead
+- PourFX 0.1.0 comes with it (a page of the installer). It pours the leaks: cum falls from
+  the hole in spurts and leaves a puddle, for every actor. The first spurts are the
+  strongest, more so the fuller she is. If you have PourFX as a mod of its own, untick it in
+  the installer. PourFX is GPL-3.0, its source is at https://github.com/crajjjj/PourFX
+- With both installed, both draw the leak. Accurate Penetration skips clothed actors, male
+  bodies, and draugr and spriggan cum. Fill Her Up's own leak effects stay for what neither
+  can draw
+- "Leak strength" (SKSE Menu: Expelling) sets how much cum they let out
+- Undressing while expelling works again (SKSE Menu: Expelling, "Undress while expelling")
+  and is on by default, also if you come from a 3.0 beta. It takes off only what covers the
+  opening the cum runs out of, and puts it back on afterwards: when PPA draws the leak, once
+  the cum has run out. Devious Devices, NoStrip items and pubic hair stay on
+- The 32 armor slot switches are gone: they are not needed any more. To keep any other item
+  on, give it a NoStrip keyword
+- "Leave puddles" moved to the Expelling page and is on by default too. It is for the puddles
+  PourFX leaves: Fill Her Up's own flat stain is gone
 - Bursting ends as soon as the cum is back under the limit, also when another mod uses it up,
   in combat, or with both holes plugged. Before, it stayed (and kept hurting) until some
   was pushed out

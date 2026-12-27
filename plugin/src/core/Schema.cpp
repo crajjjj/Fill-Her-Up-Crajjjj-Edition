@@ -165,9 +165,9 @@ namespace Core
 		return it != _byKey.end() ? &_settings[it->second] : nullptr;
 	}
 
-	bool Schema::Retired(std::string_view a_section) const
+	bool Schema::Retired(std::string_view a_name) const
 	{
-		return std::find(_retired.begin(), _retired.end(), a_section) != _retired.end();
+		return std::find(_retired.begin(), _retired.end(), a_name) != _retired.end();
 	}
 
 	const PageSpec* Schema::FindPage(std::string_view a_section) const

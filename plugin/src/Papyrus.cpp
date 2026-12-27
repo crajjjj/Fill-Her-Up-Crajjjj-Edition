@@ -2,6 +2,7 @@
 
 #include "Env.h"
 #include "Leaks.h"
+#include "Pour.h"
 #include "Strip.h"
 #include "Notify.h"
 #include "Races.h"
@@ -182,6 +183,7 @@ namespace Papyrus
 #undef FHU_NATIVE
 		RegisterEngine(a_vm);
 		Leaks::RegisterNatives(a_vm);
+		Pour::RegisterNatives(a_vm);
 		Strip::RegisterNatives(a_vm);
 		return true;
 	}

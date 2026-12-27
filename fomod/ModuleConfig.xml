@@ -1,6 +1,6 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
 	<moduleName>Fill Her Up, crajjj edition</moduleName>
-	<!-- Everything but the plugin is the same for both choices. The zip keeps the layout of a
+	<!-- Everything but the plugin and PourFX is the same for all choices. The zip keeps the layout of a
 	     Data folder with the SexLab plugin on top, so it also works unpacked by hand. -->
 	<requiredInstallFiles>
 		<folder source="CalienteTools" destination="CalienteTools" />
@@ -59,6 +59,26 @@
 										</pattern>
 									</patterns>
 								</dependencyType>
+							</typeDescriptor>
+						</plugin>
+					</plugins>
+				</group>
+			</optionalFileGroups>
+		</installStep>
+		<installStep name="Leaks">
+			<optionalFileGroups order="Explicit">
+				<group name="How should cum leak out?" type="SelectAny">
+					<plugins order="Explicit">
+						<plugin name="PourFX 0.1.0">
+							<description>Cum falls from the hole in spurts, breaks into drops and leaves a puddle. Without it, Accurate Penetration or Fill Her Up's own leak effects show the leaks. Untick this if you have PourFX as a mod of its own. Source: https://github.com/crajjjj/PourFX</description>
+							<files>
+								<folder source="PourFX\meshes" destination="meshes" priority="0" />
+								<folder source="PourFX\Scripts" destination="Scripts" priority="0" />
+								<folder source="PourFX\SKSE" destination="SKSE" priority="0" />
+								<folder source="PourFX\textures" destination="textures" priority="0" />
+							</files>
+							<typeDescriptor>
+								<type name="Recommended" />
 							</typeDescriptor>
 						</plugin>
 					</plugins>

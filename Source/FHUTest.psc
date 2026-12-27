@@ -13,6 +13,7 @@ String Function Status() Global
 	out += ", SexLab: " + (Game.GetModByName("SexLab.esm") != 255)
 	out += ", OStim: " + (sr_IntOStim.SceneFaction() != None)
 	out += ", Accurate Penetration: " + LeakText(FHUNative.LeakCheck(Game.GetPlayer(), 3))
+	out += ", PourFX: " + FHUNative.PourCheck()
 	return out
 EndFunction
 
@@ -172,7 +173,7 @@ EndFunction
 
 ; Undressing without a leak, on the actor selected in the console (the player when none is).
 ; asWhat: vaginal, anal or both = take off what covers it, back = put it on again, nothing =
-; only list what every worn armor covers. The switch general.strip is not asked
+; only list what every worn armor covers. The switch deflation.strip is not asked
 String Function Strip(String asWhat) Global
 	If !FHUNative.IsLoaded()
 		return "FillHerUp.dll is not loaded"
@@ -183,7 +184,7 @@ String Function Strip(String asWhat) Global
 		Inflater().UnstripActor(a)
 		return who + "dressed again"
 	EndIf
-	String[] lines = FHUNative.DescribeWorn(a, FHUNative.GetString("general.strip_keep_slots", ""))
+	String[] lines = FHUNative.DescribeWorn(a)
 	If !lines
 		return who + "wears no armor, or is not loaded"
 	EndIf
@@ -209,10 +210,8 @@ String Function Leak(float afVolume, int aiHole) Global
 	If !FHUNative.IsLoaded()
 		return "FillHerUp.dll is not loaded"
 	EndIf
-	int hole = aiHole
-	If hole == 4
-		hole = 3
-	ElseIf hole != 1 && hole != 2
+	int hole = HoleNumber(aiHole)
+	If hole == 0
 		return "hole: 1 vaginal, 2 anal or 4 oral"
 	EndIf
 	Actor a = Target()
@@ -228,6 +227,68 @@ String Function Leak(float afVolume, int aiHole) Global
 		return who + "nothing went in. Is the cum system of Accurate Penetration switched on?"
 	EndIf
 	return who + held + " inside, close the console and watch"
+EndFunction
+
+; 1 vaginal, 2 anal, 4 oral -> 1, 2, 3; anything else 0
+int Function HoleNumber(int aiHole) Global
+	If aiHole == 4
+		return 3
+	ElseIf aiHole == 1 || aiHole == 2
+		return aiHole
+	EndIf
+	return 0
+EndFunction
+
+; A pour by PourFX on the actor selected in the console, past the pools. flow: millilitres a
+; second. It starts when the console is closed. hole: 1 vaginal, 2 anal, 4 oral
+String Function Pour(float afFlow, int aiHole, float afSeconds, String asLiquid) Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	ElseIf !FHUNative.PourCheck()
+		return "PourFX is not installed"
+	EndIf
+	int hole = HoleNumber(aiHole)
+	If hole == 0
+		return "hole: 1 vaginal, 2 anal or 4 oral"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": "
+	If !FHUNative.PourFlow(a, hole, asLiquid, afFlow)
+		return who + "nothing pours. Is PourFX switched on, and does it know " + asLiquid + "?"
+	EndIf
+	Utility.Wait(afSeconds)
+	bool ran = FHUNative.PourRuns(a, hole)
+	FHUNative.PourStop(a)
+	If !ran
+		return who + "PourFX found no body to pour from"
+	EndIf
+	return who + "poured " + afFlow + " ml/s for " + afSeconds + " s"
+EndFunction
+
+; The same in spurts, the way a leak does it. first: the top of the first spurt, millilitres
+; a second (a leak: 20 to 50); a tenth of it runs out on average, as in a leak
+String Function Spurt(float afFirst, int aiHole, float afSeconds, String asLiquid) Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	ElseIf !FHUNative.PourCheck()
+		return "PourFX is not installed"
+	EndIf
+	int hole = HoleNumber(aiHole)
+	If hole == 0
+		return "hole: 1 vaginal, 2 anal or 4 oral"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": "
+	If !FHUNative.PourSpurts(a, hole, asLiquid, afFirst, afFirst * 0.1)
+		return who + "nothing pours. Is PourFX switched on, and does it know " + asLiquid + "?"
+	EndIf
+	Utility.Wait(afSeconds)
+	bool ran = FHUNative.PourRuns(a, hole)
+	FHUNative.PourStop(a)
+	If !ran
+		return who + "PourFX found no body to pour from"
+	EndIf
+	return who + "spurted for " + afSeconds + " s, " + afFirst + " ml/s at first"
 EndFunction
 
 ; Runs the check that frees executors and actors whose job died, then lists the queue

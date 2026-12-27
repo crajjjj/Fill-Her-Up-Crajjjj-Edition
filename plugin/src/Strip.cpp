@@ -198,22 +198,18 @@ namespace Strip
 			return false;
 		}
 
-		// What the user, a mod or its kind wants left on, nullptr = nothing does.
-		const char* WantedOn(const RE::TESObjectARMO* a_armor, std::uint32_t a_keepSlots)
+		// What a mod or its kind wants left on, nullptr = nothing does.
+		const char* WantedOn(const RE::TESObjectARMO* a_armor)
 		{
-			const char*         name = a_armor->GetName();
-			const std::uint32_t slots = a_armor->GetSlotMask().underlying();
-			if (IsPubicHairItem(a_armor, name ? name : "", slots)) {
+			const char* name = a_armor->GetName();
+			if (IsPubicHairItem(a_armor, name ? name : "", a_armor->GetSlotMask().underlying())) {
 				return "pubic hair";
-			}
-			if ((slots & a_keepSlots) != 0) {
-				return "kept slot";
 			}
 			return HasStayOnKeyword(a_armor) ? "keyword" : nullptr;
 		}
 
 		// Why an armor is left alone no matter what it covers; nullptr = it may go.
-		const char* KeptBecause(RE::Actor* a_actor, RE::TESObjectARMO* a_armor, std::uint32_t a_keepSlots)
+		const char* KeptBecause(RE::Actor* a_actor, RE::TESObjectARMO* a_armor)
 		{
 			const auto* base = a_actor->GetActorBase();
 			const auto* race = a_actor->GetRace();
@@ -227,11 +223,11 @@ namespace Strip
 			if (IsDecoration(a_armor->GetPlayable(), a_armor->GetSlotMask().underlying())) {
 				return "not playable";
 			}
-			return WantedOn(a_armor, a_keepSlots);
+			return WantedOn(a_armor);
 		}
 	}
 
-	std::vector<Item> Survey(RE::Actor* a_actor, std::uint32_t a_keepSlots)
+	std::vector<Item> Survey(RE::Actor* a_actor)
 	{
 		std::vector<Item> items;
 		if (!a_actor) {
@@ -259,7 +255,7 @@ namespace Strip
 			if (found == items.end()) {
 				Item item;
 				item.armor = armor;
-				item.kept = KeptBecause(a_actor, armor, a_keepSlots);
+				item.kept = KeptBecause(a_actor, armor);
 				items.push_back(item);
 				found = items.end() - 1;
 			}
@@ -288,7 +284,7 @@ namespace Strip
 	namespace
 	{
 		// The worn armors that lie on a hole: 1 vaginal, 2 anal, 0 either
-		std::vector<RE::TESForm*> FindCovering(RE::StaticFunctionTag*, RE::Actor* a_actor, std::int32_t a_hole, RE::BSFixedString a_keepSlots)
+		std::vector<RE::TESForm*> FindCovering(RE::StaticFunctionTag*, RE::Actor* a_actor, std::int32_t a_hole)
 		{
 			std::vector<RE::TESForm*> out;
 			const std::uint32_t       zones = a_hole == 0 ? kVagina | kAnus : a_hole == 1 ? kVagina : a_hole == 2 ? kAnus : 0;
@@ -296,7 +292,7 @@ namespace Strip
 				return out;
 			}
 			try {
-				for (const auto& item : Survey(a_actor, SlotMask(a_keepSlots.c_str()))) {
+				for (const auto& item : Survey(a_actor)) {
 					if (!item.kept && (item.covered & zones) != 0) {
 						out.push_back(item.armor);
 					}
@@ -310,21 +306,21 @@ namespace Strip
 		// An item that Fill Her Up's own leak and egg items must not replace either. Not the
 		// whole of KeptBecause: a nameless item in their slot gives way for the leak, and
 		// comes back after it.
-		bool StaysOn(RE::StaticFunctionTag*, RE::TESObjectARMO* a_armor, RE::BSFixedString a_keepSlots)
+		bool StaysOn(RE::StaticFunctionTag*, RE::TESObjectARMO* a_armor)
 		{
-			return a_armor && WantedOn(a_armor, SlotMask(a_keepSlots.c_str())) != nullptr;
+			return a_armor && WantedOn(a_armor) != nullptr;
 		}
 
 		// One line per worn armor for the console: what it covers, or why it stays on. The
 		// details of every shape go to FillHerUp.log.
-		std::vector<RE::BSFixedString> DescribeWorn(RE::StaticFunctionTag*, RE::Actor* a_actor, RE::BSFixedString a_keepSlots)
+		std::vector<RE::BSFixedString> DescribeWorn(RE::StaticFunctionTag*, RE::Actor* a_actor)
 		{
 			std::vector<RE::BSFixedString> out;
 			std::vector<Item>              items;
 			t_trace = true;
 			try {
 				Trace("survey of '{}'", a_actor ? a_actor->GetDisplayFullName() : "(none)");
-				items = Survey(a_actor, SlotMask(a_keepSlots.c_str()));
+				items = Survey(a_actor);
 			} catch (...) {
 				items.clear();
 			}

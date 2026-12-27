@@ -50,6 +50,8 @@ float property maxInflationDefault = 6.0 autoreadonly hidden
 float Property silentLeakSeconds = 20.0 auto hidden
 float Property silentLeakSecondsDefault = 20.0 autoreadonly hidden
 bool Property ppaLeaks = true auto hidden ; Accurate Penetration draws the leaks where it can
+bool Property pourLeaks = true auto hidden ; and PourFX pours them
+float Property leakStrength = 1.0 auto hidden ; how much both let out
 
 bool property logging auto hidden
 bool property loggingDefault = true autoreadonly hidden
@@ -71,7 +73,7 @@ bool property VariousCum = true auto hidden
 bool property VariousCumDefault = true autoreadonly hidden
 bool property VariousCumIngredientsDefault = true autoreadonly hidden
 bool property strip auto hidden
-String property stripKeepSlots auto hidden ; "49, 52": armor slots that stay on
+String property stripKeepSlots auto hidden ; not used, saves hold it
 bool property stripDefault = true autoreadonly hidden
 
 bool property statusMsg auto hidden
@@ -414,10 +416,7 @@ Function ReadSettings()
 	maleEnabled = FHUNative.GetBool("general.male", true)
 	allowFFCum = FHUNative.GetBool("general.allow_ff_cum", false)
 	cumEffects = FHUNative.GetBool("general.cum_effects", true)
-	strip = FHUNative.GetBool("general.strip", false)
-	stripKeepSlots = FHUNative.GetString("general.strip_keep_slots", "")
 	encumber = FHUNative.GetBool("general.encumber", false)
-	SFU_PlacePuddles = FHUNative.GetBool("general.puddles", false)
 	defKey = FHUNative.GetInt("general.expel_key", -1)
 	logging = FHUNative.GetBool("general.logging", true)
 	consolePrint = FHUNative.GetBool("general.console_print", true)
@@ -450,6 +449,10 @@ Function ReadSettings()
 	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
 	silentLeakSeconds = FHUNative.GetInt("deflation.silent_leak_seconds", 20) as float
 	ppaLeaks = FHUNative.GetBool("deflation.ppa_leaks", true)
+	pourLeaks = FHUNative.GetBool("deflation.pour_leaks", true)
+	leakStrength = FHUNative.GetFloat("deflation.leak_strength", 1.0)
+	SFU_PlacePuddles = FHUNative.GetBool("deflation.puddles", true)
+	strip = FHUNative.GetBool("deflation.strip", true)
 
 	; ---- events -------------------------------------------------------------------
 	bool wasEvents = events
@@ -536,9 +539,7 @@ Function PushToNative()
 	FHUNative.SetBool("general.male", maleEnabled)
 	FHUNative.SetBool("general.allow_ff_cum", allowFFCum)
 	FHUNative.SetBool("general.cum_effects", cumEffects)
-	FHUNative.SetBool("general.strip", strip)
 	FHUNative.SetBool("general.encumber", encumber)
-	FHUNative.SetBool("general.puddles", SFU_PlacePuddles)
 	FHUNative.SetInt("general.expel_key", defKey)
 	FHUNative.SetBool("general.logging", logging)
 	FHUNative.SetBool("general.console_print", consolePrint)
@@ -552,6 +553,8 @@ Function PushToNative()
 	FHUNative.SetBool("inflation.cum_ingredients", sr_Cumvariationingredients.GetValueInt() != 0)
 
 	FHUNative.SetBool("deflation.animate", animDeflate)
+	FHUNative.SetBool("deflation.puddles", SFU_PlacePuddles)
+	FHUNative.SetBool("deflation.strip", strip)
 	FHUNative.SetFloat("deflation.anim_mult", animMult)
 	FHUNative.SetInt("deflation.fail_chance", (Deflatechance + 0.5) as int)
 	FHUNative.SetBool("deflation.tongue", sr_TongueEffect.GetValueInt() != 0)
@@ -766,6 +769,11 @@ Event OnPageReset(String page)
 			AddTextOption("Accurate Penetration", "$Installed")
 		Else ; or a version that cannot draw leaks
 			AddTextOption("Accurate Penetration", "$NotInstalled", OPTION_FLAG_DISABLED)
+		EndIf
+		If FHUNative.IsLoaded() && FHUNative.PourCheck()
+			AddTextOption("PourFX", "$Installed")
+		Else
+			AddTextOption("PourFX", "$NotInstalled", OPTION_FLAG_DISABLED)
 		EndIf
 
 		SetCursorPosition(1)

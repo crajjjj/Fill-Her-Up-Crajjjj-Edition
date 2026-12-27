@@ -72,6 +72,8 @@
             <!-- The installer asks which scene mod plays; this is the plugin of its "OStim only" -->
             <Match In="fomod">*.xml</Match>
             <Match In="OStim only">sr_FillHerUp.esp</Match>
+            <!-- A release of PourFX, installed by the page "Leaks" (tools\update_pourfx.py) -->
+            <Match In="PourFX">*</Match>
             <Include NoRecurse="true">readme.txt</Include>
             <Match In="Scripts">*.pex</Match>
             <Match In="Source">*.psc</Match>

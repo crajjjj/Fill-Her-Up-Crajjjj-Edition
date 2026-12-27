@@ -3,7 +3,7 @@
 // Undressing, the pure part: which body zones does one skinned shape cover? No game
 // types in here, so core-tests can feed it made-up vertex buffers.
 //
-// This is SLO VE's src/core/Strip.h (same author) with SlotMask added. Fill Her Up asks
+// This is SLO VE's src/core/Strip.h (same author). Fill Her Up asks
 // for the vagina and the anus only; the other zones stay so that a fix fits both files.
 //
 // A shape covers a zone when enough of its vertices
@@ -378,31 +378,5 @@ namespace Core::Strip
 			}
 		}
 		return zones;
-	}
-
-	// "49, 52" -> the biped slot mask of slots 49 and 52. Whatever is not a slot number
-	// from 30 to 61 counts for nothing.
-	inline std::uint32_t SlotMask(std::string_view a_slots)
-	{
-		std::uint32_t mask = 0;
-		std::uint32_t number = 0;
-		bool          digits = false;
-		const auto    take = [&] {
-			if (digits && number >= 30 && number <= 61) {
-				mask |= 1u << (number - 30);
-			}
-			number = 0;
-			digits = false;
-		};
-		for (const char c : a_slots) {
-			if (c >= '0' && c <= '9') {
-				number = std::min(number * 10 + static_cast<std::uint32_t>(c - '0'), 1000u);
-				digits = true;
-			} else {
-				take();
-			}
-		}
-		take();
-		return mask;
 	}
 }

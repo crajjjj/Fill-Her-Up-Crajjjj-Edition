@@ -56,7 +56,7 @@ target(PROJECT_NAME)
     add_packages("toml++")
     add_files("src/**.cpp")
     add_headerfiles("src/**.h")
-    add_includedirs("src", "extern/SKSEMenuFramework")
+    add_includedirs("src", "extern/SKSEMenuFramework", "extern/PourFX")
     set_pcxxheader("src/PCH.h")
 
     add_cxxflags(

@@ -304,7 +304,7 @@ Function doPush(int type)
 	endif
 
 	float originalCum = cum
-	float poured = cum ; what Accurate Penetration has let out so far, if it draws this leak
+	float poured = cum ; how far the leak that is drawn has come
 	float elapsed = inflater.BELLY_SECONDS ; the first pass sends the belly at once
 	float delta = 0.05 * (1.0 / inflater.config.animMult)
 	;Cumout(actor p, currentInf);While Script
@@ -317,6 +317,9 @@ Function doPush(int type)
 			inflater.SlifBelly(p, currentInf + rest, inflater.BELLY_SECONDS)
 			inflater.CheckLeak(p, type)
 			inflater.PourLeak(p, type, poured - cum)
+			if poured > cum ; nothing has run out yet in the first pass
+				inflater.PourOut(p, type, (poured - cum) / elapsed)
+			endif
 			poured = cum
 			elapsed = 0.0
 		endif

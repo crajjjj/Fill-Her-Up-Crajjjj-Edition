@@ -6,10 +6,10 @@
 #              control = how to draw keys of the section that are not listed here
 # [[setting]]  key, group, label, tip, control (flag / int / percent / float /
 #              text / key), min, max, step, unit
-# retired      sections of older versions that nothing reads any more. A user's
-#              file may still hold them; the menu leaves them out.
+# retired      sections and keys of older versions that nothing reads any more. A
+#              user's file may still hold them; the menu leaves them out.
 
-retired = ["strip_slots"]
+retired = ["strip_slots", "general.strip", "general.puddles"]
 
 [[page]]
 section = "general"
@@ -80,27 +80,6 @@ key = "general.encumber"
 group = "Effects"
 label = "Fullness slows actors down"
 control = "flag"
-
-[[setting]]
-key = "general.strip"
-group = "Effects"
-label = "Undress while expelling"
-control = "flag"
-tip = "Takes off only what covers the opening the cum runs out of, and puts it back on afterwards. If Accurate Penetration draws the leak, that is when the cum has run out, up to a minute later. Devious Devices and items marked NoStrip stay on."
-
-[[setting]]
-key = "general.strip_keep_slots"
-group = "Effects"
-label = "Slots that stay on"
-control = "text"
-tip = "Armor slot numbers whose items are never taken off, comma-separated, for example 49, 52. Leave empty for none."
-
-[[setting]]
-key = "general.puddles"
-group = "Effects"
-label = "Leave puddles"
-control = "flag"
-tip = "A puddle appears where an actor expels."
 
 [[setting]]
 key = "general.expel_key"
@@ -222,20 +201,50 @@ label = "Seconds a leak stays visible without the animation"
 control = "int"
 min = 5
 max = 120
-tip = "For Fill Her Up's own leak effects. Accurate Penetration has its own time."
+tip = "For Fill Her Up's own leak effects. PourFX and Accurate Penetration have their own time."
 
 [[setting]]
 key = "deflation.ppa_leaks"
 group = "Animation"
 label = "Accurate Penetration draws the leaks"
 control = "flag"
-tip = "Cum runs out of the hole and down the skin. Needs Accurate Penetration with its cum system switched on (its own menu, page Cum). Under clothes, on male bodies and for draugr and spriggan cum Fill Her Up shows its own leak effects."
+tip = "Cum runs out of the hole and down the skin. Needs Accurate Penetration with its cum system switched on (its own menu, page Cum). It cannot do that under clothes, on male bodies or with draugr and spriggan cum."
+
+[[setting]]
+key = "deflation.pour_leaks"
+group = "Animation"
+label = "PourFX pours the leaks"
+control = "flag"
+tip = "Cum falls from the hole in spurts and leaves a puddle. Needs PourFX. It works together with Accurate Penetration. Fill Her Up shows its own leak effects only when neither can draw the leak."
+
+[[setting]]
+key = "deflation.leak_strength"
+group = "Animation"
+label = "Leak strength"
+control = "float"
+min = 0.1
+max = 5.0
+tip = "How much cum PourFX and Accurate Penetration let out. 2.0 is twice as much."
+
+[[setting]]
+key = "deflation.puddles"
+group = "Animation"
+label = "Leave puddles"
+control = "flag"
+tip = "The cum PourFX pours leaves a puddle on the floor, which dries up after a while. Needs PourFX."
 
 [[setting]]
 key = "deflation.tongue"
 group = "Animation"
 label = "Tongue out while expelling"
 control = "flag"
+
+[[setting]]
+key = "deflation.strip"
+group = "Undressing"
+label = "Undress while expelling"
+control = "flag"
+tip = "Takes off only what covers the opening the cum runs out of, and puts it back on afterwards. If Accurate Penetration draws the leak, that is when the cum has run out, up to a minute later. Devious Devices, pubic hair and items with a NoStrip keyword stay on."
 
 [[setting]]
 key = "deflation.fail_chance"

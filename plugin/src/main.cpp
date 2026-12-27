@@ -3,6 +3,7 @@
 #include "Leaks.h"
 #include "Menu.h"
 #include "Papyrus.h"
+#include "Pour.h"
 #include "Races.h"
 #include "Settings.h"
 
@@ -23,6 +24,7 @@ namespace
 				// hand pages to SKSE Menu Framework. Only files are read here.
 				Env::DetectModules();
 				Leaks::Detect();
+				Pour::Detect();
 				Settings::Init(Env::Get().configDir);
 				Menu::Register();
 				break;

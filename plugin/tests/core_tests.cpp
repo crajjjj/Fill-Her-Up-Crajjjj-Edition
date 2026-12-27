@@ -8,6 +8,7 @@
 #include "core/ConfigDoc.h"
 #include "core/Model.h"
 #include "core/Schema.h"
+#include "core/Spurts.h"
 #include "core/Strip.h"
 
 #include <cmath>
@@ -191,18 +192,34 @@ namespace
 		for (const char* name : { "FillHerUp.defaults.toml", "FillHerUp_Menu.toml" }) {
 			WriteAll(dir / name, ReadAll(a_dir / name));
 		}
-		WriteAll(dir / "FillHerUp.toml", ReadAll(a_dir / "FillHerUp.defaults.toml") + "\n[strip_slots]\nslot32 = 1\n\n[mine]\nown = 1\n");
+		WriteAll(dir / "FillHerUp.toml", ReadAll(a_dir / "FillHerUp.defaults.toml") + "\n[strip_slots]\nslot32 = 1\n\n[mine]\nown = 1\nname = \"a\"\n");
 		Model model;
 		Check(model.Load(dir), "a file with an old table loads", model.Error());
 		Check(model.Find("strip_slots.slot32") == nullptr, "a retired key has no row");
 		Check(model.Find("mine.own") != nullptr, "a key the user added still has one");
+		const auto* name = model.Find("mine.name");
+		Check(name && name->control == Control::Text, "and one with text in it is a text field");
 		bool page = false;
 		for (const auto& p : model.Pages()) {
 			page = page || p.section == "strip_slots";
 		}
 		Check(!page, "a retired section has no page");
-		auto* row = model.Find("general.strip_keep_slots");
-		Check(row != nullptr && row->control == Control::Text, "the slots that stay on are a text field");
+
+		// the file of a 3.0 beta: undressing and puddles were general.*, off unless switched on
+		const fs::path beta = a_work / "beta";
+		fs::create_directories(beta);
+		for (const char* name : { "FillHerUp.defaults.toml", "FillHerUp_Menu.toml" }) {
+			WriteAll(beta / name, ReadAll(a_dir / name));
+		}
+		WriteAll(beta / "FillHerUp.toml", "[general]\nenabled = 1\nstrip = 0\npuddles = 0\n\n[deflation]\nanimate = 1\n");
+		Model old;
+		Check(old.Load(beta), "the settings of a beta load", old.Error());
+		Check(!old.Find("general.strip") && !old.Find("general.puddles") && old.Find("general.enabled"), "keys that moved have no row at the old place");
+		for (const char* key : { "deflation.strip", "deflation.puddles" }) {
+			const auto* moved = old.Find(key);
+			Check(moved && moved->known && !moved->inFile && moved->control == Control::Flag && moved->section == "deflation" && std::get<std::int64_t>(moved->saved) == 1,
+				"and are on, on the page Expelling", key);
+		}
 	}
 
 	// ---- undressing (core/Strip.h) --------------------------------------------------
@@ -466,12 +483,49 @@ namespace
 		Check(IsPubicHair("!UBE\\armor\\bg3_pubes\\pubes_A_1.nif", slot(47)), "or by its mesh, whatever language the name is in");
 		Check(!IsPubicHair("Pubic Hair Print Dress", slot(32) | slot(52)), "a garment in a clothing slot is no hair, whatever its name");
 		Check(!IsPubicHair("Lace Panties", slot(52)) && !IsPubicHair("Public Servant's Sash", slot(49)) && !IsPubicHair("", slot(52)), "any other item is no hair");
+	}
+}
 
-		// general.strip_keep_slots
-		Check(SlotMask("49, 52") == ((1u << 19) | (1u << 22)), "slot numbers become a slot mask");
-		Check(SlotMask("30;61 32") == (1u | (1u << 31) | (1u << 2)), "any separator will do, first and last slot included");
-		Check(SlotMask("") == 0 && SlotMask("none") == 0, "no number, no slot");
-		Check(SlotMask("29, 62, 3, 520, 99999999999999999999") == 0, "a number that is no slot counts for nothing");
+namespace
+{
+	void TestSpurts()
+	{
+		// one second at a time: the strongest flow, and how much came out
+		Spurts spurts(50.0f, 7);
+		float  tops[4]{};
+		float  total = 0.0f, least = 1e9f, begin = 0.0f;
+		for (int i = 0; i < 400; ++i) {
+			const float flow = spurts.Step(0.01f, 0.0f);
+			begin = i == 5 ? flow : begin;
+			tops[i / 100] = std::max(tops[i / 100], flow);
+			least = std::min(least, flow);
+			total += flow * 0.01f;
+		}
+		Check(begin > 20.0f && tops[0] > 45.0f && tops[0] <= 50.0f, "a leak begins at once, with the spurt it was given");
+		Check(tops[0] > tops[1] && tops[1] > tops[2] && tops[2] > tops[3] && tops[3] > 0.0f, "and every one after it is weaker");
+		Check(least >= 0.0f && total < 50.0f * Spurts::kSpan * 4.0f, "no flow below nothing, and four seconds of it are a mouthful, not a jug");
+
+		// what a pool gives comes out, whatever the frame rate
+		for (const float step : { 0.02f, 0.033f, 0.1f }) {
+			Spurts even(0.0f, 99);
+			float  out = 0.0f, strongest = 0.0f;
+			int    quiet = 0, steps = 0;
+			for (float t = 0.0f; t < 300.0f; t += step, ++steps) {
+				const float flow = even.Step(step, 5.0f);
+				out += flow * step;
+				strongest = std::max(strongest, flow);
+				quiet += flow < 2.0f;
+			}
+			Check(std::abs(out / 1500.0f - 1.0f) < 0.12f, "in the long run the spurts hold what the pool lost", "ratio " + std::to_string(out / 1500.0f));
+			Check(strongest > 15.0f && strongest < 80.0f && quiet * 4 > steps, "in spurts, with pauses between them");
+		}
+
+		Spurts none(0.0f, 0);
+		float  any = 0.0f;
+		for (int i = 0; i < 200; ++i) {
+			any += none.Step(0.02f, i % 2 ? 0.0f : -5.0f);
+		}
+		Check(any == 0.0f, "nothing in, nothing out");
 	}
 }
 
@@ -491,6 +545,7 @@ int main(int argc, char** argv)
 	Edits(dir, work);
 	Retired(dir, work);
 	TestStrip();
+	TestSpurts();
 	EngineTests([](bool a_ok, std::string_view a_what, std::string_view a_detail) { Check(a_ok, a_what, a_detail); });
 
 	fs::remove_all(work, ec);

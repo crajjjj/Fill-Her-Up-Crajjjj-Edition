@@ -817,23 +817,34 @@ EndFunction
 
 ; WaitAlive for a leak. One drawn by Accurate Penetration gets its cum bit by bit, so it runs
 ; for as long as the belly goes down: a hole there is nearly empty after LEAK_PART seconds.
+; PourFX is told every second how much comes out: it falls from twice the average to nothing,
+; the way a vessel empties.
 Function WaitLeaking(Actor akActor, int CumType, float secs, float amount)
 	int parts = Math.Ceiling(secs / LEAK_PART)
 	if parts < 1
 		parts = 1
 	endif
-	float part = secs / parts
-	int n = 0
-	while n < parts
-		inflater.PourLeak(akActor, CumType, amount / parts)
-		if part > 1.0
-			WaitAlive(1.0)
-			inflater.CheckLeak(akActor, CumType)
-			WaitAlive(part - 1.0)
-		else
-			WaitAlive(part)
+	float left = secs
+	float nextPart = secs ; the next part goes in when this much time is left
+	bool fresh = false ; it went in a second ago
+	while left > 0.0
+		if left <= nextPart
+			inflater.PourLeak(akActor, CumType, amount / parts)
+			nextPart -= secs / parts
+			fresh = true
 		endif
-		n += 1
+		if left > 1.0
+			WaitAlive(1.0)
+			left -= 1.0
+			if fresh
+				inflater.CheckLeak(akActor, CumType)
+				fresh = false
+			endif
+			inflater.PourOut(akActor, CumType, 2.0 * amount * left / (secs * secs))
+		else
+			WaitAlive(left)
+			left = 0.0
+		endif
 	endWhile
 EndFunction
 

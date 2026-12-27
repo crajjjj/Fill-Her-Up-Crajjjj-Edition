@@ -98,6 +98,7 @@ Keyword Property zad_DeviousPlugVaginal auto
 Keyword Property zad_DeviousBelt auto 
 Keyword Property zad_PermitAnal auto 
 
+; Filled in the plugin, unused since PourFX leaves the puddles
 ImpactDataSet Property SFU_CumImpactDataSet Auto
 ImpactDataSet Property SFU_CumMidImpactDataSet Auto
 ImpactDataSet Property SFU_CumHighImpactDataSet Auto
@@ -192,6 +193,13 @@ float Property PPA_GUSH = 0.3 autoreadonly hidden ; what every leak starts with
 String Property PPA_BARE = "sr.inflater.ppa.bare" autoreadonly hidden
 float Property PPA_BARE_SECONDS = 60.0 autoreadonly hidden ; and the longest she stays so
 float Property PPA_EMPTY = 0.1 autoreadonly hidden ; a hole with this little in it has run out
+; Leaks poured by PourFX: the hole one runs from now (1, 2 or 3; 0 = none)
+String Property POUR_LEAK = "sr.inflater.pour.leak" autoreadonly hidden
+float Property POUR_ML = 30.0 autoreadonly hidden ; millilitres for 1 of a pool
+; It comes in spurts. The first is the strongest, more so the fuller she is: millilitres a
+; second when nearly empty, and what is added to that at a full belly
+float Property POUR_SPURT = 20.0 autoreadonly hidden
+float Property POUR_SPURT_FULL = 30.0 autoreadonly hidden
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
 String Property IMPREGNATED_AT_ANAL = "sr.inflater.impregnated.anal" autoreadonly hidden
 String Property LARVA_STEP_AT = "sr.inflater.larva.step.at" autoreadonly hidden
@@ -1490,10 +1498,9 @@ Function EquiprandomTongue(actor akActor, Bool BEquip)
 	endif
 EndFunction
 
-; Not to be taken off: a NoStrip keyword, a Devious Devices device, pubic hair, a slot the
-; user keeps
+; Not to be taken off: a NoStrip keyword, a Devious Devices device, pubic hair
 bool Function StaysOn(Armor worn)
-	return hasNative && FHUNative.StaysOn(worn, config.stripKeepSlots)
+	return hasNative && FHUNative.StaysOn(worn)
 EndFunction
 
 Function EquipLeak(Actor akActor, Armor leak)
@@ -1526,8 +1533,8 @@ EndFunction
 
 ; ---- leaks drawn by Accurate Penetration --------------------------------------------
 ; With its cum system switched on, cum runs out of the hole and down the skin instead of
-; FHU's leak items and SexLab's cum textures. Where it has no opening to work with (clothes,
-; male bodies) FHU shows its own.
+; SexLab's cum textures. It needs an opening to work with: no clothes, no male bodies.
+; PourFX (below) works at the same time. FHU's leak items show a leak neither can draw.
 
 ; It has one color for all cum: draugr and spriggan leaks stay FHU's own
 bool Function PPADraws(int spermtype)
@@ -1570,7 +1577,7 @@ Function PourLeak(Actor akActor, int CumType, float amount)
 	If GetIntValue(akActor, PPA_LEAK) != CumType
 		return
 	EndIf
-	float volume = amount * PPA_VOLUME
+	float volume = amount * PPA_VOLUME * config.leakStrength
 	If sr_Cumvariation.GetValue() == 1 && GetIntValue(akActor, ANIMATING_SPERMTYPE) == 1
 		volume *= 1.5 ; beasts: there is more of it
 	EndIf
@@ -1580,14 +1587,80 @@ Function PourLeak(Actor akActor, int CumType, float amount)
 	FHUNative.LeakPour(akActor, CumType, volume)
 EndFunction
 
-; About a second after a pour. An empty hole then means that Accurate Penetration found no
-; opening after all and dropped the cum: FHU's own item shows the rest of this leak.
-Function CheckLeak(Actor akActor, int CumType)
-	If GetIntValue(akActor, PPA_LEAK) != CumType || FHUNative.LeakHeld(akActor, CumType) > 0.0
+; ---- leaks poured by PourFX ---------------------------------------------------------
+; Spurts that fall out of the hole, strong at first when she is full, then weaker. With clothes
+; and without, from every body, until StopLeakage.
+
+; Its liquid for this cum: draugr and spriggans have a color of their own
+String Function PourLiquid(int spermtype)
+	If spermtype == 2
+		return "cum_yellow"
+	ElseIf spermtype == 5
+		return "cum_green"
+	EndIf
+	return "cum"
+EndFunction
+
+; Starts one. False = PourFX pours nothing here
+bool Function StartPour(Actor akActor, int CumType, int spermtype)
+	If !config.pourLeaks || !hasNative
+		return false
+	EndIf
+	float full
+	If CumType == 3
+		full = GetOralCum(akActor) / GetOralPoolSize(akActor)
+	Else
+		full = GetInflationPercentage(akActor) / 100.0
+	EndIf
+	If !FHUNative.PourSpurts(akActor, CumType, PourLiquid(spermtype), (POUR_SPURT + POUR_SPURT_FULL * full) * config.leakStrength, 0.0)
+		return false
+	EndIf
+	SetIntValue(akActor, POUR_LEAK, CumType)
+	log("PourFX pours the leak of " + akActor.GetLeveledActorBase().GetName() + " from hole " + CumType)
+	return true
+EndFunction
+
+; perSecond of the pool runs out from now on
+Function PourOut(Actor akActor, int CumType, float perSecond)
+	If GetIntValue(akActor, POUR_LEAK) != CumType
 		return
 	EndIf
-	UnsetIntValue(akActor, PPA_LEAK)
-	log("Accurate Penetration found no opening on " + akActor.GetLeveledActorBase().GetName() + " for hole " + CumType)
+	int spermtype = GetIntValue(akActor, ANIMATING_SPERMTYPE)
+	float flow = perSecond * POUR_ML * config.leakStrength
+	If sr_Cumvariation.GetValue() == 1 && spermtype == 1
+		flow *= 1.5 ; beasts: there is more of it
+	EndIf
+	FHUNative.PourSpurts(akActor, CumType, PourLiquid(spermtype), 0.0, flow)
+	If GetIntValue(akActor, POUR_LEAK) != CumType ; the leak was stopped meanwhile: this may have begun a new pour
+		FHUNative.PourStop(akActor)
+	EndIf
+EndFunction
+
+Function StopPour(Actor akActor)
+	If GetIntValue(akActor, POUR_LEAK) > 0
+		UnsetIntValue(akActor, POUR_LEAK)
+		FHUNative.PourStop(akActor)
+	EndIf
+EndFunction
+
+; About a second into a leak. An empty hole then means that Accurate Penetration found no
+; opening after all and dropped the cum, and a pour that has ended that PourFX found no body
+; to pour from. With neither left, FHU's own item shows the rest of this leak.
+Function CheckLeak(Actor akActor, int CumType)
+	bool lost = false
+	If GetIntValue(akActor, PPA_LEAK) == CumType && FHUNative.LeakHeld(akActor, CumType) <= 0.0
+		UnsetIntValue(akActor, PPA_LEAK)
+		log("Accurate Penetration found no opening on " + akActor.GetLeveledActorBase().GetName() + " for hole " + CumType)
+		lost = true
+	EndIf
+	If GetIntValue(akActor, POUR_LEAK) == CumType && !FHUNative.PourRuns(akActor, CumType)
+		UnsetIntValue(akActor, POUR_LEAK)
+		log("PourFX does not pour the leak of " + akActor.GetLeveledActorBase().GetName() + " from hole " + CumType)
+		lost = true
+	EndIf
+	If !lost || GetIntValue(akActor, PPA_LEAK) == CumType || GetIntValue(akActor, POUR_LEAK) == CumType
+		return
+	EndIf
 	If akActor.Is3DLoaded() && !akActor.IsInCombat() && !isAnimating(akActor)
 		EquipWhiteLeak(akActor, CumType)
 		If GetIntValue(akActor, ANIMATING) == 0
@@ -1629,23 +1702,15 @@ Function StartLeakageEmotionAndTongue(Actor akActor, int CumType)
 	MouthOpen(akActor, 0)
 EndFunction
 
-Function StartLeakageApplyPuddle(Actor akActor, int CumType)
-	if (config.SFU_PlacePuddles)
-		if Cumtype < 3
-			ApplyPuddle(akActor, 0, 0, 1)
-		elseif Cumtype == 3;oral
-			ApplyPuddle(akActor, 26, 0, 1)
-		endif
-	endif
-EndFunction
-
 ; SetIntValue(akActor, ANIMATING, [VALUE])
 ; ANIMATING = -1 -> NoAnim + NoTongue + NoEmotion
 ; ANIMATING = 0 -> NoAnim + Tongue + Emotion
 ; ANIMATING = 1 -> NoAnim + Tongue + Emotion
 Function StartLeakage(Actor akActor, int CumType, int animate)
 	UnsetIntValue(akActor, PPA_LEAK) ; from a leak that never reached StopLeakage
+	StopPour(akActor)
 	bool ppa = false ; Accurate Penetration draws this leak
+	bool pour = false ; PourFX pours it. Both can, and with neither FHU's own items show it
 	bool isAnal
 	if Cumtype == 2
 		isAnal = true
@@ -1678,13 +1743,15 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 		SweepUnlessBare(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
+		pour = StartPour(akActor, CumType, spermtype)
 		ppa = StartPPALeak(akActor, CumType, spermtype)
-		if !ppa
+		if !ppa && !pour
 			EquipWhiteLeak(akActor, CumType)
+		endif
+		if !ppa
 			StartLeakageAddCum(akActor, CumType)
 		endif
-		StartLeakageApplyPuddle(akActor, CumType)
-		if !ppa
+		if !ppa && !pour
 			; let the drip linger after the drain (removed after config.silentLeakSeconds,
 			; or by the next cycle/full drain/reset) so the leak is actually visible
 			ScheduleLeakUnequip(akActor)
@@ -1696,10 +1763,10 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	If akActor.IsInCombat() || isAnimating(akActor)
 		StartLeakageSoundEffect(akActor, CumType)
 		StartLeakageEmotionAndTongue(akActor, CumType)
+		pour = StartPour(akActor, CumType, spermtype)
 		If !StartPPALeak(akActor, CumType, spermtype)
 			StartLeakageAddCum(akActor, CumType)
 		EndIf
-		StartLeakageApplyPuddle(akActor, CumType)
 		SetIntValue(akActor, ANIMATING, 0)
 		log("StartLeakage Animation blocked for " + akActor.GetLeveledActorBase().GetName())
 		return
@@ -1739,8 +1806,9 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 				TryPlayIdle(akactor, BaboAnimsStart[animnum])
 			EndIf
 		EndIf 
+		pour = StartPour(akActor, CumType, spermtype)
 		ppa = StartPPALeak(akActor, CumType, spermtype)
-		If !ppa
+		If !ppa && !pour
 			EquipWhiteLeak(akActor, CumType)
 		EndIf
 		If akActor == player
@@ -1963,18 +2031,22 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	SetIntValue(akActor, ANIMATE_NUM, animnum)
 	StartLeakageEmotionAndTongue(akActor, CumType)
 
-	If animate != 2 && PPADraws(spermtype) && FHUNative.LeakCheck(akActor, CumType) >= 2
-		If isStripArmorExpected
+	If animate != 2
+		bool canPPA = PPADraws(spermtype) && FHUNative.LeakCheck(akActor, CumType) >= 2
+		bool undressing = false
+		If canPPA && isStripArmorExpected
 			; clothes first: it needs the opening bare
-			ppa = StartPPALeak(akActor, CumType, spermtype, StripForLeak(akActor, CumType))
+			undressing = StripForLeak(akActor, CumType)
 			isStripArmorExpected = false
-		Else
-			ppa = StartPPALeak(akActor, CumType, spermtype)
 		EndIf
-		If ppa
+		pour = StartPour(akActor, CumType, spermtype)
+		If canPPA
+			ppa = StartPPALeak(akActor, CumType, spermtype, undressing)
+		EndIf
+		If ppa || pour
 			leak1ForEquip = None
-			If leak2ForEquip == sr_ThickCum ; eggs, larvae and stones stay: they are no cum
-				leak2ForEquip = None
+			If leak2ForEquip == sr_ThickCum || leak2ForEquip == sr_ThickCumGreen
+				leak2ForEquip = None ; eggs, larvae and stones stay: they are no cum
 			EndIf
 		EndIf
 	EndIf
@@ -1989,7 +2061,6 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	If !ppa
 		StartLeakageAddCum(akActor, CumType)
 	EndIf
-	StartLeakageApplyPuddle(akActor, CumType)
 
 	If isStripArmorExpected
 		StripForLeak(akActor, CumType)
@@ -2221,6 +2292,7 @@ Function StopLeakage(Actor akActor, int cumType)
 		runsOn = GetIntValue(akActor, PPA_LEAK)
 	EndIf
 	UnsetIntValue(akActor, PPA_LEAK) ; what is still in the hole runs out by itself
+	StopPour(akActor)
 	int anim = GetIntValue(akActor, ANIMATING, 0)
 	int animnum = GetIntValue(akActor, ANIMATE_NUM, 0)
 	If anim > 0
@@ -3112,6 +3184,7 @@ Function ResetActorState(Form f)
         ; the DLL first: from then on nothing takes what StorageUtil holds for hers, and a
         ; copy another script is just making (Mirror) ends up empty too
         If a && hasNative
+			StopPour(a)
 			FHUNative.ForgetActor(a)
         EndIf
         UnsetFloatValue(f, INFLATION_AMOUNT)
@@ -3334,26 +3407,6 @@ Function SendPlayerCumUpdate(float current, bool isAnal)
 	ModEvent.Send(evnt)
 EndFunction
 
-function ApplyPuddle(Actor a_actor, float dist, float angle_offset, int stages)
-		float z_actor = a_actor.GetAngleZ() + angle_offset
-		float x_pos = a_actor.GetPositionX() + Math.Sin(z_actor) * dist
-		float y_pos = a_actor.GetPositionY() + Math.Cos(z_actor) * dist
-		ObjectReference target = a_actor.PlaceAtMe(XMarker)
-		target.SetPosition(x_pos, y_pos, a_actor.GetPositionZ() + 35)
-		if (stages >= 1)
-			target.PlayImpactEffect(SFU_CumImpactDataSet)
-		endif
-		if (stages >= 2)
-			Utility.Wait(3)
-			target.PlayImpactEffect(SFU_CumMidImpactDataSet)
-		endif
-		if (stages >= 3)
-			Utility.Wait(3)
-			target.PlayImpactEffect(SFU_CumHighImpactDataSet)
-		endif
-		target.Delete()
-endfunction
-
 Function StripActor(Actor akActor)
 	If config.strip
 		log("StripActor " + akActor)
@@ -3395,7 +3448,7 @@ int Function UncoverHole(Actor target, int hole)
 	If !hasNative || !target
 		return 0
 	EndIf
-	Form[] items = FHUNative.FindCovering(target, hole, config.stripKeepSlots)
+	Form[] items = FHUNative.FindCovering(target, hole)
 	If !items ; nothing found arrives as None
 		return 0
 	EndIf

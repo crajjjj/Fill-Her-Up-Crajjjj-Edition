@@ -81,19 +81,41 @@ Function LeakPour(Actor akActor, int aiHole, float afVolume) Global Native
 ; What is still inside. 0 = nothing, or no leak is drawn there
 float Function LeakHeld(Actor akActor, int aiHole) Global Native
 
+; ---- leaks poured by PourFX (optional) ---------------------------------------------
+; A stream that falls out of a hole, breaks into drops and leaves a puddle. aiHole: 1
+; vaginal, 2 anal, 3 oral.
+
+; PourFX is installed
+bool Function PourCheck() Global Native
+
+; Starts an even stream from a hole, or changes the one that runs from it. afFlow: millilitres a
+; second (a trickle 5, a jug 100 to 200). It runs until PourStop. False = nothing runs:
+; PourFX is missing or switched off, does not know the liquid, or the actor is not here.
+bool Function PourFlow(Actor akActor, int aiHole, String asLiquid, float afFlow) Global Native
+
+; The same in spurts, with drips between them. afFirst: how strong the first one of a new pour
+; is; afMean: what runs out on average from now on, both millilitres a second. Without the
+; liquids cum, cum_yellow and cum_green PourFX is asked for its diluted_milk ones.
+bool Function PourSpurts(Actor akActor, int aiHole, String asLiquid, float afFirst, float afMean) Global Native
+
+bool Function PourRuns(Actor akActor, int aiHole) Global Native
+
+; Ends her pours; what is in the air falls, the puddle dries in its own time
+Function PourStop(Actor akActor) Global Native
+
 ; ---- undressing --------------------------------------------------------------------
 ; The worn armors that lie on a hole (1 vaginal, 2 anal, 0 either), read from their loaded
 ; meshes. Never the body, a schlong, a tongue, a Devious Devices device, an item with a
-; NoStrip keyword, one without a name or a non-playable extra (pubic hair), nor one in asKeepSlots
-; ("49, 52"). Nothing found arrives as None: ask "If !items".
-Form[] Function FindCovering(Actor akActor, int aiHole, String asKeepSlots) Global Native
+; NoStrip keyword, one without a name or a non-playable extra (pubic hair). Nothing found
+; arrives as None: ask "If !items".
+Form[] Function FindCovering(Actor akActor, int aiHole) Global Native
 
 ; An item nothing may take off or replace: a NoStrip keyword, a Devious Devices device,
-; pubic hair, one in asKeepSlots
-bool Function StaysOn(Armor akArmor, String asKeepSlots) Global Native
+; pubic hair
+bool Function StaysOn(Armor akArmor) Global Native
 
 ; One line per worn armor for the console: what it covers, or why it stays on
-String[] Function DescribeWorn(Actor akActor, String asKeepSlots) Global Native
+String[] Function DescribeWorn(Actor akActor) Global Native
 
 ; ---- races -------------------------------------------------------------------------
 ; How much one orgasm of a partner of this race adds, before the cum multiplier.

@@ -1,0 +1,141 @@
+# ConsoleUtil Extended (CUE) command config for the PourFX test harness.
+# Requires: ConsoleUtil Extended  https://www.nexusmods.com/skyrimspecialedition/mods/133569
+# Maps console subcommands onto the global functions in PourFXTest.psc, by position:
+# keep each sub's args in the order of the function's parameters. Commands act on the
+# console-selected reference (click one with the console open), or on the player.
+#
+# Usage in console:  PourFX start wine 150 8     (or the alias)  pour start wine 150 8
+version: 1
+name: PourFX
+alias: pour
+script: PourFXTest
+help: PourFX liquid test harness
+subs:
+  - name: start
+    func: Start
+    help: Pour from a node of the target at a steady flow
+    args:
+      - name: liquid
+        type: string
+        default: water
+        help: water, ale, wine, milk, honey, blood, diluted_milk, diluted_milk_yellow, diluted_milk_green, cum, cum_yellow, cum_green, or one of your own
+      - name: flow
+        type: float
+        default: 150
+        help: Millilitres per second; a trickle 5, a jug 100 to 200, a bucket 500
+      - name: seconds
+        type: float
+        default: 8
+        help: How long; 0 pours until stopped
+      - name: node
+        type: string
+        default: WEAPON
+        help: The node it leaves from; quote a name with spaces
+  - name: jug
+    func: Jug
+    help: Empty a vessel; it starts strong, weakens and ends dripping
+    args:
+      - name: liquid
+        type: string
+        default: water
+        help: water, ale, wine, milk, honey, blood, diluted_milk, diluted_milk_yellow, diluted_milk_green, cum, cum_yellow, cum_green, or one of your own
+      - name: volume
+        type: float
+        default: 1000
+        help: Millilitres in the vessel
+      - name: flow
+        type: float
+        default: 250
+        help: Millilitres per second at the start
+      - name: node
+        type: string
+        default: WEAPON
+        help: The node it leaves from; quote a name with spaces
+  - name: above
+    func: Above
+    help: Pour straight down from a point in front of the target
+    args:
+      - name: liquid
+        type: string
+        default: water
+        help: water, ale, wine, milk, honey, blood, diluted_milk, diluted_milk_yellow, diluted_milk_green, cum, cum_yellow, cum_green, or one of your own
+      - name: flow
+        type: float
+        default: 150
+        help: Millilitres per second
+      - name: seconds
+        type: float
+        default: 8
+        help: How long; 0 pours until stopped
+      - name: height
+        type: float
+        default: 100
+        help: Game units above the target's feet (70 are a metre)
+      - name: forward
+        type: float
+        default: 100
+        help: Game units in front of the target
+  - name: aim
+    func: Aim
+    help: Pour in a direction of your choice
+    args:
+      - name: liquid
+        type: string
+        default: water
+        help: water, ale, wine, milk, honey, blood, diluted_milk, diluted_milk_yellow, diluted_milk_green, cum, cum_yellow, cum_green, or one of your own
+      - name: flow
+        type: float
+        default: 150
+        help: Millilitres per second
+      - name: seconds
+        type: float
+        default: 8
+        help: How long; 0 pours until stopped
+      - name: node
+        type: string
+        default: WEAPON
+        help: The node it leaves from; quote a name with spaces
+      - name: space
+        type: int
+        default: 0
+        help: Whose axes x y z are in, 0 the target (right, forward, up), 1 the node
+      - name: x
+        type: float
+        default: 0
+        help: Direction, right
+      - name: y
+        type: float
+        default: 1
+        help: Direction, forward
+      - name: z
+        type: float
+        default: 0.3
+        help: Direction, up
+      - name: speed
+        type: float
+        default: 2
+        help: Metres per second at the mouth; 0 picks one from the flow
+  - name: flow
+    func: Flow
+    help: Change the flow of a running pour
+    args:
+      - name: handle
+        type: int
+        default: 1
+        help: The number pour start printed
+      - name: flow
+        type: float
+        default: 50
+        help: Millilitres per second; 0 stops it
+  - name: stop
+    func: Stop
+    help: Close every pour; puddles stay
+  - name: clear
+    func: Clear
+    help: Remove every pour and puddle at once
+  - name: status
+    func: Status
+    help: What is pouring; also written to PourFX.log
+  - name: reload
+    func: Reload
+    help: Read PourFX.toml and PourFX_User.toml again

@@ -8,6 +8,8 @@
 #                    fhu fill 2 1       (2 units, vaginal)
 #                    fhu jobs
 #                    fhu leak 2 1       (a leak by Accurate Penetration, 2 units, vaginal)
+#                    fhu pour 150 1     (an even stream by PourFX, 150 ml/s, vaginal)
+#                    fhu spurt 50 1     (a leak by PourFX, the first spurt 50 ml/s, vaginal)
 version: 1
 name: FillHerUp
 alias: fhu
@@ -16,7 +18,7 @@ help: Fill Her Up test harness (settings and engine)
 subs:
   - name: status
     func: Status
-    help: Versions of the DLL and the scripts, and whether the settings, the SKSE menu, SexLab, OStim and Accurate Penetration are there
+    help: Versions of the DLL and the scripts, and whether the settings, the SKSE menu, SexLab, OStim, Accurate Penetration and PourFX are there
   - name: reload
     func: Reload
     help: Re-read FillHerUp.toml after a hand edit
@@ -145,6 +147,46 @@ subs:
         type: int
         default: 1
         help: 1 vaginal, 2 anal, 4 oral
+  - name: pour
+    func: Pour
+    help: Let PourFX pour from the selected actor once the console is closed (the pools stay as they are)
+    args:
+      - name: flow
+        type: float
+        default: 150
+        help: Millilitres a second - a trickle 5, a jug 100 to 200
+      - name: hole
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral
+      - name: seconds
+        type: float
+        default: 5
+        help: How long
+      - name: liquid
+        type: String
+        default: cum
+        help: cum, cum_yellow, cum_green, or any other PourFX knows
+  - name: spurt
+    func: Spurt
+    help: The same in spurts, the way a leak does it
+    args:
+      - name: first
+        type: float
+        default: 40
+        help: Millilitres a second at the top of the first spurt - a leak has 20 to 50
+      - name: hole
+        type: int
+        default: 1
+        help: 1 vaginal, 2 anal, 4 oral
+      - name: seconds
+        type: float
+        default: 8
+        help: How long
+      - name: liquid
+        type: String
+        default: cum
+        help: cum, cum_yellow, cum_green, or any other PourFX knows
   - name: strip
     func: Strip
     help: What every worn armor of the selected actor covers, and take off what is in the way of a leak

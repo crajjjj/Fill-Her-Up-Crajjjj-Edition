@@ -14,10 +14,7 @@ female = 1           # females can be inflated
 male = 1             # males can be inflated
 allow_ff_cum = 0     # female and futa partners count as cum sources
 cum_effects = 1      # race-based buffs and debuffs on the player while cum is inside
-strip = 0            # while expelling, take off what covers the opening, and put it back after
-strip_keep_slots = ""   # armor slots that always stay on, e.g. "49, 52"
 encumber = 0         # slow actors down by how full they are
-puddles = 0          # leave a puddle where an actor expels
 expel_key = -1       # hold to push the cum out (DirectInput scan code, e.g. 81 = Num 3; -1 = none)
 logging = 1          # write to the Papyrus log
 console_print = 1    # status messages also go to the console
@@ -48,6 +45,10 @@ removal_anal = 0.6
 removal_oral = 0.4
 silent_leak_seconds = 20 # how long cum stays visible after a leak without the animation
 ppa_leaks = 1            # Accurate Penetration draws the leaks, if it is installed with its cum system on
+pour_leaks = 1           # PourFX pours the leaks, if it is installed (together with Accurate Penetration)
+leak_strength = 1.0      # how much cum both let out
+puddles = 1              # what PourFX pours leaves a puddle
+strip = 1                # while expelling, take off what covers the opening, and put it back after
 
 [events]
 enabled = 1          # periodic events (status lines, plug effects, ...)
