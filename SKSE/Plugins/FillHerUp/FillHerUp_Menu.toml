@@ -418,9 +418,9 @@ control = "flag"
 [[setting]]
 key = "messages.moan"
 group = "Sound"
-label = "Sounds while cum leaves"
+label = "Moans while cum leaves"
 control = "flag"
-tip = "Moans when it is pushed out, leaks or is absorbed. AudioUtil plays them."
+tip = "Moans when it is pushed out, leaks or is absorbed. AudioUtil plays them. The leaking sounds have a switch of their own."
 
 [[setting]]
 key = "messages.voice_pack_moans"
@@ -432,9 +432,9 @@ tip = "On: the moans the actor also has in scenes. Off: Fill Her Up's own record
 [[setting]]
 key = "messages.leak_sounds"
 group = "Sound"
-label = "Leaking sounds under the moans"
+label = "Leaking sounds"
 control = "flag"
-tip = "Played together with the voice pack's moans. Fill Her Up's own recordings have such sounds mixed in already."
+tip = "The sound of the cum leaving, under the moans, or alone with the moans off. Fill Her Up's own recordings have it mixed in already, so it is left out while they play."
 
 [[setting]]
 key = "messages.voice_volume"

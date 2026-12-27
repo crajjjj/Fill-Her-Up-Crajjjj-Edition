@@ -3,10 +3,13 @@ V3.0.5 (crajjj edition)
   from the anus, anal cum from the mouth. An anal plug, a belt or a gag stops it; then it moves
   into the other pool as before (SKSE Menu: Expelling, "Overflow leaks out of the other end")
 - Leaking sounds play under the voice pack's moans (SKSE Menu: Messages and sound), each hole
-  its own. The files are in Sound\fx\FillHerUp\Leak: Vaginal and Anal (each Mild, and Heavy for
-  at least half full) and Oral. Add your own wav, xwm or fuz files there, or delete the ones
-  you do not like
+  its own. Moans and leaking sounds have a switch each, both on by default: with the moans
+  off you still hear the leak. The files are in Sound\fx\FillHerUp\Leak: Vaginal and Anal
+  (each Mild, and Heavy for at least half full) and Oral. Add your own wav, xwm or fuz files
+  there, or delete the ones you do not like
 - Leaking sounds by DuskWanderer
+- Sound\fx\FillHerUp\Sounds readme.txt: what plays when, how to change the sounds, and how
+  a voice pack adds its own lines
 - With the moans of the voice pack, a pack can give its own moans for expelling: categories
   FHU_MoanMild, FHU_MoanHard and FHU_CumDenial (a failed expel), FHU_DeflateOral and
   FHU_DeflateOralFail for the mouth. A pack without them plays its usual moans as before

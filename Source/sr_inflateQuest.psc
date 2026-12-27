@@ -951,7 +951,7 @@ bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
 	bool needUpdate = false
 	if DeflateActor.isinfaction(inflaterAnimatingFaction)
 		needUpdate = true
-		If sr_SexlabMoanSound.GetValue() == 1 && GetIntValue(DeflateActor, LEAK_TOLD) == cumType
+		If GetIntValue(DeflateActor, LEAK_TOLD) == cumType && !RecordingsPlay()
 			LeakSound(DeflateActor, cumType)
 		EndIf
 		if cumType < 3
@@ -1677,9 +1677,15 @@ Function LeakStarted(Actor akActor, int CumType)
 	OpenHole(akActor, CumType, full)
 	akActor.SendModEvent("FHU_LeakStart", HoleName(CumType), full)
 	log("Leak starts: " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(CumType) + ", full " + full)
-	If sr_SexlabMoanSound.GetValue() == 1 ; FHU's own recordings have it mixed in
+	If !RecordingsPlay()
 		LeakSound(akActor, CumType)
 	EndIf
+EndFunction
+
+; FHU's own expelling recordings have the leak mixed in: while they are the moans, no
+; leak sound of its own. The two toggles are independent otherwise.
+bool Function RecordingsPlay()
+	return sr_MoanSound.GetValue() == 1 && sr_SexlabMoanSound.GetValue() != 1
 EndFunction
 
 Function LeakEnded(Actor akActor)
@@ -1801,9 +1807,9 @@ Function CloseAllHoles()
 	EndWhile
 EndFunction
 
-; The leak is heard, under whatever she moans
+; The leak is heard, under whatever she moans, or alone with the moans off
 Function LeakSound(Actor akActor, int CumType)
-	If !config.leakSounds || sr_MoanSound.GetValue() != 1
+	If !config.leakSounds
 		return
 	EndIf
 	int handle = sr_IntAudioUtil.PlayLeak(akActor, CumType, Fullness(akActor, CumType) >= 0.5, GetIntValue(akActor, LEAK_SOUND))
@@ -1838,8 +1844,8 @@ Function StartSpill(Actor akActor, int CumType)
 	int spermtype = GetSpermLastActor(akActor, CumType)
 	SetIntValue(akActor, ANIMATING_SPERMTYPE, spermtype)
 	LeakStarted(akActor, CumType)
-	If sr_SexlabMoanSound.GetValue() != 1
-		LeakSound(akActor, CumType) ; no recording plays here
+	If RecordingsPlay()
+		LeakSound(akActor, CumType) ; no recording plays here, so LeakStarted left it out for one
 	EndIf
 	StartPour(akActor, CumType, spermtype)
 	If !StartPPALeak(akActor, CumType, spermtype)

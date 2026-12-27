@@ -71,9 +71,9 @@ status = 1               # periodic lines about the player's state
 status_chance = 50       # percent chance per hour
 npc_comments = 1
 follower_comments = 1
-moan = 1                 # sounds while cum is pushed out, leaks or is absorbed
+moan = 1                 # moans while cum is pushed out, leaks or is absorbed
 voice_pack_moans = 1     # 1 = moans of the actor's AudioUtil voice pack, 0 = Fill Her Up's own recordings
-leak_sounds = 1          # leaking sounds under the voice pack's moans (the recordings of 0 have them mixed in)
+leak_sounds = 1          # leaking sounds, with or without the moans (left out while the recordings of 0 play: they have them mixed in)
 voice_volume = 100       # percent, for the moans and Fill Her Up's own recordings
 leak_volume = 100        # percent, for the leaking sounds
 
