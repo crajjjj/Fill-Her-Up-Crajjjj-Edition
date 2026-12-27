@@ -13,7 +13,7 @@ int Function GetVersion() Global
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.3"
+	return "3.0.4"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is

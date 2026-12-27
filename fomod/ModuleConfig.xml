@@ -1,6 +1,6 @@
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
 	<moduleName>Fill Her Up, crajjj edition</moduleName>
-	<!-- Everything but the plugin and PourFX is the same for all choices. The zip keeps the layout of a
+	<!-- Everything but the plugin and the page Leaks is the same for all choices. The zip keeps the layout of a
 	     Data folder with the SexLab plugin on top, so it also works unpacked by hand. -->
 	<requiredInstallFiles>
 		<folder source="CalienteTools" destination="CalienteTools" />
@@ -79,6 +79,17 @@
 							</files>
 							<typeDescriptor>
 								<type name="Recommended" />
+							</typeDescriptor>
+						</plugin>
+						<plugin name="Update for Accurate Penetration (PPA) 0.0.45">
+							<description>Only if you have PPA 0.0.45 installed. This newer build of it can draw the leaks: cum runs out of the hole and down the skin. It works together with PourFX. Let Fill Her Up overwrite PPA (in MO2: place it below PPA), and switch on the cum system in PPA's own menu. It is an update, not the whole mod: get PPA itself from https://www.nexusmods.com/skyrimspecialedition/mods/172002 - Untick this if your PPA is newer. By asdt123123, included with permission.</description>
+							<files>
+								<folder source="Accurate Penetration\Scripts" destination="Scripts" priority="0" />
+								<folder source="Accurate Penetration\SKSE" destination="SKSE" priority="0" />
+								<folder source="Accurate Penetration\Source" destination="Source" priority="0" />
+							</files>
+							<typeDescriptor>
+								<type name="Optional" />
 							</typeDescriptor>
 						</plugin>
 					</plugins>
