@@ -239,7 +239,7 @@ key = "deflation.leak_morphs"
 group = "Animation"
 label = "Body morphs while leaking"
 control = "flag"
-tip = "Three BodySlide morphs (Labiaspread, VaginaHole, AnalLoose_v2) on a female body while it leaks, cleared when the leak ends. Every change rebuilds the body. Bodies without these morphs, such as UBE, show nothing: switch it off there."
+tip = "BodySlide morphs open a female body while it leaks and close it when the leak ends: Labiaspread, VaginaHole and AnalLoose_v2 on 3BA, Vagina_spread and AnusSpread on UBE races. The body has to be built with Build Morphs. Every change rebuilds the body. Other bodies may have none of these and show nothing: switch it off there."
 
 [[setting]]
 key = "deflation.puddles"

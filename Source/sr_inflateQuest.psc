@@ -208,6 +208,11 @@ String Property LEAK_SOUND = "sr.inflater.leak.sound" autoreadonly hidden ; the 
 String Property HOLE_KEY = "Fill Her Up Leak" autoreadonly hidden
 String Property HOLE_LIST = "sr.inflater.holes.open" autoreadonly hidden
 float Property HOLE_OPEN_MAX = 0.6 autoreadonly hidden
+; UBE's sliders open wider than 3BA's at the same value. Rendered on built bodies, 3BA's
+; Labiaspread + VaginaHole at 1.0 match Vagina_spread at about 0.6, and AnalLoose_v2 at 1.0
+; matches AnusSpread at about 0.8. Apropos 1.0025 scales its wear and tear the same way.
+float Property UBE_VAGINA_SCALE = 0.6 autoreadonly hidden
+float Property UBE_ANUS_SCALE = 0.8 autoreadonly hidden
 String Property IMPREGNATED_AT_VAG = "sr.inflater.impregnated.vaginal" autoreadonly hidden
 String Property IMPREGNATED_AT_ANAL = "sr.inflater.impregnated.anal" autoreadonly hidden
 String Property LARVA_STEP_AT = "sr.inflater.larva.step.at" autoreadonly hidden
@@ -1694,13 +1699,15 @@ Function LeakEnded(Actor akActor)
 EndFunction
 
 ; ---- the opening: the body opens where the leak comes out -------------------------------
-; Apropos's wear-and-tear morphs (its WearAndTear_Morphs.txt: Labiaspread, VaginaHole,
-; AnalLoose_v2) under our own NiOverride key. NiOverride adds the values of every key on a
-; morph, so Apropos's wear and this opening stack. A leak is exclusive per actor (LEAK_TOLD),
-; so one key is enough and closing clears all of it. Oral has no opening: the mouth is MFG's.
-; The names are in a BodySlide female body (femalebody.tri). Every change rebuilds the whole
-; body on the main thread (UpdateModelWeight), so nothing is set where it cannot change
-; anything: switched off (deflation.leak_morphs), a male body, or the value already there.
+; Apropos's wear-and-tear morphs (its WearAndTear_Morphs.txt) under our own NiOverride key.
+; NiOverride adds the values of every key on a morph, so Apropos's wear and this opening
+; stack. A leak is exclusive per actor (LEAK_TOLD), so one key is enough and closing clears
+; all of it. Oral has no opening: the mouth is MFG's. Each body has its own sliders: a 3BA
+; body (femalebody.tri) has Labiaspread, VaginaHole and AnalLoose_v2, a UBE body none of
+; them but Vagina_spread and AnusSpread, so a UBE race gets UBE's (IsUbeActor), every other
+; race 3BA's. Every change rebuilds the whole body on the main thread (UpdateModelWeight), so
+; nothing is set where it cannot change anything: switched off (deflation.leak_morphs), a
+; male body, or the value already there.
 Function OpenHole(Actor akActor, int CumType, float full)
 	If CumType == 3 || full < 0.05 || !FHUNative.GetBool("deflation.leak_morphs", true)
 		return
@@ -1714,11 +1721,20 @@ EndFunction
 
 Function SetHoleOpen(Actor akActor, int CumType, float value)
 	bool changed = false
+	bool ube = IsUbeActor(akActor)
 	If CumType == 1
-		changed = SetHoleMorph(akActor, "Labiaspread", value)
-		changed = SetHoleMorph(akActor, "VaginaHole", value) || changed
+		If ube
+			changed = SetHoleMorph(akActor, "Vagina_spread", value * UBE_VAGINA_SCALE)
+		Else
+			changed = SetHoleMorph(akActor, "Labiaspread", value)
+			changed = SetHoleMorph(akActor, "VaginaHole", value) || changed
+		EndIf
 	ElseIf CumType == 2
-		changed = SetHoleMorph(akActor, "AnalLoose_v2", value)
+		If ube
+			changed = SetHoleMorph(akActor, "AnusSpread", value * UBE_ANUS_SCALE)
+		Else
+			changed = SetHoleMorph(akActor, "AnalLoose_v2", value)
+		EndIf
 	EndIf
 	If changed && akActor.Is3DLoaded()
 		NiOverride.UpdateModelWeight(akActor)
@@ -1732,6 +1748,21 @@ bool Function SetHoleMorph(Actor akActor, String morph, float value)
 	EndIf
 	NiOverride.SetBodyMorph(akActor, morph, HOLE_KEY, value)
 	return true
+EndFunction
+
+; True when the actor's race comes from UBE_AllRace.esp, the same test Apropos makes. By the
+; plugin's load-order index, so every UBE race counts without a list. The plugin ships as a
+; full esp: an ESL-flagged copy has no index of its own and reads as not UBE.
+bool Function IsUbeActor(Actor akActor)
+	int ubeIndex = Game.GetModByName("UBE_AllRace.esp")
+	If ubeIndex == 255
+		return false
+	EndIf
+	Race actorRace = akActor.GetRace()
+	If !actorRace
+		return false
+	EndIf
+	return Math.LogicalAnd(Math.RightShift(actorRace.GetFormID(), 24), 0xFF) == ubeIndex
 EndFunction
 
 ; The leak ended, or the actor was reset: the body closes at once. One clear, no wait.
