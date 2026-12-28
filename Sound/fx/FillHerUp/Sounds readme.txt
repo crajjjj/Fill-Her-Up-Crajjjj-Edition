@@ -126,6 +126,13 @@ need to ship any.
 No .lip files are needed: Fill Her Up moves the mouth itself, and AudioUtil leaves it alone for
 these lines.
 
+To check that AudioUtil found them: AudioUtil.log in the SKSE log folder lists every slot at
+the start of the game, with each category it found and how many files, for example
+fhumoanmild(5) under your slot. Files added while the game runs count only after a restart.
+One typing mistake in a toml makes AudioUtil skip the whole file: the log then says "Failed
+to parse" and gives the line. A name with a space needs quotes:
+  "Gagged Grunt" = 'Sound\fx\MyPack\Gagged Grunt'
+
 To see what played and why: type  autest voicelog player  in the console. AudioUtil then
 writes every line the player speaks to AudioUtil_Voices.log in the SKSE log folder, with the
 category asked for and the file it found.

@@ -1,3 +1,8 @@
+V3.0.6 (crajjj edition)
+- A long expel is heard to its end: when a leaking sound is over, the next one starts at
+  once. Before, it came back only with the next moan, so a long push went quiet
+- Sounds readme: how a voice pack author checks that AudioUtil found the pack's lines
+
 V3.0.5 (crajjj edition)
 - In a scene, what a full pool cannot hold leaks out of the other end right away: oral cum
   from the anus, anal cum from the mouth. An anal plug, a belt or a gag stops it; then it moves

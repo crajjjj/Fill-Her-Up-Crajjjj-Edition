@@ -320,6 +320,7 @@ Function doPush(int type)
 			if poured > cum ; nothing has run out yet in the first pass
 				inflater.PourOut(p, type, (poured - cum) / elapsed)
 			endif
+			inflater.KeepLeakSound(p, type)
 			poured = cum
 			elapsed = 0.0
 		endif

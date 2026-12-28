@@ -950,10 +950,7 @@ bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
 	EmotionWhenLeakage(DeflateActor)
 	bool needUpdate = false
 	if DeflateActor.isinfaction(inflaterAnimatingFaction)
-		needUpdate = true
-		If GetIntValue(DeflateActor, LEAK_TOLD) == cumType && !RecordingsPlay()
-			LeakSound(DeflateActor, cumType)
-		EndIf
+		needUpdate = true ; the leak sound goes on by itself: KeepLeakSound
 		if cumType < 3
 			if GetInflationPercentage(DeflateActor) < 50
 				FHUmoanSoundEffect(aksource, 1, cumType)
@@ -1812,9 +1809,20 @@ Function LeakSound(Actor akActor, int CumType)
 	If !config.leakSounds
 		return
 	EndIf
-	int handle = sr_IntAudioUtil.PlayLeak(akActor, CumType, Fullness(akActor, CumType) >= 0.5, GetIntValue(akActor, LEAK_SOUND))
-	If handle > 0
+	int playing = GetIntValue(akActor, LEAK_SOUND)
+	int handle = sr_IntAudioUtil.PlayLeak(akActor, CumType, Fullness(akActor, CumType) >= 0.5, playing)
+	If handle > 0 && handle != playing
 		SetIntValue(akActor, LEAK_SOUND, handle)
+		log("Leak sound " + handle + ": " + akActor.GetLeveledActorBase().GetName() + ", " + HoleName(CumType))
+	EndIf
+EndFunction
+
+; Every second of a leak that runs (the expel key's push, WaitLeaking): when a clip has ended
+; the next one starts, so it is heard for as long as it leaks. Only a leak that has a sound of
+; its own (LEAK_SOUND), so the rule of LeakStarted and StartSpill holds to the end.
+Function KeepLeakSound(Actor akActor, int CumType)
+	If GetIntValue(akActor, LEAK_TOLD) == CumType && GetIntValue(akActor, LEAK_SOUND) > 0
+		LeakSound(akActor, CumType)
 	EndIf
 EndFunction
 
