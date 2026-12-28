@@ -191,7 +191,12 @@ float Property PPA_MAX_VOLUME = 5.0 autoreadonly hidden ; the most in one go, a 
 float Property PPA_GUSH = 0.3 autoreadonly hidden ; what every leak starts with
 ; still undressed for one that runs on after the animation: its hole (1, 2 or 3; 0 = no)
 String Property PPA_BARE = "sr.inflater.ppa.bare" autoreadonly hidden
-float Property PPA_BARE_SECONDS = 60.0 autoreadonly hidden ; and the longest she stays so
+float Property PPA_BARE_SECONDS = 10.0 autoreadonly hidden ; and the longest she stays so
+; what that hole held at OnUpdate's last look
+String Property PPA_BARE_HELD = "sr.inflater.ppa.bare.held" autoreadonly hidden
+; A hole that lets out loses about a seventh of what it holds every second. One that still has
+; more than this share of it a second later lets nothing out: its opening was not found
+float Property PPA_STUCK = 0.97 autoreadonly hidden
 float Property PPA_EMPTY = 0.1 autoreadonly hidden ; a hole with this little in it has run out
 ; Leaks poured by PourFX: the hole one runs from now (1, 2 or 3; 0 = none)
 String Property POUR_LEAK = "sr.inflater.pour.leak" autoreadonly hidden
@@ -2600,14 +2605,32 @@ bool Function RunsStill(Actor akActor, int hole)
 EndFunction
 
 ; She keeps off what UncoverHole took off until the hole has run out: clothes would hide the
-; opening, and Accurate Penetration drops what it cannot let out. OnUpdate dresses her again
+; opening, and Accurate Penetration drops what it cannot let out. OnUpdate dresses her again:
+; when it is empty, when nothing comes out of it any more, or after PPA_BARE_SECONDS
 Function StayBare(Actor akActor, int hole)
 	RemoveLeak(akActor) ; eggs, larvae and stones end with the animation
+	UnsetFloatValue(akActor, PPA_BARE_HELD)
 	SetIntValue(akActor, PPA_BARE, hole)
 	SetFloatValue(akActor, LEAK_UNEQUIP_AT, Utility.GetCurrentGameTime() + ((PPA_BARE_SECONDS * GetTimeScale()) / 86400.0))
 	FormListAdd(self, LEAK_UNEQUIP_LIST, akActor, false)
 	RegisterForSingleUpdate(1.0)
-	log(akActor.GetLeveledActorBase().GetName() + " stays undressed until hole " + hole + " has run out")
+	log(akActor.GetLeveledActorBase().GetName() + " stays undressed until hole " + hole + " has run out, it holds " + FHUNative.LeakHeld(akActor, hole))
+EndFunction
+
+; OnUpdate's look at somebody StayBare left undressed, a second or more after the last one:
+; true while cum still comes out of the hole
+bool Function StillLeaks(Actor akActor, int hole)
+	If !RunsStill(akActor, hole)
+		return false
+	EndIf
+	float before = GetFloatValue(akActor, PPA_BARE_HELD)
+	float held = FHUNative.LeakHeld(akActor, hole)
+	SetFloatValue(akActor, PPA_BARE_HELD, held)
+	If before > 0.0 && held > before * PPA_STUCK
+		log("Nothing comes out of hole " + hole + " of " + akActor.GetLeveledActorBase().GetName() + ", it still holds " + held)
+		return false
+	EndIf
+	return true
 EndFunction
 
 Function RestoreActors()
@@ -3780,7 +3803,7 @@ Function EquipArmor(Actor target)
 		endif
 		FormListRemoveAt(target, "sr.inflater.unequipped", i)
 	endwhile
-	FormListClear(target, "sr.inflater.unequipped")
+	; no FormListClear: a leak that started meanwhile may have added what it took off
 	RemoveLeak(target)
 	;/ i = FormListCount(target, "sr.inflater.equipped_leak") /;
 	;/ while(i > 0) /;
@@ -3849,6 +3872,7 @@ Function RemoveAllLeakItems(Actor target, bool unused = true)
 	; cancel any pending silent-drip removal - the overlay it targets is gone now
 	UnsetFloatValue(target, LEAK_UNEQUIP_AT)
 	UnsetIntValue(target, PPA_BARE)
+	UnsetFloatValue(target, PPA_BARE_HELD)
 	FormListRemove(self, LEAK_UNEQUIP_LIST, target, true)
 EndFunction
 
@@ -4143,7 +4167,7 @@ Event OnUpdate()
 		else
 			float due = GetFloatValue(a, LEAK_UNEQUIP_AT)
 			int bare = GetIntValue(a, PPA_BARE)
-			if due <= 0.0 || now >= due || (bare > 0 && !RunsStill(a, bare))
+			if due <= 0.0 || now >= due || (bare > 0 && !StillLeaks(a, bare))
 				if a.IsInFaction(inflaterAnimatingFaction) || (bare > 0 && InScene(a))
 					; a new cycle is running - it manages the overlays now; check back shortly.
 					; In a scene nobody wants her clothes back on either
@@ -4152,15 +4176,18 @@ Event OnUpdate()
 						hasPending = true
 					endif
 				else
-					UnstripActor(a) ; restore displaced gear and remove the lingering drip
+					; off the books first and by name: dressing takes a while, and a leak that
+					; starts meanwhile puts her, or somebody else, on the list again
 					UnsetFloatValue(a, LEAK_UNEQUIP_AT)
 					UnsetIntValue(a, PPA_BARE)
-					FormListRemoveAt(self, LEAK_UNEQUIP_LIST, m)
+					UnsetFloatValue(a, PPA_BARE_HELD)
+					FormListRemove(self, LEAK_UNEQUIP_LIST, a, true)
+					UnstripActor(a) ; restore displaced gear and remove the lingering drip
 				endif
 			else
 				float remaining = ((due - now) * 86400.0) / GetTimeScale() ; game-time delta back to real seconds
-				if bare > 0 && remaining > 2.0
-					remaining = 2.0 ; to see whether the hole has run out
+				if bare > 0 && remaining > 1.0
+					remaining = 1.0 ; to see whether the hole has run out
 				endif
 				if !hasPending || remaining < nextWait
 					nextWait = remaining

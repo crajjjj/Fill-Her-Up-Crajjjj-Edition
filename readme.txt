@@ -1,3 +1,8 @@
+V3.0.7 (crajjj edition)
+- With the leaks drawn by Accurate Penetration, she dresses sooner after a leak: 10 seconds
+  after it at the latest (it could take a minute), and at once when nothing comes out any more
+- Clothes that came off for a leak could stay off when another leak began while she dressed
+
 V3.0.6 (crajjj edition)
 - A long expel is heard to its end: when a leaking sound is over, the next one starts at
   once. Before, it came back only with the next moan, so a long push went quiet
