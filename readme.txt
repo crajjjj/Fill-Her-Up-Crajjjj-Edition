@@ -1,3 +1,11 @@
+V3.0.8 (crajjj edition)
+- A follower who expelled while weapons were out could be left unable to draw her weapon
+  or to fight, until she was disabled and enabled again. She now puts it away before the
+  animation holds her. One who will not put it away, because she draws again while the
+  player has weapons out, leaks without the animation
+- Console: fhu weapon says what the game thinks her weapon is doing, and fhu weapon fix
+  frees one who no longer draws (click her first)
+
 V3.0.7 (crajjj edition)
 - With the leaks drawn by Accurate Penetration, she dresses sooner after a leak: 10 seconds
   after it at the latest (it could take a minute), and at once when nothing comes out any more

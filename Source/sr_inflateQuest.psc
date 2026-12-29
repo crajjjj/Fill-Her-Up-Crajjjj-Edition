@@ -198,6 +198,8 @@ String Property PPA_BARE_HELD = "sr.inflater.ppa.bare.held" autoreadonly hidden
 ; more than this share of it a second later lets nothing out: its opening was not found
 float Property PPA_STUCK = 0.97 autoreadonly hidden
 float Property PPA_EMPTY = 0.1 autoreadonly hidden ; a hole with this little in it has run out
+; Her weapon before an idle holds her (see SheatheForIdle): looks of 0.2 s it gets to go away
+int Property WEAPON_TRIES = 15 autoreadonly hidden
 ; Leaks poured by PourFX: the hole one runs from now (1, 2 or 3; 0 = none)
 String Property POUR_LEAK = "sr.inflater.pour.leak" autoreadonly hidden
 float Property POUR_ML = 30.0 autoreadonly hidden ; millilitres for 1 of a pool
@@ -1938,6 +1940,60 @@ Function StartLeakageEmotionAndTongue(Actor akActor, int CumType)
 	MouthOpen(akActor, 0)
 EndFunction
 
+; A leak she is not held for: its sound, her face, and whatever draws it. In a fight, in a
+; scene, or when her weapon would not go away
+Function LeakWithoutIdle(Actor akActor, int CumType, int spermtype, String asWhy)
+	StartLeakageSoundEffect(akActor, CumType)
+	StartLeakageEmotionAndTongue(akActor, CumType)
+	LeakStarted(akActor, CumType)
+	StartPour(akActor, CumType, spermtype)
+	If !StartPPALeak(akActor, CumType, spermtype)
+		StartLeakageAddCum(akActor, CumType)
+	EndIf
+	SetIntValue(akActor, ANIMATING, 0)
+	log("StartLeakage Animation blocked for " + akActor.GetLeveledActorBase().GetName() + asWhy)
+EndFunction
+
+; Her weapon away, and really away, before an idle holds her. A draw or a sheathe ends only
+; when its animation says so. An idle played over it swallows that, the game has her
+; "drawing" for good, and she never draws or fights again until her 3D is rebuilt (the
+; follower who walked along unarmed after an expel). It happened beside a player with weapons
+; out: a follower told to sheathe draws again at once, and IsWeaponDrawn() is false while she
+; draws, so the old wait took that for "sheathed" and played the idle into the draw.
+; One request only. If she draws again by herself somebody wants her armed, and a second
+; request would only start the same race. "Drawn" on the look right after the request is
+; not that yet: the request may not have reached her. False = no idle for this leak
+bool Function SheatheForIdle(Actor akActor)
+	bool asked = false
+	bool going = false ; seen on its way into the sheath since the request
+	int tries = WEAPON_TRIES
+	While tries > 0
+		int where = FHUNative.WeaponState(akActor)
+		If where == 1 ; sheathed
+			return true
+		ElseIf where == 0 ; FillHerUp.dll does not answer: all that Papyrus can tell
+			If !akActor.IsWeaponDrawn()
+				return true
+			ElseIf !asked
+				akActor.SheatheWeapon()
+				asked = true
+			EndIf
+		ElseIf where >= 5 ; asked to sheathe, sheathing: on its way
+			going = asked
+		ElseIf asked
+			If where < 4 || going ; she draws again
+				return false
+			EndIf
+		ElseIf where == 4 ; drawn
+			akActor.SheatheWeapon()
+			asked = true
+		EndIf ; 2, 3 before the request: she draws, and is asked once it is out
+		tries -= 1
+		Utility.Wait(0.2)
+	EndWhile
+	return false
+EndFunction
+
 ; SetIntValue(akActor, ANIMATING, [VALUE])
 ; ANIMATING = -1 -> NoAnim + NoTongue + NoEmotion
 ; ANIMATING = 0 -> NoAnim + Tongue + Emotion
@@ -1998,15 +2054,7 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 	endIf
 
 	If akActor.IsInCombat() || isAnimating(akActor)
-		StartLeakageSoundEffect(akActor, CumType)
-		StartLeakageEmotionAndTongue(akActor, CumType)
-		LeakStarted(akActor, CumType)
-		pour = StartPour(akActor, CumType, spermtype)
-		If !StartPPALeak(akActor, CumType, spermtype)
-			StartLeakageAddCum(akActor, CumType)
-		EndIf
-		SetIntValue(akActor, ANIMATING, 0)
-		log("StartLeakage Animation blocked for " + akActor.GetLeveledActorBase().GetName())
+		LeakWithoutIdle(akActor, CumType, spermtype, "")
 		return
 	EndIf
 
@@ -2071,22 +2119,22 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 				Input.TapKey(Input.GetMappedKey("Forward"))
 			EndIf
 			Game.DisablePlayerControls()
+			SheatheForIdle(akActor) ; with the controls off she cannot draw again: on, either way
 		Else
+			; Her weapon away before she is restrained and the idle plays, or not held at
+			; all: see SheatheForIdle
 			ActorUtil.AddPackageOverride(akActor, stayStillPackage, 100, 1)
 			akActor.EvaluatePackage()
+			If !SheatheForIdle(akActor)
+				ActorUtil.RemovePackageOverride(akActor, stayStillPackage)
+				akActor.EvaluatePackage()
+				LeakWithoutIdle(akActor, CumType, spermtype, ": her weapon stays out")
+				return
+			EndIf
 			akActor.SetRestrained(true)
 			akActor.SetDontMove(true)
 			akActor.StopTranslation()
 			(akActor as ObjectReference).SetAnimationVariableInt("IsNPC", 0)
-		EndIf
-
-		If akActor.IsWeaponDrawn()
-			akActor.SheatheWeapon()
-			int attempts = 10
-			While attempts > 0 && akActor.IsWeaponDrawn()
-				attempts -= 1
-				Utility.Wait(0.2)
-			EndWhile
 		EndIf
 
 		If animate >= 10

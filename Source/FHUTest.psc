@@ -221,6 +221,45 @@ String Function Strip(String asWhat) Global
 	return who + Inflater().UncoverHole(a, hole) + " taken off. fhu strip back puts it on again"
 EndFunction
 
+String Function WeaponText(int aiWhere) Global
+	If aiWhere == 1
+		return "sheathed"
+	ElseIf aiWhere == 2
+		return "asked to draw"
+	ElseIf aiWhere == 3
+		return "drawing"
+	ElseIf aiWhere == 4
+		return "drawn"
+	ElseIf aiWhere == 5
+		return "asked to sheathe"
+	ElseIf aiWhere == 6
+		return "sheathing"
+	EndIf
+	return "unknown"
+EndFunction
+
+; Where the weapon of the actor selected in the console is, as the game holds it (the player
+; when none is). "drawing" or "sheathing" on somebody who stands still, or "drawn" with the
+; weapon on her hip, is what an animation that was cut off leaves behind.
+; asWhat = fix: the repair of FHUNative.WeaponSettle
+String Function WeaponOf(String asWhat) Global
+	If !FHUNative.IsLoaded()
+		return "FillHerUp.dll is not loaded"
+	EndIf
+	Actor a = Target()
+	String who = a.GetLeveledActorBase().GetName() + ": weapon "
+	int before = FHUNative.WeaponState(a)
+	If asWhat != "fix"
+		return who + WeaponText(before) + ". fhu weapon fix frees one who no longer draws"
+	EndIf
+	If before == 1
+		return who + "sheathed, nothing to put right"
+	EndIf
+	FHUNative.WeaponSettle(a)
+	; "sheathing" here = the animation took the request and ends it by itself
+	return who + "was " + WeaponText(before) + ", now " + WeaponText(FHUNative.WeaponState(a))
+EndFunction
+
 ; A leak drawn by Accurate Penetration on the actor selected in the console, past the pools:
 ; nothing leaves them. volume: one ejaculation is 2 to 2.5. hole: 1 vaginal, 2 anal, 4 oral
 String Function Leak(float afVolume, int aiHole) Global

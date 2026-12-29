@@ -4,6 +4,7 @@
 #include "Leaks.h"
 #include "Pour.h"
 #include "Strip.h"
+#include "Weapon.h"
 #include "Notify.h"
 #include "Races.h"
 #include "Settings.h"
@@ -185,6 +186,7 @@ namespace Papyrus
 		Leaks::RegisterNatives(a_vm);
 		Pour::RegisterNatives(a_vm);
 		Strip::RegisterNatives(a_vm);
+		Weapon::RegisterNatives(a_vm);
 		return true;
 	}
 }

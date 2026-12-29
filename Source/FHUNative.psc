@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30007
+	return 30008
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.7"
+	return "3.0.8"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -116,6 +116,18 @@ bool Function StaysOn(Armor akArmor) Global Native
 
 ; One line per worn armor for the console: what it covers, or why it stays on
 String[] Function DescribeWorn(Actor akActor) Global Native
+
+; ---- weapons -----------------------------------------------------------------------
+; Where her weapon is, as the game holds it: 1 sheathed, 2 asked to draw, 3 drawing, 4 drawn,
+; 5 asked to sheathe, 6 sheathing. 0 = no answer. Actor.IsWeaponDrawn() is true for 4 to 6
+; only, so it calls a weapon she is drawing right now "not drawn".
+int Function WeaponState(Actor akActor) Global Native
+
+; For an actor who no longer draws or sheathes (an idle played over a draw leaves her
+; "drawing" for good): she sheathes with the animation, or counts as sheathed at once when
+; the animation has nothing to sheathe. One who is sheathed is left alone. True = her state
+; changed
+bool Function WeaponSettle(Actor akActor) Global Native
 
 ; ---- races -------------------------------------------------------------------------
 ; How much one orgasm of a partner of this race adds, before the cum multiplier.

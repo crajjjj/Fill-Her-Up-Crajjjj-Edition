@@ -12,6 +12,7 @@
 #                    fhu spurt 50 1     (a leak by PourFX, the first spurt 50 ml/s, vaginal)
 #                    fhu spill 1 2      (an overflow, 1 unit out of the anus)
 #                    fhu leaksound 1 0  (a leaking sound, vaginal, mild)
+#                    fhu weapon         (what her weapon is doing; fhu weapon fix frees a stuck one)
 version: 1
 name: FillHerUp
 alias: fhu
@@ -233,6 +234,14 @@ subs:
         type: string
         default: ""
         help: vaginal, anal or both = take off what covers it, back = put it on again, empty = only list
+  - name: weapon
+    func: WeaponOf
+    help: What the game thinks the selected actor's weapon is doing, and free one who no longer draws
+    args:
+      - name: what
+        type: string
+        default: ""
+        help: fix = have her sheathe again, which frees an actor who neither draws nor fights; empty = only show
   - name: heal
     func: Heal
     help: Free executors and actors whose job died, then list the queue
