@@ -1,3 +1,9 @@
+V3.0.9 (crajjj edition)
+- Followers and weapons, a follow-up to 3.0.8: once the expel animation is about to hold
+  her, FHU looks at her weapon once more. If she has begun to draw again she is let go
+  and leaks without the animation. Before, a draw begun in that moment, or a rare wrong
+  reading of her weapon, could still leave her unable to draw or fight
+
 V3.0.8 (crajjj edition)
 - A follower who expelled while weapons were out could be left unable to draw her weapon
   or to fight, until she was disabled and enabled again. She now puts it away before the

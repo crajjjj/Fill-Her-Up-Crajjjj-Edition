@@ -57,9 +57,10 @@ namespace Weapon
 
 	void RegisterNatives(RE::BSScript::IVirtualMachine* a_vm)
 	{
-		a_vm->RegisterFunction("WeaponState"sv, kScript, WeaponState, true);
-		// without the "callable from tasklets" flag: Papyrus then runs it on the main thread,
-		// where an actor's animation graph may be asked
+		// Both without the "callable from tasklets" flag: Papyrus then runs them on the main
+		// thread. WeaponState so that it never reads a request halfway through (see State),
+		// WeaponSettle because an actor's animation graph may be asked there
+		a_vm->RegisterFunction("WeaponState"sv, kScript, WeaponState);
 		a_vm->RegisterFunction("WeaponSettle"sv, kScript, WeaponSettle);
 	}
 }

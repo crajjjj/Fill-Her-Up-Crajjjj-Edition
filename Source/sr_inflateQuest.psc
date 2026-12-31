@@ -1994,6 +1994,15 @@ bool Function SheatheForIdle(Actor akActor)
 	return false
 EndFunction
 
+; Her weapon is still away (one look, after SheatheForIdle said so)
+bool Function WeaponAway(Actor akActor)
+	int where = FHUNative.WeaponState(akActor)
+	If where == 0 ; FillHerUp.dll does not answer
+		return !akActor.IsWeaponDrawn()
+	EndIf
+	return where == 1
+EndFunction
+
 ; SetIntValue(akActor, ANIMATING, [VALUE])
 ; ANIMATING = -1 -> NoAnim + NoTongue + NoEmotion
 ; ANIMATING = 0 -> NoAnim + Tongue + Emotion
@@ -2135,6 +2144,18 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 			akActor.SetDontMove(true)
 			akActor.StopTranslation()
 			(akActor as ObjectReference).SetAnimationVariableInt("IsNPC", 0)
+			; One more look now that she is held: holding her took a few frames, and a draw
+			; she began in them would be cut off by the idle just the same. Let go as
+			; StopLeakage does
+			If !WeaponAway(akActor)
+				ActorUtil.RemovePackageOverride(akActor, stayStillPackage)
+				akActor.EvaluatePackage()
+				akActor.SetRestrained(False)
+				akActor.SetDontMove(False)
+				(akActor as ObjectReference).SetAnimationVariableInt("IsNPC", 1)
+				LeakWithoutIdle(akActor, CumType, spermtype, ": she drew her weapon while held")
+				return
+			EndIf
 		EndIf
 
 		If animate >= 10

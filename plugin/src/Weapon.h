@@ -22,7 +22,10 @@ namespace Weapon
 {
 	// The game's own state plus one, which leaves 0 for "no answer" (no such actor, or a
 	// native that is not bound): 1 sheathed, 2 asked to draw, 3 drawing, 4 drawn,
-	// 5 asked to sheathe, 6 sheathing. Any thread
+	// 5 asked to sheathe, 6 sheathing. Main thread: a request to draw or sheathe
+	// (Actor::DrawWeaponMagicHands, SkyrimSE 1.7.104 0x140675930) clears the state to
+	// "sheathed" and sets the new one in a second step, so a look from another thread can
+	// land in between and read "sheathed" while she draws or still holds the weapon.
 	std::int32_t State(RE::Actor* a_actor);
 
 	// Main thread. A sheathe, asked of the animation graph the way the game's own forced
