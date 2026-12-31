@@ -1,0 +1,45 @@
+# Fill Her Up's liquids for PourFX: the cum it pours from a leak, white, yellowish
+# (cum_yellow) and greenish (cum_green). PourFX reads every file in SKSE\Plugins\PourFX
+# after its own PourFX.toml (PourFX 0.1.3 or newer; older ones ship these liquids
+# themselves). To change how they look in your game, put your values in
+# SKSE\Plugins\PourFX_User.toml, which is read last: an update of Fill Her Up replaces this
+# file. Each value is explained in PourFX.toml.
+
+[liquid.cum]
+mesh = "milk"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2
+
+[liquid.cum_yellow]
+mesh = "diluted_milk_yellow"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2
+
+[liquid.cum_green]
+mesh = "diluted_milk_green"
+density = 1030
+tension = 0.05
+viscosity = 0.5
+splash = 0.1
+depth = 0.006
+width = 2.0
+opacity = 0.92
+shine = 1.6
+gloss = 160
+reflection = 0.2

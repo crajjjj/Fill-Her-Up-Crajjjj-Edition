@@ -69,18 +69,6 @@
 			<optionalFileGroups order="Explicit">
 				<group name="How should cum leak out?" type="SelectAny">
 					<plugins order="Explicit">
-						<plugin name="PourFX 0.1.0">
-							<description>Cum falls from the hole in spurts, breaks into drops and leaves a puddle. Without it, Accurate Penetration or Fill Her Up's own leak effects show the leaks. Untick this if you have PourFX as a mod of its own. Source: https://github.com/crajjjj/PourFX</description>
-							<files>
-								<folder source="PourFX\meshes" destination="meshes" priority="0" />
-								<folder source="PourFX\Scripts" destination="Scripts" priority="0" />
-								<folder source="PourFX\SKSE" destination="SKSE" priority="0" />
-								<folder source="PourFX\textures" destination="textures" priority="0" />
-							</files>
-							<typeDescriptor>
-								<type name="Recommended" />
-							</typeDescriptor>
-						</plugin>
 						<plugin name="Accurate Penetration (PPA) 0.0.45b, an update for 0.0.45">
 							<description>Only if you have PPA 0.0.45 installed. 0.0.45b is a newer build of it that can draw the leaks: cum runs out of the hole and down the skin. It works together with PourFX. Let Fill Her Up overwrite PPA (in MO2: place it below PPA), and switch on the cum system in PPA's own menu. It is an update, not the whole mod: get PPA itself from https://www.nexusmods.com/skyrimspecialedition/mods/172002 - Untick this if you have a PPA newer than 0.0.45. By asdt123123, included with permission.</description>
 							<files>

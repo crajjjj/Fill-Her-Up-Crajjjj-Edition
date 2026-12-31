@@ -1,3 +1,12 @@
+V3.0.10 (crajjj edition)
+- PourFX no longer comes with Fill Her Up. For cum that falls from the hole in spurts and
+  leaves a puddle, install PourFX as a mod of its own:
+  https://github.com/crajjjj/PourFX/releases - any version works. Fill Her Up brings the
+  cum liquids it asks PourFX for (SKSE\Plugins\PourFX\FillHerUp.toml)
+- If an older Fill Her Up installed PourFX for you, let this version replace it (in MO2:
+  Replace, not Merge). Otherwise the PourFX 0.1.0 from the old installer stays in Fill Her
+  Up's folder and can hide the PourFX you installed
+
 V3.0.9 (crajjj edition)
 - Followers and weapons, a follow-up to 3.0.8: once the expel animation is about to hold
   her, FHU looks at her weapon once more. If she has begun to draw again she is let go

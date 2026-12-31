@@ -10,7 +10,7 @@
     Final="false">
     <Variables>
         <!-- Set the name of your mod: -->
-        <Variable Name="ModName" Value="FHU crajjj edition 3.0.9" />
+        <Variable Name="ModName" Value="FHU crajjj edition 3.0.10" />
         <!-- <Variable Name="ModName" Value="FHU baka 2.0.3 patch" /> -->
         <!-- The folder where you store all of your mods -->
         <Variable Name="ModsFolder" Value="C:\Playground\Skyrim\mods" />
@@ -72,9 +72,7 @@
             <!-- The installer asks which scene mod plays; this is the plugin of its "OStim only" -->
             <Match In="fomod">*.xml</Match>
             <Match In="OStim only">sr_FillHerUp.esp</Match>
-            <!-- A release of PourFX, installed by the page "Leaks" (tools\update_pourfx.py) -->
-            <Match In="PourFX">*</Match>
-            <!-- Accurate Penetration 0.0.45b, an update for 0.0.45, the same page. An exact copy of its
+            <!-- Accurate Penetration 0.0.45b, an update for 0.0.45, page "Leaks". An exact copy of its
                  author's package, bundled with their permission: never edit it -->
             <Match In="Accurate Penetration">*</Match>
             <Include NoRecurse="true">readme.txt</Include>
@@ -87,6 +85,8 @@
             <Match In="CalienteTools">*</Match>
             <Match In="SEQ">*</Match>
             <Match In="SKSE\Plugins\AudioUtil\config">*.toml</Match>
+            <!-- The cum liquids FHU asks PourFX for; PourFX is a mod of its own (0.1.3 reads this folder) -->
+            <Match In="SKSE\Plugins\PourFX">FillHerUp.toml</Match>
             <Match In="SKSE\Plugins\FillHerUp">*.json</Match>
             <!-- FillHerUp.dll, the shipped defaults and the menu layout. FillHerUp.toml
                  (the player's own settings) is created by the DLL and never shipped. -->
