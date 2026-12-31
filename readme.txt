@@ -3,6 +3,15 @@ V3.0.9 (crajjj edition)
   her, FHU looks at her weapon once more. If she has begun to draw again she is let go
   and leaks without the animation. Before, a draw begun in that moment, or a rare wrong
   reading of her weapon, could still leave her unable to draw or fight
+- And if a follower still comes out of the expel animation stuck "drawing", FHU now frees
+  her by itself a few seconds later, the way fhu weapon fix does
+- A new game could leave FHU stuck for good: no inflation at all, the debug page's test
+  getting no answer, or the whole MCM list going blank. It happened when something reached
+  FHU while it started up, for example the expel key typed into the character's name.
+  FHU now starts once character creation is over. A save that is already stuck stays
+  stuck, because the stuck scripts are stored in it: start a new game
+- A crash when the expel animation started on the player, with a controller connected and
+  the keyboard used last (seen with Auto Input Switch)
 
 V3.0.8 (crajjj edition)
 - A follower who expelled while weapons were out could be left unable to draw her weapon

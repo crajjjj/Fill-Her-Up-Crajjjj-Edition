@@ -2122,10 +2122,14 @@ Function StartLeakage(Actor akActor, int CumType, int animate)
 			Game.ForceThirdPerson()
 			If !Game.UsingGamepad()
 				; nudge the player into a step so the full-body deflate idle takes over
-				; cleanly. Skip on gamepad: GetMappedKey("Forward") returns a keyboard
-				; scancode, and a controller's "Forward" is the analog stick (no scancode
-				; to tap), so the old tap misfired for gamepad users.
-				Input.TapKey(Input.GetMappedKey("Forward"))
+				; cleanly. Skip on gamepad: a controller's "Forward" is the analog stick.
+				; The keyboard's key is asked for by name: with a controller connected the
+				; default lookup is the controller's, which answers -1 for "Forward", and a
+				; tap of -1 crashed the game (GitHub 15). No key, no tap
+				int forward = Input.GetMappedKey("Forward", 0)
+				If forward > 0
+					Input.TapKey(forward)
+				EndIf
 			EndIf
 			Game.DisablePlayerControls()
 			SheatheForIdle(akActor) ; with the controls off she cannot draw again: on, either way
@@ -2655,6 +2659,9 @@ Function StopLeakage(Actor akActor, int cumType)
 			akActor.SetDontMove(False)
 			(akActor as ObjectReference).SetAnimationVariableInt("IsNPC", 1)
 			;Debug.SendAnimationEvent(akActor as ObjectReference,"IdleForceDefaultState")
+			; A draw the idle cut off all the same leaves her "drawing" for good: mended
+			; in the next seconds (SheatheForIdle can only see a draw begun before the idle)
+			FHUNative.WeaponWatch(akActor)
 		EndIf
 	EndIf
 	

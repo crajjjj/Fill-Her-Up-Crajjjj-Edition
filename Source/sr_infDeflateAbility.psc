@@ -33,11 +33,17 @@ soulgem property SoulGemBlack auto
 formlist property sr_InjectorFormlist auto
 MagicEffect Property sr_ExpelCumMGEF Auto
 
+; The key Maintenance registered. The key events compare with this and do not read the
+; config: a key pressed while the config started up waited on it, holding this script, which
+; the start-up needed next (GitHub 16)
+int expelKey = -1
+
 Function Maintenance()
 	UnregisterForAllKeys()
 	spermout = false
-	If config.defKey >= 0
-		RegisterForKey(config.defKey)
+	expelKey = config.defKey
+	If expelKey >= 0
+		RegisterForKey(expelKey)
 	EndIf
 EndFunction
 
@@ -49,7 +55,7 @@ float lastDeflationTime = 0.0
 float deflationCooldownSecs = 5.0
 
 Event OnKeyDown(int kc)
-	if kc == config.defKey
+	if kc == expelKey
 		float now = Utility.GetCurrentRealTime()
 		if now - lastDeflationTime >= deflationCooldownSecs
 			lastDeflationTime = now
@@ -223,7 +229,7 @@ Function DeflateFailMotion(actor akactor, int CumType, bool btongue = true, int 
 EndFunction
 
 Event OnKeyUp(int kc, float time)
-	if kc == config.defKey
+	if kc == expelKey
 		SpermOutStop()
 	endIf
 EndEvent

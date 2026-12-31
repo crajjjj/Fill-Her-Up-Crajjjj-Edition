@@ -213,6 +213,7 @@ Bool IsConfigOpened = false
 bool syncing = false
 bool syncAgain = false
 bool migratePending = false ; a save from before 3.0.0 still has to hand its settings over
+int resetPending = 0 ; OnVersionUpdate asks for a reset and Startup does it: 1 a new game, 2 a save from before this fork
 
 int resetOID
 int resetquestOID
@@ -354,9 +355,28 @@ Function ApplyConfig()
 	EndIf
 EndFunction
 
+; SkyUI calls this on every load, and on a new game from OnInit (twice, as both OnInits
+; run). Until an OnInit is over no other script can read this one, and FHU's scripts read
+; it all the time: the start-up below, run from in here, called them, and a key press, a
+; mod event or the second OnInit in that moment left all of FHU waiting for good
+; (GitHub 16, 17). So nothing in here calls another script: Startup runs from OnUpdate, a
+; moment later, and on a new game once the menus of character creation are closed
 Event OnGameReload()
 	parent.OnGameReload()
 	UnregisterForAllKeys() ; the add-race hotkey of older versions: races need no registering now
+	RegisterForSingleUpdate(0.5)
+EndEvent
+
+Event OnUpdate()
+	Startup()
+EndEvent
+
+Function Startup()
+	If resetPending > 0
+		bool restart = resetPending == 2
+		resetPending = 0
+		resetConfig(restartQuest = restart, resetCumAmounts = !restart)
+	EndIf
 	VerifyMods()
 	If runCount < 2
 		Utility.Wait(1.0)
@@ -371,7 +391,7 @@ Event OnGameReload()
 	inflater.maintenance()
 	SyncFromNative()
 	PageReset()
-EndEvent
+EndFunction
 
 ; FillHerUp.dll: the menu wrote a setting, or the file was re-read after a hand edit
 Event OnFHUSettingsChanged(string eventName, string strArg, float numArg, Form sender)
@@ -700,12 +720,13 @@ EndFunction
 
 Event OnVersionUpdate(int a_version)
 	; a_version is the new version, CurrentVersion is the old version
+	; The resets call other scripts, which this event must not: Startup does them
 	If CurrentVersion == 0
 		; a new game
-		resetConfig(restartQuest = false, resetCumAmounts = true)
+		resetPending = 1
 	ElseIf CurrentVersion < 204
 		; a save from before this fork: those versions restarted the quests on every update
-		resetConfig(restartQuest = true, resetCumAmounts = false)
+		resetPending = 2
 	EndIf
 	If (a_version >= 10100 && CurrentVersion < 10100)
 		Debug.Trace(self + ": Updating script to version 10100")

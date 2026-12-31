@@ -129,6 +129,11 @@ int Function WeaponState(Actor akActor) Global Native
 ; changed
 bool Function WeaponSettle(Actor akActor) Global Native
 
+; After the expel idle let an NPC go: FillHerUp.dll looks at her weapon twice a second, and
+; if it stays "drawing" or "sheathing" for 3 s of play, settles it as WeaponSettle does.
+; Returns at once
+Function WeaponWatch(Actor akActor) Global Native
+
 ; ---- races -------------------------------------------------------------------------
 ; How much one orgasm of a partner of this race adds, before the cum multiplier.
 ; A humanoid race is looked up by editor ID under [races]; a race without a line

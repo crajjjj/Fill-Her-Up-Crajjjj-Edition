@@ -34,6 +34,13 @@ namespace Weapon
 	// True = her state changed.
 	bool Settle(RE::Actor* a_actor);
 
+	// Main thread. For an NPC the expel idle just let go: her state is looked at twice a
+	// second, and if it stays "drawing" or "sheathing" for 3 s of play, Settle repairs it.
+	// Any other state ends the watch, and so do 10 s of play. The look before the idle
+	// cannot see a draw that begins after it (3.0.8: a follower
+	// beside a player with weapons out still froze, "drawing"), so this mends it after.
+	void Watch(RE::Actor* a_actor);
+
 	// The natives, called by Papyrus::Register
 	void RegisterNatives(RE::BSScript::IVirtualMachine* a_vm);
 }
