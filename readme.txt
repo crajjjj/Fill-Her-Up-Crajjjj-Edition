@@ -4,7 +4,10 @@ V3.0.9 (crajjj edition)
   and leaks without the animation. Before, a draw begun in that moment, or a rare wrong
   reading of her weapon, could still leave her unable to draw or fight
 - And if a follower still comes out of the expel animation stuck "drawing", FHU now frees
-  her by itself a few seconds later, the way fhu weapon fix does
+  her by itself a few seconds later
+- Console: fhu weapon fix is gone, since FHU now does it by itself. fhu weapon still says
+  what her weapon is doing. A follower who got stuck before this version: click her in the
+  console and type disable, then enable
 - A new game could leave FHU stuck for good: no inflation at all, the debug page's test
   getting no answer, or the whole MCM list going blank. It happened when something reached
   FHU while it started up, for example the expel key typed into the character's name.

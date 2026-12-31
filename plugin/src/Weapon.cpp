@@ -17,11 +17,6 @@ namespace Weapon
 			return State(a_actor);
 		}
 
-		bool WeaponSettle(RE::StaticFunctionTag*, RE::Actor* a_actor)
-		{
-			return Settle(a_actor);
-		}
-
 		void WeaponWatch(RE::StaticFunctionTag*, RE::Actor* a_actor)
 		{
 			Watch(a_actor);
@@ -135,11 +130,10 @@ namespace Weapon
 
 	void RegisterNatives(RE::BSScript::IVirtualMachine* a_vm)
 	{
-		// Both without the "callable from tasklets" flag: Papyrus then runs them on the main
+		// Without the "callable from tasklets" flag: Papyrus then runs them on the main
 		// thread. WeaponState so that it never reads a request halfway through (see State),
-		// WeaponSettle because an actor's animation graph may be asked there
+		// WeaponWatch because it takes her handle
 		a_vm->RegisterFunction("WeaponState"sv, kScript, WeaponState);
-		a_vm->RegisterFunction("WeaponSettle"sv, kScript, WeaponSettle);
-		a_vm->RegisterFunction("WeaponWatch"sv, kScript, WeaponWatch);  // main thread too: it takes her handle
+		a_vm->RegisterFunction("WeaponWatch"sv, kScript, WeaponWatch);
 	}
 }

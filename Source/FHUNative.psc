@@ -123,15 +123,10 @@ String[] Function DescribeWorn(Actor akActor) Global Native
 ; only, so it calls a weapon she is drawing right now "not drawn".
 int Function WeaponState(Actor akActor) Global Native
 
-; For an actor who no longer draws or sheathes (an idle played over a draw leaves her
-; "drawing" for good): she sheathes with the animation, or counts as sheathed at once when
-; the animation has nothing to sheathe. One who is sheathed is left alone. True = her state
-; changed
-bool Function WeaponSettle(Actor akActor) Global Native
-
 ; After the expel idle let an NPC go: FillHerUp.dll looks at her weapon twice a second, and
-; if it stays "drawing" or "sheathing" for 3 s of play, settles it as WeaponSettle does.
-; Returns at once
+; if it stays "drawing" or "sheathing" for 3 s of play (an idle played over a draw leaves her
+; "drawing" for good), has her sheathe again: with the animation, or at once when the
+; animation has nothing to sheathe. Returns at once
 Function WeaponWatch(Actor akActor) Global Native
 
 ; ---- races -------------------------------------------------------------------------

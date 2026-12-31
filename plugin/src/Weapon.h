@@ -30,7 +30,7 @@ namespace Weapon
 
 	// Main thread. A sheathe, asked of the animation graph the way the game's own forced
 	// sheathe asks: the graph plays it, or has nothing to sheathe and she counts as sheathed
-	// at once. For the console, on an actor who is stuck. One who is sheathed is left alone.
+	// at once. For Watch, on an actor who is stuck. One who is sheathed is left alone.
 	// True = her state changed.
 	bool Settle(RE::Actor* a_actor);
 
