@@ -25,7 +25,7 @@ namespace Pour
 
 		// Where the cum leaves, in the bone's own axes: x right, y forward, z up, game units.
 		// The two openings are a little outside the skin, between the places Accurate
-		// Penetration uses for 3BA and for UBE bodies; the mouth is the lower lip.
+		// Penetration uses for 3BA and for UBE bodies; the mouth is kHumanLips and kMuzzleLips below.
 		struct Mouth
 		{
 			const char*  node;
@@ -36,23 +36,30 @@ namespace Pour
 		const std::array<Mouth, 3> kMouths{ {
 			{ "NPC Pelvis [Pelv]", { 0.0f, -1.2f, -4.2f }, { 0.0f, 0.25f, -1.0f } },
 			{ "NPC Pelvis [Pelv]", { 0.0f, -5.0f, -2.5f }, { 0.0f, -0.6f, -0.8f } },
-			{ "NPC Head [Head]", { 0.0f, 8.8f, -4.2f }, { 0.0f, 0.6f, -0.8f } },
+			{ "NPC Head [Head]", { 0.0f, 9.85f, -2.4f }, { 0.0f, 0.6f, -0.8f } },
 		} };
 
-		// A beast has the head bone of a human, in the same place, with a muzzle on it. Its lip,
-		// measured on the vanilla head meshes (High Poly Head's sit within 0.1 of them) under
-		// the faces FHU holds while a leak runs (MouthOpen and EmotionWhenLeakage), is 2.3
-		// (Khajiit) to 4.8 (Argonian) units further forward, on a jaw shallower than a chin.
-		// Each point stands to its jaw as the human one does: just behind the skin, two thirds
-		// of the way down from the parted lips to the bottom of the jaw.
+		// The mouth by head and sex: at the height of the lower lip's crest and 0.15 to 0.3 in
+		// front of the lip, so that the cum falls in front of lip and chin. A point behind the
+		// skin, where it was up to 3.0.10 (two thirds down the chin), let it fall inside the
+		// chin and show only where it came out of it.
+		// Measured on the vanilla head meshes in head-bone coordinates, as the mean of the ten
+		// faces FHU holds while a leak runs (MouthOpen without a tongue, EmotionWhenLeakage);
+		// between those faces the lip moves by 0.4 either way on a human, 0.9 on a muzzle.
+		// High Poly Head's and UBE's female lips lie within 0.25 of the vanilla ones.
+		// A beast has the head bone of a human, in the same place, with a muzzle on it.
 		enum class Muzzle : std::uint8_t
 		{
 			kKhajiit,
 			kArgonian
 		};
-		constexpr std::array<RE::NiPoint3, 2> kMuzzleLips{ {
-			{ 0.0f, 11.1f, -4.4f },
-			{ 0.0f, 13.6f, -2.6f },
+		constexpr std::array<RE::NiPoint3, 2> kHumanLips{ {
+			{ 0.0f, 9.85f, -2.4f },   // female
+			{ 0.0f, 10.35f, -1.9f },  // male
+		} };
+		constexpr std::array<std::array<RE::NiPoint3, 2>, 2> kMuzzleLips{ {
+			{ { { 0.0f, 12.2f, -3.25f }, { 0.0f, 12.2f, -2.7f } } },
+			{ { { 0.0f, 14.4f, -1.45f }, { 0.0f, 14.4f, -1.45f } } },
 		} };
 
 		// a_word in lower case
@@ -143,8 +150,11 @@ namespace Pour
 			std::erase_if(g_running, [](const auto& a_entry) { return !g_isPouring(a_entry.second.handle); });
 			const auto& mouth = kMouths[a_hole - 1];
 			auto        offset = mouth.offset;
-			if (const auto muzzle = a_hole == kOral ? MuzzleOf(a_actor) : std::nullopt) {
-				offset = kMuzzleLips[std::to_underlying(*muzzle)];
+			if (a_hole == kOral) {
+				const auto*       npc = a_actor->GetActorBase();
+				const std::size_t sex = npc && !npc->IsFemale() ? 1 : 0;
+				const auto        muzzle = MuzzleOf(a_actor);
+				offset = muzzle ? kMuzzleLips[std::to_underlying(*muzzle)][sex] : kHumanLips[sex];
 			}
 			const auto pour = [&](const std::string& a_name) {
 				return g_pour(a_actor, mouth.node, a_name.c_str(), std::clamp(a_flow, kLeast, kMost), kLongest, 0.0f, 0.0f, kNodeSpace,

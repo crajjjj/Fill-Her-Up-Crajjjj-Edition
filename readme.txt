@@ -1,3 +1,7 @@
+V3.0.11 (crajjj edition)
+- With PourFX, cum that leaks from the mouth now starts at the lips. It started on the
+  chin. Women and men, Khajiit and Argonians each have their own spot
+
 V3.0.10 (crajjj edition)
 - PourFX no longer comes with Fill Her Up. For cum that falls from the hole in spurts and
   leaves a puddle, install PourFX as a mod of its own:
