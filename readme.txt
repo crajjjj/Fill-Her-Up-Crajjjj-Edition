@@ -1,4 +1,4 @@
-V3.0.12 (crajjj edition)
+V3.1.0 (crajjj edition)
 - Widgets of other mods that show how full she is (SL Widgets) now go down while the cum
   is leaving. They stood still until the expulsion was over and dropped in one step
 - A full stomach now counts as full. The fullness rank of swallowed cum that other mods can
