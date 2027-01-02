@@ -959,7 +959,7 @@ bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
 	if DeflateActor.isinfaction(inflaterAnimatingFaction)
 		needUpdate = true ; the leak sound goes on by itself: KeepLeakSound
 		if cumType < 3
-			if GetInflationPercentage(DeflateActor) < 50
+			if HeldInflationPercentage(DeflateActor) < 50
 				FHUmoanSoundEffect(aksource, 1, cumType)
 			else
 				FHUmoanSoundEffect(aksource, 2, cumType)
@@ -967,7 +967,7 @@ bool Function UpdateFHUmoan(ObjectReference aksource, int cumType)
 			MouthOpen(DeflateActor, 0)
 		elseif cumType == 3
 			MouthOpen(DeflateActor, 0)
-			if GetOralPercentage(DeflateActor) < 50
+			if HeldOralPercentage(DeflateActor) < 0.5 ; a share, 0 to 1
 				FHUmoanSoundEffect(aksource, 1, cumType)
 			else
 				FHUmoanSoundEffect(aksource, 2, cumType)
@@ -1624,7 +1624,7 @@ float Function Fullness(Actor akActor, int CumType)
 	If CumType == 3
 		return GetOralCum(akActor) / GetOralPoolSize(akActor)
 	EndIf
-	return GetInflationPercentage(akActor) / 100.0
+	return HeldInflationPercentage(akActor) / 100.0
 EndFunction
 
 ; Starts one. False = PourFX pours nothing here
@@ -1909,13 +1909,13 @@ EndFunction
 
 Function StartLeakageSoundEffect(Actor akActor, int CumType)
 	if CumType < 3
-		if GetInflationPercentage(akactor) < 50
+		if HeldInflationPercentage(akactor) < 50
 			FHUmoanSoundEffect(akActor as ObjectReference, 1, CumType)
 		else
 			FHUmoanSoundEffect(akActor as ObjectReference, 2, CumType)
 		endif
 	elseif CumType == 3
-		if GetOralPercentage(akactor) < 50
+		if HeldOralPercentage(akactor) < 0.5 ; a share, 0 to 1
 			FHUmoanSoundEffect(akActor as ObjectReference, 1, CumType)
 		else
 			FHUmoanSoundEffect(akActor as ObjectReference, 2, CumType)
@@ -3212,7 +3212,7 @@ if ri > sr_SendingSpermDataChance.getvalue() as int
 	return
 endif
 
-int fullness = (GetVaginalPercentage(a) * 100) as int
+int fullness = (HeldVaginalPercentage(a) * 100) as int
 actor Male = none
 int i
 	if sr_Fertility.getvalue() == 1
@@ -3499,7 +3499,7 @@ EndState
 ; The chance per hour that a due pool leaves: a third when empty, up to 90. The hourly
 ; plan works this out in the DLL now; kept for whoever calls it.
 int Function GetDeflateChance(Actor akActor)
-	int chance = (GetInflationPercentage(akActor) + 0.5) as int
+	int chance = (HeldInflationPercentage(akActor) + 0.5) as int
 	chance += 33
 	If chance > 90
 		chance = 90
@@ -3508,8 +3508,11 @@ int Function GetDeflateChance(Actor akActor)
 	return chance
 EndFunction
 
+; A flat third on purpose (33, or 34 from half full on): FHU always had it so, and the hourly
+; plan in the DLL keeps it (OralLeaveChance). With a chance that grows like the belly's,
+; swallowed cum would be gone more than twice as fast
 int Function GetOralDeflateChance(Actor akActor)
-	int chance = (GetOralPercentage(akActor) + 0.5) as int
+	int chance = (HeldOralPercentage(akActor) + 0.5) as int
 	chance += 33
 	If chance > 90
 		chance = 90
@@ -3618,7 +3621,7 @@ Function UpdateFaction(Actor a)
 	If !a.IsInFaction(inflateFaction)
 		a.addToFaction(inflateFaction)
 	EndIf
-	int rank = GetInflationPercentage(a) as int
+	int rank = HeldInflationPercentage(a) as int
 	if rank < 0
 		rank = 0
 	elseif rank > 101
@@ -3660,7 +3663,7 @@ Function UpdateOralFaction(Actor a)
 	If !a.IsInFaction(SR_InflateOralFaction)
 		a.addToFaction(SR_InflateOralFaction)
 	EndIf
-	int rank = GetOralPercentage(a) as int
+	int rank = (HeldOralPercentage(a) * 100.0) as int ; the share as a percentage, like the belly's rank
 	if rank < 0
 		rank = 0
 	elseif rank > 101
@@ -4065,7 +4068,7 @@ EndFunction
 
 ; a moan of her own voice pack, stronger the fuller she is
 Function Moan(Actor akActor)
-	sr_IntAudioUtil.PlayMoan(akActor, ( GetInflationPercentage(akActor) + 0.5 ) as int)
+	sr_IntAudioUtil.PlayMoan(akActor, ( HeldInflationPercentage(akActor) + 0.5 ) as int)
 EndFunction
 
 ; -------
@@ -4099,16 +4102,73 @@ float Function GetVaginalCum(Actor a)
 	return PoolValue(a, 0, CUM_VAGINAL)
 EndFunction
 
+; ---- for the meters of other mods ---------------------------------------------------
+; GetAnalPercentage, GetVaginalPercentage, GetOralPercentage and GetInflationPercentage are
+; what a widget of another mod reads (SL Widgets does). The pools lose what an expulsion
+; takes in one step at its end, so such a widget stood still until then. Now these four
+; fall while the cum leaves: the expulsion says how much has left so far (Leaving) and they
+; are less by it. Nothing else moves: the pools, their StorageUtil copy and all that FHU
+; counts with keep the amount until the end. FHU itself reads the Held ones below.
 float Function GetAnalPercentage(Actor a)
-	return GetAnalCum(a) / GetPoolSize(a)
+	return MeterValue(a, 1, CUM_ANAL) / GetPoolSize(a)
 EndFunction
 
 float Function GetVaginalPercentage(Actor a)
-	return GetVaginalCum(a) / GetPoolSize(a)
+	return MeterValue(a, 0, CUM_VAGINAL) / GetPoolSize(a)
 EndFunction
 
 float Function GetOralPercentage(Actor a)
+	return MeterValue(a, 2, CUM_ORAL) / GetOralPoolSize(a)
+EndFunction
+
+; PoolValue, as a meter shows it
+float Function MeterValue(Actor a, int index, String oldKey)
+	If UseNative() && TakeOver(a)
+		return FHUNative.GetMeter(a, index)
+	EndIf
+	return GetFloatValue(a, oldKey)
+EndFunction
+
+; The same numbers as FHU counts with them: what she holds, also while some of it is on
+; its way out. The vaginal and the oral one are shares of their pool, 0 to 1 (as the public
+; ones are); only the inflation one is a percentage, 0 to 100
+float Function HeldVaginalPercentage(Actor a)
+	return GetVaginalCum(a) / GetPoolSize(a)
+EndFunction
+
+float Function HeldOralPercentage(Actor a)
 	return GetOralCum(a) / GetOralPoolSize(a)
+EndFunction
+
+float Function HeldInflationPercentage(Actor a)
+	return ((GetInflation(a)) / (config.maxInflation)) * 100.0
+EndFunction
+
+; An expulsion under way: amount has left hole 1 / 2 / 3 so far. Called about once a
+; second; 0 ends it, and so does the drain that takes the amount out of the pool
+; (FHUNative.Drain). For the player, every METER_EVERY-th call also tells other mods' meters
+; to look again: fhu.playerCumUpdate is what they refresh on. It carries what the pool
+; holds, as it always did, so nothing that acts on the number sees a change.
+int Property METER_EVERY = 2 autoreadonly hidden
+int meterBeat = 0
+Function Leaving(Actor a, int hole, float amount)
+	If !a || !UseNative()
+		return
+	EndIf
+	FHUNative.SetLeaving(a, hole, amount)
+	If a != player || amount <= 0.0
+		return
+	EndIf
+	meterBeat += 1
+	If meterBeat < METER_EVERY
+		return
+	EndIf
+	meterBeat = 0
+	If hole == 2
+		SendPlayerCumUpdate(GetAnalCum(a), true)
+	Else
+		SendPlayerCumUpdate(GetVaginalCum(a), false)
+	EndIf
 EndFunction
 
 ; belly growth was switched on or off: bring everyone in line, nobody has to be reset
@@ -4300,8 +4360,10 @@ float Function GetInflation(Actor a)
 	return PoolValue(a, 3, INFLATION_AMOUNT)
 EndFunction
 
+; For the meters of other mods: it falls while cum leaves (see GetAnalPercentage). FHU
+; itself counts with HeldInflationPercentage
 float Function GetInflationPercentage(Actor a)
-	return ((GetInflation(a)) / (config.maxInflation)) * 100.0
+	return ((MeterValue(a, 3, INFLATION_AMOUNT)) / (config.maxInflation)) * 100.0
 EndFunction
 
 Function notify(String msg)

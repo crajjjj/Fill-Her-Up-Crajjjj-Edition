@@ -327,6 +327,8 @@ Function doPush(int type)
 				inflater.PourOut(p, type, (poured - cum) / elapsed)
 			endif
 			inflater.KeepLeakSound(p, type)
+			; the pool loses it after the loop: until then the meters of other mods see it go
+			inflater.Leaving(p, type, originalCum - cum)
 			poured = cum
 			elapsed = 0.0
 		endif

@@ -362,6 +362,58 @@ namespace
 			Check(Drain(p, 3, 50.0f) && p.Empty(), "all three out: she holds nothing", Show(p));
 		}
 
+		// what a meter shows while an expulsion runs
+		{
+			Pools p;
+			p.vag = 1.0f;
+			p.anal = 2.0f;
+			p.oral = 1.0f;
+			p.shown = 3.0f;
+			const auto same = [](const Pools& a_left, const Pools& a_right) {
+				return a_left.vag == a_right.vag && a_left.anal == a_right.anal && a_left.oral == a_right.oral && a_left.shown == a_right.shown;
+			};
+			Check(same(Metered(p, 0, 0.5f), p) && same(Metered(p, 2, 0.0f), p) && same(Metered(p, 4, 0.5f), p), "nothing leaving: a meter shows the pools", "");
+			const Pools anal = Metered(p, 2, 0.5f);
+			Check(Near(anal.anal, 1.5f) && anal.vag == 1.0f && anal.oral == 1.0f && Near(anal.shown, 2.5f), "half a unit out of the anus so far: the pool and the belly read less by it", Show(anal));
+			const Pools oral = Metered(p, 3, 0.4f);
+			Check(Near(oral.oral, 0.6f) && oral.shown == 3.0f && oral.vag == 1.0f && oral.anal == 2.0f, "cum leaving the mouth does not move the belly", Show(oral));
+			const Pools all = Metered(p, 1, 9.0f);
+			Check(all.vag == 0.0f && Near(all.shown, 2.0f), "a meter never reads below empty", Show(all));
+			Pools burst = p;
+			burst.anal = 9.0f;
+			burst.shown = 8.0f;
+			const Pools zone = Metered(burst, 2, 1.0f);
+			Check(Near(zone.anal, 8.0f) && zone.shown == 8.0f, "in the burst zone the belly only moves once the pools are below it", Show(zone));
+			Check(p.vag == 1.0f && p.anal == 2.0f && p.oral == 1.0f && p.shown == 3.0f, "reading a meter changes no pool", Show(p));
+
+			PoolStore store;
+			store.Set(7, p);
+			const std::uint32_t seq = store.Seq(7);
+			store.SetLeaving(7, 2, 0.5f);
+			Check(Near(store.Meter(7).anal, 1.5f) && same(store.Get(7), p) && store.Seq(7) == seq, "in the store: the meter falls, the pools and their counter stay", Show(store.Meter(7)));
+			store.SetLeaving(7, 1, 0.25f);
+			Check(Near(store.Meter(7).vag, 0.75f) && store.Meter(7).anal == 2.0f, "one hole at a time: the last one said counts", Show(store.Meter(7)));
+			store.SetLeaving(7, 0, 0.0f);
+			Check(same(store.Meter(7), p), "ended: the meter is the pool again", Show(store.Meter(7)));
+			store.SetLeaving(7, 2, 0.5f);
+			store.Reset(7);
+			store.Set(7, p);
+			Check(same(store.Meter(7), p), "a reset ends it", Show(store.Meter(7)));
+			store.SetLeaving(8, 1, 0.5f);
+			store.Set(8, p);
+			Check(same(store.Meter(8), p), "nothing leaves an actor who holds nothing", Show(store.Meter(8)));
+			store.SetLeaving(7, 2, 0.5f);
+			store.Change(7, [](Pools& a_pools) { Drain(a_pools, 1, 50.0f); Drain(a_pools, 2, 50.0f); Drain(a_pools, 3, 50.0f); });
+			store.Set(7, p);
+			Check(same(store.Meter(7), p), "emptied: what was leaving is forgotten with her", Show(store.Meter(7)));
+			store.SetLeaving(7, 2, 0.5f);
+			std::vector<std::uint8_t> bytes;
+			store.Save(bytes);
+			PoolStore loaded;
+			Check(loaded.Load(bytes, nullptr) && same(loaded.Meter(7), p), "it is not saved", Show(loaded.Meter(7)));
+			Check(store.Load(bytes, nullptr) && same(store.Meter(7), p), "and a load ends it", Show(store.Meter(7)));
+		}
+
 		// the overflow at scene end
 		{
 			Pools p;

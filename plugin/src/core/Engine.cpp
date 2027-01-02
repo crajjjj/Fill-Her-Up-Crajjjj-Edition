@@ -109,6 +109,22 @@ namespace Core
 		return emptied;
 	}
 
+	Pools Metered(const Pools& a_pools, int a_hole, float a_left)
+	{
+		Pools meter = a_pools;
+		if (a_hole < 1 || a_hole > 3 || !(a_left > 0.0f)) {
+			return meter;
+		}
+		float& pool = a_hole == 1 ? meter.vag : (a_hole == 2 ? meter.anal : meter.oral);
+		pool = std::max(pool - a_left, 0.0f);
+		if (a_hole != 3) {
+			// in the burst zone the belly is drawn smaller than what she holds: it only
+			// starts to move once the pools are below it
+			meter.shown = std::min(meter.shown, meter.vag + meter.anal);
+		}
+		return meter;
+	}
+
 	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax)
 	{
 		const bool  hadCum = a_pools.HasCum();
@@ -442,6 +458,7 @@ namespace Core
 			if (m_entries.erase(a_actor) > 0) {
 				m_emptied.insert(a_actor);
 			}
+			m_leaving.erase(a_actor);
 			return;
 		}
 		if (++m_seq == 0) {
@@ -486,18 +503,38 @@ namespace Core
 		}
 		m_entries.erase(a_actor);
 		m_emptied.insert(a_actor);
+		m_leaving.erase(a_actor);
 	}
 
 	void PoolStore::Erase(ActorId a_actor)
 	{
 		m_entries.erase(a_actor);
 		m_emptied.erase(a_actor);
+		m_leaving.erase(a_actor);
 	}
 
 	void PoolStore::Clear()
 	{
 		m_entries.clear();
 		m_emptied.clear();
+		m_leaving.clear();
+	}
+
+	void PoolStore::SetLeaving(ActorId a_actor, int a_hole, float a_amount)
+	{
+		// only for somebody who holds something: nobody else has an expulsion to end it
+		if (a_hole < 1 || a_hole > 3 || !(a_amount > 0.0f) || !m_entries.contains(a_actor)) {
+			m_leaving.erase(a_actor);
+			return;
+		}
+		m_leaving[a_actor] = Leaving{ a_hole, a_amount };
+	}
+
+	Pools PoolStore::Meter(ActorId a_actor) const
+	{
+		const Pools pools = Get(a_actor);
+		const auto  it = m_leaving.find(a_actor);
+		return it != m_leaving.end() ? Metered(pools, it->second.hole, it->second.amount) : pools;
 	}
 
 	std::vector<ActorId> PoolStore::Actors() const

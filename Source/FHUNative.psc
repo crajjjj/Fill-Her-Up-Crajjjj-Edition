@@ -9,11 +9,11 @@ Scriptname FHUNative Hidden
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30011
+	return 30012
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.0.11"
+	return "3.0.12"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -216,6 +216,14 @@ float[] Function CommitFill(Actor akActor, float afDrawn, float afPoolMax) Globa
 ; Take afAmount out of hole 1 (vaginal), 2 (anal) or 3 (oral).
 ; [0] 1 = that pool is empty now   [1] vaginal  [2] anal  [3] oral
 float[] Function Drain(Actor akActor, int aiHole, float afAmount) Global Native
+
+; For the meters of other mods. The pools lose what an expulsion takes in one step at its
+; end (Drain), so a widget reading them would stand still until then. The expulsion says how
+; much of hole 1 / 2 / 3 has left so far; afAmount <= 0 ends it, and so does the Drain.
+; Nothing FHU counts with sees it, and it is not saved (sr_inflateQuest.Leaving).
+Function SetLeaving(Actor akActor, int aiHole, float afAmount) Global Native
+; GetPool as a meter shows it: [0] [1] [2] less what is leaving, [3] the belly with them
+float Function GetMeter(Actor akActor, int aiIndex) Global Native
 
 ; The Debug page: hole 1 / 2 / 3 holds afAmount from now on, as far as it fits. Refused while a
 ; job is on the actor. Ask sr_inflateQuest.SetHole, which does the rest of it too.

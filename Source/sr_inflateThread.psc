@@ -45,6 +45,10 @@ float Property TIMER_TICK = 10.0 autoreadonly hidden
 ; A running job that shows no heartbeat for this many ticks has lost its stack
 int Property HEAL_TICKS = 6 autoreadonly hidden
 float Property LEAK_PART = 6.0 autoreadonly hidden ; WaitLeaking
+; What the leak WaitLeaking is drawing takes out of the pool when it ends, 0 = nothing (an
+; overflow, a deflation the burst blocks). The meters of other mods see it go bit by bit
+; (sr_inflateQuest.Leaving); the pool loses it in one step at the end, as before
+float leaves = 0.0
 float Property SPILL_SECONDS = 3.0 autoreadonly hidden ; the shortest an overflow runs
 
 bool updateFHU = false
@@ -337,6 +341,7 @@ Function ClearJob()
 	leakType = 0
 	leakAnim = 0
 	spillType = 0
+	leaves = 0.0
 	cbSent = false
 	canWait = false
 	cancelled = false
@@ -626,7 +631,9 @@ Function Deflate()
 		; Only actually deflate if total cum is less than max belly size
 		inflater.SlifBelly(akActor, deflateTarget + rest, tme) ; SLIF NG takes it there in that time
 		If akActor.Is3DLoaded()
+			leaves = runsOut
 			WaitLeaking(akActor, Cumtype, tme, runsOut)
+			leaves = 0.0
 		EndIf
 
 		if isAnal || isVaginal
@@ -864,6 +871,10 @@ Function WaitLeaking(Actor akActor, int CumType, float secs, float amount)
 			endif
 			inflater.PourOut(akActor, CumType, 2.0 * amount * left / (secs * secs))
 			inflater.KeepLeakSound(akActor, CumType)
+			if leaves > 0.0
+				; at the pace of the belly, which goes down evenly over secs
+				inflater.Leaving(akActor, CumType, leaves * (secs - left) / secs)
+			endif
 		else
 			WaitAlive(left)
 			left = 0.0
@@ -933,6 +944,7 @@ Function ReleaseDead()
 		if spillType > 0
 			inflater.StopSpill(a)
 		endif
+		inflater.Leaving(a, 0, 0.0) ; no drain is coming to end what the meters saw leaving
 		if Holds(a)
 			a.RemoveFromFaction(inflater.inflaterAnimatingFaction)
 		endif

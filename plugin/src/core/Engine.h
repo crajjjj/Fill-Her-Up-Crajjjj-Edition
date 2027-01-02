@@ -82,6 +82,12 @@ namespace Core
 	// ended empty (below kEmptyBelow counts, and stops its timer).
 	bool Drain(Pools& a_pools, int a_hole, float a_amount);
 
+	// What a meter of another mod shows while an expulsion runs. The pools lose what it takes
+	// in one step at its end (Drain), so until then a_left of hole a_hole (1, 2, 3) is on its
+	// way out: that pool is less by it, and the belly follows the two belly pools. Nothing in
+	// the engine counts with the answer. a_hole 0 or a_left <= 0: the pools as they are.
+	[[nodiscard]] Pools Metered(const Pools& a_pools, int a_hole, float a_left);
+
 	// The Debug page: hole a_hole (1, 2, 3) holds a_amount from now on, as far as it fits
 	// (vaginal and anal share the burst zone), and nothing below kEmptyBelow. No share is
 	// lost and nothing backs up. The timer of the hole starts when it grows. True: the whole
@@ -222,6 +228,14 @@ namespace Core
 		void Erase(ActorId a_actor);
 		void Clear();
 
+		// An expulsion under way says how much of hole a_hole (1, 2, 3) has left so far. Any
+		// other hole or a_amount <= 0 ends it, and so do Reset, Erase, Clear and Load; the
+		// natives end it with the Drain that takes the amount out for good. Only Meter reads
+		// it: Get, Seq and the hourly plan do not see it, and it is never saved.
+		void                SetLeaving(ActorId a_actor, int a_hole, float a_amount);
+		// Get, as a meter shows it (Metered)
+		[[nodiscard]] Pools Meter(ActorId a_actor) const;
+
 		[[nodiscard]] std::size_t          Size() const { return m_entries.size(); }
 		[[nodiscard]] std::vector<ActorId> Actors() const;   // who holds something
 		[[nodiscard]] std::vector<ActorId> Emptied() const;  // who did
@@ -245,9 +259,15 @@ namespace Core
 			Pools         pools;
 			std::uint32_t seq = 0;
 		};
-		std::unordered_map<ActorId, Entry> m_entries;
-		std::unordered_set<ActorId>        m_emptied;  // known, and not in m_entries
-		std::uint32_t                      m_seq = 0;
+		struct Leaving
+		{
+			int   hole = 0;
+			float amount = 0.0f;
+		};
+		std::unordered_map<ActorId, Entry>   m_entries;
+		std::unordered_set<ActorId>          m_emptied;  // known, and not in m_entries
+		std::unordered_map<ActorId, Leaving> m_leaving;  // expulsions under way (SetLeaving), only actors in m_entries
+		std::uint32_t                        m_seq = 0;
 	};
 
 	// ---- the job queue --------------------------------------------------------------

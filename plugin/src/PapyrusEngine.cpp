@@ -220,8 +220,29 @@ namespace Papyrus
 					const bool emptied = Core::Drain(p, a_hole, std::max(Clean(a_amount), 0.0f));
 					out = { emptied ? 1.0f : 0.0f, p.vag, p.anal, p.oral };
 				});
+				// what the meters saw leaving has left: in the same step, so that no reading
+				// in between takes it off twice
+				a_pools.SetLeaving(Id(a_actor), 0, 0.0f);
 			});
 			return out;
+		}
+
+		// ---- for the meters of other mods ---------------------------------------------
+		// A widget reads sr_inflateQuest's percentages, and the pools drop only at the end of
+		// an expulsion. With these two it falls in between: the expulsion says how much has
+		// left so far, and the percentages are read through GetMeter (Core::Metered). The
+		// pools, and everything the scripts count with, stay as they are.
+
+		void SetLeaving(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_amount)
+		{
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.SetLeaving(Id(a_actor), a_hole, Clean(a_amount)); });
+		}
+
+		// GetPool for indexes 0 to 3, as a meter shows them
+		float GetMeter(Tag*, RE::Actor* a_actor, std::int32_t a_index)
+		{
+			const auto values = Values(With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Meter(Id(a_actor)); }));
+			return a_index >= 0 && a_index < static_cast<std::int32_t>(values.size()) ? values[a_index] : 0.0f;
 		}
 
 		std::vector<float> SetPool(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax)
@@ -540,17 +561,24 @@ namespace Papyrus
 				return RE::BSFixedString{ "no actor" };
 			}
 			Core::Pools p;
+			Core::Pools meter;
 			bool        busy = false;
 			bool        known = false;
 			With([&](Core::PoolStore& a_pools, Core::JobQueue& a_jobs) {
 				p = a_pools.Get(Id(a_actor));
+				meter = a_pools.Meter(Id(a_actor));
 				busy = a_jobs.IsBusy(Id(a_actor));
 				known = a_pools.Knows(Id(a_actor));
 			});
+			// no percent sign in here: ConsoleUtil prints the answer as a format string
+			std::string leaving;
+			if (meter.vag != p.vag || meter.anal != p.anal || meter.oral != p.oral || meter.shown != p.shown) {
+				leaving = std::format(", leaving now, meters read: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly {:.2f}", meter.vag, meter.anal, meter.oral, meter.shown);
+			}
 			return RE::BSFixedString{ std::format(
-				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, last check {:.2f}, job running: {}{}",
+				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, last check {:.2f}, job running: {}{}{}",
 				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, p.checked, busy ? "yes" : "no",
-				known ? "" : ", never had anything here") };
+				known ? "" : ", never had anything here", leaving) };
 		}
 	}
 
@@ -571,6 +599,8 @@ namespace Papyrus
 		FHU_NATIVE(FillSpill);
 		FHU_NATIVE(CommitFill);
 		FHU_NATIVE(Drain);
+		FHU_NATIVE(SetLeaving);
+		FHU_NATIVE(GetMeter);
 		FHU_NATIVE(SetPool);
 		FHU_NATIVE(ResolveOverflow);
 		FHU_NATIVE(Digest);

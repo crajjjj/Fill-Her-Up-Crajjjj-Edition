@@ -3,13 +3,13 @@
 ImageSpaceModifier Property sr_PluggedFlash Auto
 
 bool Function Filter()
-	return inflater.GetInflationPercentage(inflater.player) > 25.0 && inflater.IsFilledAndPlugged(inflater.player) && parent.Filter()
+	return inflater.HeldInflationPercentage(inflater.player) > 25.0 && inflater.IsFilledAndPlugged(inflater.player) && parent.Filter()
 EndFunction
 
 Function Execute()
 	If inflater.IsFilledAndPlugged(inflater.player)
 		int plugged = inflater.IsPlugged(inflater.player)
-		float perc = inflater.GetInflationPercentage(inflater.player)
+		float perc = inflater.HeldInflationPercentage(inflater.player)
 		
 		String msg = "$FHU_PLUGGED_"
 
