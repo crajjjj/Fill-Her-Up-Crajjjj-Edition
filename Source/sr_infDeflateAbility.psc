@@ -312,9 +312,18 @@ Function doPush(int type)
 	float originalCum = cum
 	float poured = cum ; how far the leak that is drawn has come
 	float elapsed = inflater.BELLY_SECONDS ; the first pass sends the belly at once
-	float delta = 0.05 * (1.0 / inflater.config.animMult)
+	; what one pass of the loop below lets out: it takes 0.3 s, and the setting
+	; deflation.push_ml_per_second says how fast (5 ml a second at 30 ml a step are the
+	; 0.05 this always was)
+	float rate = inflater.config.pushRate
+	If rate <= 0.0
+		rate = 0.1667 ; a save from before there was such a setting, not read yet
+	EndIf
+	float delta = rate * 0.3 / inflater.config.animMult
+	float perThirty = inflater.BellyMl() / 30.0 ; steps as they are when one is 30 ml
+	float nothing = 0.02 / perThirty ; 0.6 ml, whatever a step is
 	;Cumout(actor p, currentInf);While Script
-	While (keydown || p.HasMagicEffect(sr_ExpelCumMGEF)) && p.GetActorValuePercentage("Stamina") > 0.02 && cum > 0.02
+	While (keydown || p.HasMagicEffect(sr_ExpelCumMGEF)) && p.GetActorValuePercentage("Stamina") > 0.02 && cum > nothing
 		currentInf -= delta
 		cum -= delta
 
@@ -338,7 +347,7 @@ Function doPush(int type)
 		elapsed += 0.3
 	EndWhile
 
-	If cum <= 0.02
+	If cum <= nothing
 		cum = 0.0
 	EndIf
 	
@@ -388,7 +397,7 @@ Function doPush(int type)
 	inflater.EncumberActor(p) ; Has a 2s wait in it, do it after returning controls to keep it responsive
 	int cumcompare = 0
 	If diff > 0
-		cumcompare = diff as Int
+		cumcompare = (diff * perThirty) as Int ; one for every 30 ml
 	EndIf
 	
 	if sr_Cumvariationingredients.getvalue() == 1 && cumcompare > 0
@@ -405,33 +414,33 @@ Function doPush(int type)
 			elseif spermtype == 3;spider
 				p.additem(FHUSpiderEgg, cumcompare)
 			elseif spermtype == 4;chaurus
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(FHULarvae, 1)
 				endif
 				p.additem(FHUChaurusEggs, cumcompare)
 			elseif spermtype == 5;spriggan
 				p.additem(SprigganSap, cumcompare)
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(FHUSlug, 1)
 				endif
 			elseif spermtype == 6;Stone
 				p.additem(VoidSalts, cumcompare)
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(SoulGemBlack, 1)
 				endif
 			elseif spermtype == 7;Ashhopper
 				p.additem(DLC2AshHopperJelly, cumcompare)
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(FHUAshHopperEggs, 2)
 				endif
 			elseif spermtype == 8;Flame
 				p.additem(FireSalts, cumcompare)
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(SoulGemBlack, 1)
 				endif
 			elseif spermtype == 9;Frost
 				p.additem(FrostSalts, cumcompare)
-				if originalCum > 3.0
+				if originalCum * perThirty > 3.0
 					p.additem(SoulGemBlack, 1)
 				endif
 			else

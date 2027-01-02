@@ -18,7 +18,7 @@ namespace Core
 		Auto,     // not said: pick from the value's TOML type
 		Flag,     // int 0/1 as a checkbox
 		Int,
-		Percent,  // int 0..100 as a slider
+		Percent,  // int as a slider with a % sign: 0..100, or the row's min..max
 		Float,
 		Text,
 		Key       // int: a DirectInput scan code, set by pressing the key (-1 = none)

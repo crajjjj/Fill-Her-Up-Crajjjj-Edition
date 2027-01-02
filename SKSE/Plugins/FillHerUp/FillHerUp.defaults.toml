@@ -6,7 +6,7 @@
 # Fill Her Up) or by editing FillHerUp.toml in a text editor; a setting missing
 # from your file runs at the value below.
 #
-# Switches are 0 (off) or 1 (on).
+# Switches are 0 (off) or 1 (on). Amounts of cum are millilitres.
 
 [general]
 enabled = 1          # master switch; turning it off also empties every inflated actor
@@ -22,11 +22,12 @@ console_print = 1    # status messages also go to the console
 [inflation]
 cum_mult = 1.0           # every race amount is multiplied by this
 grow_belly = 1           # the belly grows with what is inside (SLIF NG shapes it)
-max_inflation = 6.0      # the most one hole holds (both holes together: 1.2 times this)
-max_oral = 2.0           # the most the stomach holds
+belly_ml = 30.0          # millilitres that grow the belly by one step; ten steps are the whole belly slider of a 3BA body
+capacity_ml = 180.0      # the most the belly holds: vaginal, anal and swallowed cum together. Over it she is bursting (vaginal and anal can go 1.2 times this)
+stomach_ml = 60.0        # the most the stomach holds
 min_time = 12            # game hours after a fill before the cum starts to leave
-unlisted_race = 0.75     # amount for a humanoid race with no line under [races]
-unlisted_creature = 0.75 # amount for a creature with no line under [creatures]
+unlisted_race_ml = 22.5  # for a humanoid race with no line under [races_ml]
+unlisted_creature_ml = 22.5 # for a creature with no line under [creatures_ml]
 various_cum = 0          # the cum effect follows the last partner of the scene
 cum_ingredients = 0      # expelling yields cum ingredients
 
@@ -40,13 +41,14 @@ absorb = 0               # with no_auto: vaginal and anal cum is absorbed hour b
 digest = 0               # swallowed cum moves on into the anal pool over time
 digestion_ratio = 50     # percent of digested cum that reaches the anal pool
 skipped_hours = 1        # hours spent waiting, sleeping or travelling count too (0 = all of them as one)
-removal_vaginal = 0.2    # amount leaving per pass
-removal_anal = 0.6
-removal_oral = 0.4
+vaginal_ml_per_hour = 6.0   # what leaves by itself in a game hour in which she leaks
+anal_ml_per_hour = 18.0
+oral_ml_per_hour = 12.0     # thrown up in such an hour, or digested
+push_ml_per_second = 5.0    # what leaves each second while the expel key is held
 silent_leak_seconds = 20 # how long cum stays visible after a leak without the animation
 ppa_leaks = 1            # Accurate Penetration draws the leaks, if it is installed with its cum system on
 pour_leaks = 1           # PourFX pours the leaks, if it is installed (together with Accurate Penetration)
-leak_strength = 1.0      # how much cum both let out
+leak_strength = 1.0      # how much cum both draw (looks only: what really leaves is set by the ml lines above)
 overflow_leaks = 1       # in a scene, what a full stomach or belly cannot hold leaks out of the other end
 leak_morphs = 1          # body morphs on a leaking female body (BodySlide; 3BA: Labiaspread, VaginaHole, AnalLoose_v2; UBE: Vagina_spread, AnusSpread)
 puddles = 1              # what PourFX pours leaves a puddle
@@ -77,81 +79,81 @@ leak_sounds = 1          # leaking sounds, with or without the moans (left out w
 voice_volume = 100       # percent, for the moans and Fill Her Up's own recordings
 leak_volume = 100        # percent, for the leaking sounds
 
-# How much one orgasm of a partner of this race adds, before cum_mult. The name
-# is the race's editor ID. Any race not listed here uses inflation.unlisted_race;
+# Millilitres one orgasm of a partner of this race adds, before cum_mult. The name
+# is the race's editor ID. Any race not listed here uses inflation.unlisted_race_ml;
 # the in-game Races page lists every race of your load order.
-[races]
-ArgonianRace = 0.3
-ArgonianRaceVampire = 0.3
-BretonRace = 0.2
-BretonRaceVampire = 0.2
-DarkElfRace = 0.2
-DarkElfRaceVampire = 0.2
-DremoraRace = 0.8
-HighElfRace = 0.2
-HighElfRaceVampire = 0.2
-ImperialRace = 0.2
-ImperialRaceVampire = 0.2
-KhajiitRace = 0.3
-KhajiitRaceVampire = 0.3
-NordRace = 0.3
-NordRaceVampire = 0.3
-OrcRace = 0.4
-OrcRaceVampire = 0.4
-RedguardRace = 0.2
-RedguardRaceVampire = 0.2
-WoodElfRace = 0.2
-WoodElfRaceVampire = 0.2
+[races_ml]
+ArgonianRace = 9.0
+ArgonianRaceVampire = 9.0
+BretonRace = 6.0
+BretonRaceVampire = 6.0
+DarkElfRace = 6.0
+DarkElfRaceVampire = 6.0
+DremoraRace = 24.0
+HighElfRace = 6.0
+HighElfRaceVampire = 6.0
+ImperialRace = 6.0
+ImperialRaceVampire = 6.0
+KhajiitRace = 9.0
+KhajiitRaceVampire = 9.0
+NordRace = 9.0
+NordRaceVampire = 9.0
+OrcRace = 12.0
+OrcRaceVampire = 12.0
+RedguardRace = 6.0
+RedguardRaceVampire = 6.0
+WoodElfRace = 6.0
+WoodElfRaceVampire = 6.0
 
 # The same for creatures, by SexLab race key. A creature key not listed here
-# uses inflation.unlisted_creature and is added to your file the first time it
+# uses inflation.unlisted_creature_ml and is added to your file the first time it
 # takes part in a scene.
-[creatures]
-Ashhoppers = 0.5
-Bears = 1.2
-Boars = 1.0
-Wolves = 0.3
-Chaurus = 1.2
-ChaurusHunters = 2.0
-ChaurusReapers = 1.8
-Chickens = 0.1
-Cows = 0.4
-Deers = 0.4
-Dogs = 0.3
-DragonPriests = 0.5
-Dragons = 4.0
-Draugrs = 0.5
-DwarvenBallistas = 1.0
-DwarvenCenturions = 3.0
-DwarvenSpheres = 1.2
-DwarvenSpiders = 1.0
-Falmers = 0.4
-FlameAtronach = 0.2
-Foxes = 0.2
-FrostAtronach = 1.4
-Gargoyles = 0.9
-Giants = 1.5
-Goats = 0.4
-Hagravens = 0.3
-Horkers = 0.3
-Horses = 1.1
-IceWraiths = 0.3
-Lurkers = 2.4
-Mammoths = 1.8
-Mudcrabs = 0.2
-Netches = 2.2
-Rabbits = 0.1
-Rieklings = 0.4
-SabreCats = 0.7
-Seekers = 1.8
-Skeevers = 0.2
-Slaughterfishes = 0.2
-StormAtronach = 1.4
-Spiders = 0.8
-LargeSpiders = 1.4
-GiantSpiders = 2.0
-Spriggans = 0.5
-Trolls = 1.4
-VampireLords = 1.0
-Werewolves = 1.0
-WispMothers = 0.4
+[creatures_ml]
+Ashhoppers = 15.0
+Bears = 36.0
+Boars = 30.0
+Wolves = 9.0
+Chaurus = 36.0
+ChaurusHunters = 60.0
+ChaurusReapers = 54.0
+Chickens = 3.0
+Cows = 12.0
+Deers = 12.0
+Dogs = 9.0
+DragonPriests = 15.0
+Dragons = 120.0
+Draugrs = 15.0
+DwarvenBallistas = 30.0
+DwarvenCenturions = 90.0
+DwarvenSpheres = 36.0
+DwarvenSpiders = 30.0
+Falmers = 12.0
+FlameAtronach = 6.0
+Foxes = 6.0
+FrostAtronach = 42.0
+Gargoyles = 27.0
+Giants = 45.0
+Goats = 12.0
+Hagravens = 9.0
+Horkers = 9.0
+Horses = 33.0
+IceWraiths = 9.0
+Lurkers = 72.0
+Mammoths = 54.0
+Mudcrabs = 6.0
+Netches = 66.0
+Rabbits = 3.0
+Rieklings = 12.0
+SabreCats = 21.0
+Seekers = 54.0
+Skeevers = 6.0
+Slaughterfishes = 6.0
+StormAtronach = 42.0
+Spiders = 24.0
+LargeSpiders = 42.0
+GiantSpiders = 60.0
+Spriggans = 15.0
+Trolls = 42.0
+VampireLords = 30.0
+Werewolves = 30.0
+WispMothers = 12.0

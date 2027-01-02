@@ -7,6 +7,11 @@
 // callbacks) is still done by the scripts, which also copy every pool change to
 // the StorageUtil keys other mods read.
 //
+// The store holds millilitres; the scripts, and the other mods that call them, count
+// in steps of belly (core/Engine.h). So every amount a native takes or answers is in
+// steps, and the store is read and written through PoolsOf and ChangeSteps, which
+// turn one into the other with EngineState::Unit().
+//
 // A native that is not bound (the DLL is missing) answers 0, false, None or an
 // empty array in Papyrus, so every "nothing" below is one of those: a script
 // loop over NextWake or NextDropped ends at once without the DLL.
@@ -36,9 +41,30 @@ namespace Papyrus
 			return { a_pools.vag, a_pools.anal, a_pools.oral, a_pools.shown, a_pools.lastVag, a_pools.lastAnal, a_pools.lastOral, a_pools.overflow };
 		}
 
+		// millilitres for one step
+		float Unit()
+		{
+			return EngineState::Unit();
+		}
+
+		// what she holds, in steps
 		Core::Pools PoolsOf(const RE::Actor* a_actor)
 		{
-			return With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Get(Id(a_actor)); });
+			return Core::Divided(With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Get(Id(a_actor)); }), Unit());
+		}
+
+		// PoolStore::Change on her pools in steps. What a_change leaves alone keeps its
+		// millilitres to the last digit.
+		template <class F>
+		void ChangeSteps(Core::PoolStore& a_pools, Core::ActorId a_actor, F&& a_change)
+		{
+			const float unit = Unit();
+			a_pools.Change(a_actor, [&](Core::Pools& a_ml) {
+				const Core::Pools before = Core::Divided(a_ml, unit);
+				Core::Pools       steps = before;
+				a_change(steps);
+				a_ml = Core::ScaledBack(a_ml, before, steps, unit);
+			});
 		}
 
 		// ---- pools ------------------------------------------------------------------
@@ -77,9 +103,10 @@ namespace Papyrus
 			pools.lastAnal = std::max(Clean(a_lastAnal), 0.0f);
 			pools.lastOral = std::max(Clean(a_lastOral), 0.0f);
 			pools.overflow = std::max(Clean(a_overflow), 0.0f);
+			pools = Core::Scaled(pools, Unit());  // StorageUtil holds steps
 			const bool taken = With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Import(Id(a_actor), pools); });
 			if (taken) {
-				logger::info("{:08X}: pools taken over from StorageUtil: vaginal {:.2f}, anal {:.2f}, oral {:.2f}", Id(a_actor), pools.vag, pools.anal, pools.oral);
+				logger::info("{:08X}: pools taken over from StorageUtil: vaginal {:.1f} ml, anal {:.1f} ml, oral {:.1f} ml", Id(a_actor), pools.vag, pools.anal, pools.oral);
 			}
 			return taken;
 		}
@@ -87,6 +114,7 @@ namespace Papyrus
 		void ForgetActor(Tag*, RE::Actor* a_actor)
 		{
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.Reset(Id(a_actor)); });
+			EngineState::UnitIdleCheck();
 		}
 
 		// The scripts can only reset an actor who is in memory. One who is not still
@@ -103,6 +131,7 @@ namespace Papyrus
 					}
 				}
 			});
+			EngineState::UnitIdleCheck();
 		}
 
 		// Without this the store would only ever grow: actors whose reference is gone
@@ -170,7 +199,7 @@ namespace Papyrus
 				return out;
 			}
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
 					const auto r = Core::Fill(p, a_mask, Clean(a_amount), a_belted, Clean(a_now), Clean(a_poolMax), Clean(a_oralMax));
 					out = { r.changed ? 1.0f : 0.0f, r.before.vag, r.before.anal, r.before.oral, p.vag, p.anal, p.oral, r.before.shown, r.target, r.bursting ? 1.0f : 0.0f };
 				});
@@ -185,7 +214,7 @@ namespace Papyrus
 				return out;
 			}
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
 					const auto r = Core::Fill(p, a_mask, Clean(a_amount), a_belted, Clean(a_now), Clean(a_poolMax), Clean(a_oralMax), a_exits);
 					out = { r.changed ? 1.0f : 0.0f, r.before.vag, r.before.anal, r.before.oral, p.vag, p.anal, p.oral, r.before.shown, r.target, r.bursting ? 1.0f : 0.0f,
 						r.outAnus, r.outMouth };
@@ -201,7 +230,7 @@ namespace Papyrus
 				return out;
 			}
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
 					const bool redraw = Core::CommitFill(p, Clean(a_drawn), Clean(a_poolMax));
 					out = { redraw ? 1.0f : 0.0f, p.vag, p.anal, p.oral, p.shown };
 				});
@@ -216,14 +245,15 @@ namespace Papyrus
 				return out;
 			}
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
-					const bool emptied = Core::Drain(p, a_hole, std::max(Clean(a_amount), 0.0f));
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
+					const bool emptied = Core::Drain(p, a_hole, std::max(Clean(a_amount), 0.0f), Core::EmptyBelow(Unit()));
 					out = { emptied ? 1.0f : 0.0f, p.vag, p.anal, p.oral };
 				});
 				// what the meters saw leaving has left: in the same step, so that no reading
 				// in between takes it off twice
 				a_pools.SetLeaving(Id(a_actor), 0, 0.0f);
 			});
+			EngineState::UnitIdleCheck();
 			return out;
 		}
 
@@ -235,13 +265,14 @@ namespace Papyrus
 
 		void SetLeaving(Tag*, RE::Actor* a_actor, std::int32_t a_hole, float a_amount)
 		{
-			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.SetLeaving(Id(a_actor), a_hole, Clean(a_amount)); });
+			With([&](Core::PoolStore& a_pools, Core::JobQueue&) { a_pools.SetLeaving(Id(a_actor), a_hole, Clean(a_amount) * Unit()); });
+			EngineState::UnitIdleCheck();
 		}
 
 		// GetPool for indexes 0 to 3, as a meter shows them
 		float GetMeter(Tag*, RE::Actor* a_actor, std::int32_t a_index)
 		{
-			const auto values = Values(With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Meter(Id(a_actor)); }));
+			const auto values = Values(Core::Divided(With([&](Core::PoolStore& a_pools, Core::JobQueue&) { return a_pools.Meter(Id(a_actor)); }), Unit()));
 			return a_index >= 0 && a_index < static_cast<std::int32_t>(values.size()) ? values[a_index] : 0.0f;
 		}
 
@@ -255,8 +286,9 @@ namespace Papyrus
 				if (a_jobs.IsBusy(Id(a_actor))) {
 					return;
 				}
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
-					const bool bursting = Core::SetPool(p, a_hole, std::max(Clean(a_amount), 0.0f), Clean(a_now), Clean(a_poolMax), Clean(a_oralMax));
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
+					const bool bursting = Core::SetPool(p, a_hole, std::max(Clean(a_amount), 0.0f), Clean(a_now), Clean(a_poolMax), Clean(a_oralMax),
+						Core::EmptyBelow(Unit()));
 					out = { 1.0f, p.vag, p.anal, p.oral, bursting ? 1.0f : 0.0f };
 				});
 			});
@@ -273,7 +305,7 @@ namespace Papyrus
 				if (!a_pools.Has(Id(a_actor))) {
 					return;
 				}
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
 					const auto r = Core::ResolveOverflow(p, Clean(a_now), Clean(a_poolMax));
 					out = { r.pending, r.moved, p.anal, p.vag };
 				});
@@ -291,9 +323,9 @@ namespace Papyrus
 				if (!a_pools.Has(Id(a_actor))) {
 					return;
 				}
-				a_pools.Change(Id(a_actor), [&](Core::Pools& p) {
+				ChangeSteps(a_pools, Id(a_actor), [&](Core::Pools& p) {
 					const auto r = Core::DigestSteps(p, std::max(Clean(a_rate), 0.0f), std::clamp(Clean(a_ratio), 0.0f, 1.0f), Clean(a_now), Clean(a_poolMax),
-						std::min(a_steps, Core::kMaxSkippedHours));
+						std::min(a_steps, Core::kMaxSkippedHours), Core::EmptyBelow(Unit()));
 					out = { r.done ? 1.0f : 0.0f, r.toAnal, r.removed, p.anal, p.oral };
 				});
 			});
@@ -323,13 +355,14 @@ namespace Papyrus
 			rules.leaveVag = std::max(Clean(a_leaveVag), 0.0f);
 			rules.leaveAnal = std::max(Clean(a_leaveAnal), 0.0f);
 			rules.leaveOral = std::max(Clean(a_leaveOral), 0.0f);
+			rules.emptyBelow = Core::EmptyBelow(Unit());
 			rules.digestRatio = std::clamp(Clean(a_digestRatio), 0.0f, 1.0f);
 			const float now = Clean(a_now);
 			With([&](Core::PoolStore& a_pools, Core::JobQueue&) {
 				if (!a_pools.Has(Id(a_actor))) {
 					return;
 				}
-				const auto plan = Core::PlanHours(a_pools.Get(Id(a_actor)), a_plugged, now, rules, EngineState::Roll);
+				const auto plan = Core::PlanHours(Core::Divided(a_pools.Get(Id(a_actor)), Unit()), a_plugged, now, rules, EngineState::Roll);
 				a_pools.MarkChecked(Id(a_actor), now);
 				out = { static_cast<float>(plan.bits), static_cast<float>(plan.hours), plan.vag, plan.anal, plan.oral, static_cast<float>(plan.digestSteps), plan.digestAt };
 			});
@@ -401,18 +434,24 @@ namespace Papyrus
 			spec.actor = Id(a_actor);
 			spec.kind = static_cast<Core::JobKind>(a_kind);
 			spec.mask = a_mask;
-			spec.amount = Clean(a_amount);
+			// a job waits in millilitres: what it brings or takes is the same cum whatever
+			// a step is by the time it runs
+			const float unit = Unit();
+			spec.amount = Clean(a_amount) * unit;
 			spec.time = Clean(a_time);
 			spec.animate = a_animate;
 			spec.canWait = a_canWait;
 			spec.hole = a_hole;
 			spec.target = Clean(a_target);
+			if (spec.target > 0.0f) {
+				spec.target *= unit;
+			}
 			spec.callback = a_callback.c_str() ? a_callback.c_str() : "";
 			const auto id = With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.Enqueue(spec, a_started, NowMs()); });
 			if (id == 0) {
 				logger::warn("a {} for {:08X} was refused: the queue is full", Name(spec.kind), spec.actor);
 			} else {
-				logger::debug("job {}: {} for {:08X}, mask {}, amount {:.2f}", id, Name(spec.kind), spec.actor, spec.mask, spec.amount);
+				logger::debug("job {}: {} for {:08X}, mask {}, {:.1f} ml", id, Name(spec.kind), spec.actor, spec.mask, spec.amount);
 			}
 			return static_cast<std::int32_t>(id);
 		}
@@ -435,6 +474,8 @@ namespace Papyrus
 
 		std::int32_t NextDropped(Tag*)
 		{
+			// the scripts come here after everything that can free an actor or an executor
+			EngineState::UnitIdleCheck();
 			const auto id = With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.NextDropped(NowMs()); });
 			if (id != 0) {
 				logger::debug("job {} was dropped, its callback goes out", id);
@@ -455,11 +496,14 @@ namespace Papyrus
 		void FinishJob(Tag*, std::int32_t a_slot, std::int32_t a_job)
 		{
 			With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { a_jobs.FinishJob(a_slot, static_cast<std::uint32_t>(a_job), NowMs()); });
+			EngineState::UnitIdleCheck();
 		}
 
 		std::int32_t CancelJobs(Tag*, RE::Actor* a_actor)
 		{
-			return With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.Cancel(Id(a_actor), NowMs()); });
+			const int hit = With([&](Core::PoolStore&, Core::JobQueue& a_jobs) { return a_jobs.Cancel(Id(a_actor), NowMs()); });
+			EngineState::UnitIdleCheck();
+			return hit;
 		}
 
 		void ReconcileSlot(Tag*, std::int32_t a_slot, std::int32_t a_job)
@@ -471,6 +515,7 @@ namespace Papyrus
 					logger::warn("the job on executor {} had lost its script and was removed", a_slot);
 				}
 			});
+			EngineState::UnitIdleCheck();
 		}
 
 		void DisableSlot(Tag*, std::int32_t a_slot)
@@ -505,10 +550,23 @@ namespace Papyrus
 		{
 			std::vector<float> out(8, 0.0f);
 			if (const auto job = JobById(a_job)) {
-				out = { static_cast<float>(job->kind), static_cast<float>(job->mask), job->amount, job->time,
-					static_cast<float>(job->animate), job->canWait ? 1.0f : 0.0f, static_cast<float>(job->hole), job->target };
+				const float unit = Unit();
+				out = { static_cast<float>(job->kind), static_cast<float>(job->mask), job->amount / unit, job->time,
+					static_cast<float>(job->animate), job->canWait ? 1.0f : 0.0f, static_cast<float>(job->hole), job->target > 0.0f ? job->target / unit : job->target };
 			}
 			return out;
+		}
+
+		// ---- millilitres and steps ------------------------------------------------------
+
+		float GetUnit(Tag*)
+		{
+			return Unit();
+		}
+
+		float AdoptUnit(Tag*)
+		{
+			return EngineState::AdoptUnit();
 		}
 
 		bool IsJobCancelled(Tag*, std::int32_t a_job)
@@ -573,11 +631,11 @@ namespace Papyrus
 			// no percent sign in here: ConsoleUtil prints the answer as a format string
 			std::string leaving;
 			if (meter.vag != p.vag || meter.anal != p.anal || meter.oral != p.oral || meter.shown != p.shown) {
-				leaving = std::format(", leaving now, meters read: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly {:.2f}", meter.vag, meter.anal, meter.oral, meter.shown);
+				leaving = std::format(", leaving now, meters read: vaginal {:.1f}, anal {:.1f}, oral {:.1f}, belly {:.1f}", meter.vag, meter.anal, meter.oral, meter.shown);
 			}
 			return RE::BSFixedString{ std::format(
-				"{:08X}: vaginal {:.2f}, anal {:.2f}, oral {:.2f}, belly drawn {:.2f}, overflow {:.2f}, last fills (game days) {:.2f} / {:.2f} / {:.2f}, last check {:.2f}, job running: {}{}{}",
-				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, p.lastVag, p.lastAnal, p.lastOral, p.checked, busy ? "yes" : "no",
+				"{:08X}, in ml: vaginal {:.1f}, anal {:.1f}, oral {:.1f}, belly drawn {:.1f}, overflow {:.1f} (one step of belly is {} ml), last fills (game days) {:.2f} / {:.2f} / {:.2f}, last check {:.2f}, job running: {}{}{}",
+				a_actor->GetFormID(), p.vag, p.anal, p.oral, p.shown, p.overflow, Unit(), p.lastVag, p.lastAnal, p.lastOral, p.checked, busy ? "yes" : "no",
 				known ? "" : ", never had anything here", leaving) };
 		}
 	}
@@ -625,6 +683,8 @@ namespace Papyrus
 		FHU_NATIVE(IsJobCancelled);
 		FHU_NATIVE(IsActorBusy);
 		FHU_NATIVE(GetJobCount);
+		FHU_NATIVE(GetUnit);
+		FHU_NATIVE(AdoptUnit);
 		FHU_NATIVE(DescribeJobs);
 		FHU_NATIVE(DescribePools);
 #undef FHU_NATIVE

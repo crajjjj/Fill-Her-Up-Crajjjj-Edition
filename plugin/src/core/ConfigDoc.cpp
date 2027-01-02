@@ -108,6 +108,24 @@ namespace Core
 			return out;
 		}
 
+		// every line of a note as a comment line, and an empty line after them
+		std::string Commented(std::string_view a_note)
+		{
+			std::string out;
+			while (!a_note.empty()) {
+				const auto end = a_note.find('\n');
+				auto       line = a_note.substr(0, end);
+				a_note.remove_prefix(end == std::string_view::npos ? a_note.size() : end + 1);
+				if (!line.empty() && line.back() == '\r') {
+					line.remove_suffix(1);
+				}
+				out += line.empty() ? "#" : "# ";
+				out += line;
+				out += '\n';
+			}
+			return out.empty() ? out : out + "\n";
+		}
+
 		// Byte offset of a toml++ source position. toml++ counts columns in code
 		// points and does not count a byte order mark.
 		std::optional<std::size_t> OffsetOf(std::string_view a_text, std::uint32_t a_line, std::uint32_t a_column)
@@ -378,7 +396,7 @@ namespace Core
 		return true;
 	}
 
-	bool ConfigDoc::Rewrite(const std::filesystem::path& a_file, const std::vector<Edit>& a_edits, std::vector<Outcome>& a_outcomes)
+	bool ConfigDoc::Rewrite(const std::filesystem::path& a_file, const std::vector<Edit>& a_edits, std::vector<Outcome>& a_outcomes, std::string_view a_note)
 	{
 		a_outcomes.assign(a_edits.size(), Outcome::Refused);
 		_file = a_file;
@@ -428,6 +446,10 @@ namespace Core
 		}
 		if (written.empty()) {
 			return true;  // nothing to write; this document is the file as it stands
+		}
+		if (!a_note.empty()) {
+			// above everything else, and below a byte order mark
+			text.insert(text.starts_with("\xEF\xBB\xBF") ? 3 : 0, Commented(a_note));
 		}
 		if (crlf) {
 			text = LfToCrlf(text);

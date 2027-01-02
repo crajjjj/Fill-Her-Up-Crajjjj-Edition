@@ -6,7 +6,7 @@
 
 namespace Papyrus
 {
-	constexpr std::int32_t kVersion = 30100;  // 3.1.0 as major*10000 + minor*100 + patch; FHUNative.GetVersion() must match
+	constexpr std::int32_t kVersion = 30200;  // 3.2.0 as major*10000 + minor*100 + patch; FHUNative.GetVersion() must match
 
 	bool Register(RE::BSScript::IVirtualMachine* a_vm);
 	void RegisterEngine(RE::BSScript::IVirtualMachine* a_vm);  // called by Register

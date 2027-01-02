@@ -1,6 +1,22 @@
 Scriptname FHUTest Hidden
 {Console test harness for the 3.0.0 settings store and engine. The commands are in
- SKSE\CustomConsole\FillHerUp.yaml (ConsoleUtil Extended), alias "fhu".}
+ SKSE\CustomConsole\FillHerUp.yaml (ConsoleUtil Extended), alias "fhu".
+ Every amount typed or printed is millilitres.}
+
+; millilitres in one step of belly, the amount the scripts count in
+float Function Unit() Global
+	float ml = FHUNative.GetUnit()
+	If ml <= 0.0
+		return 30.0
+	EndIf
+	return ml
+EndFunction
+
+; millilitres to a tenth, as text
+String Function Ml(float afMl) Global
+	int tenths = (afMl * 10.0 + 0.5) as int
+	return (tenths / 10) + "." + (tenths % 10) + " ml"
+EndFunction
 
 String Function Status() Global
 	If SKSE.GetPluginVersion("FillHerUp") == -1
@@ -10,6 +26,7 @@ String Function Status() Global
 	out += ", settings read: " + FHUNative.IsReady()
 	out += ", SKSE menu: " + FHUNative.HasMenu()
 	out += ", file untouched: " + FHUNative.IsPristine()
+	out += ", one step of belly: " + Ml(Unit())
 	out += ", SexLab: " + (Game.GetModByName("SexLab.esm") != 255)
 	out += ", OStim: " + (sr_IntOStim.SceneFaction() != None)
 	out += ", Accurate Penetration: " + LeakText(FHUNative.LeakCheck(Game.GetPlayer(), 3))
@@ -67,12 +84,12 @@ String Function RaceOf() Global
 		a = Game.GetPlayer()
 	EndIf
 	Race r = a.GetLeveledActorBase().GetRace()
-	return MiscUtil.GetRaceEditorID(r) + ": " + FHUNative.GetRaceAmount(r) + " per orgasm, before the multiplier"
+	return MiscUtil.GetRaceEditorID(r) + ": " + Ml(FHUNative.GetRaceAmount(r) * Unit()) + " per orgasm, before the multiplier"
 EndFunction
 
 ; The amount of a SexLab creature type, e.g. Wolves, Horses, Trolls
 String Function Creature(String asRaceKey) Global
-	return asRaceKey + ": " + FHUNative.GetCreatureAmount(asRaceKey) + " per orgasm, before the multiplier"
+	return asRaceKey + ": " + Ml(FHUNative.GetCreatureAmount(asRaceKey) * Unit()) + " per orgasm, before the multiplier"
 EndFunction
 
 ; ---- the engine ------------------------------------------------------------------
@@ -122,12 +139,12 @@ String Function Fill(float afAmount, int aiHoles) Global
 		return "the Fill Her Up quest is not running"
 	EndIf
 	Actor a = Target()
-	int id = q.QueueActor(a, true, aiHoles, afAmount, 3.0)
+	int id = q.QueueActor(a, true, aiHoles, afAmount / Unit(), 3.0)
 	If id < 0
 		return "nothing queued (is FillHerUp.dll loaded?)"
 	EndIf
 	q.InflateQueued()
-	return "fill " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+	return "fill of " + Ml(afAmount) + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
 EndFunction
 
 ; What the Debug page of the SKSE menu does: the hole of the actor selected in the console holds
@@ -141,7 +158,7 @@ String Function SetPool(Float afAmount, int aiHole) Global
 	If hole == 0
 		return "hole: 1 vaginal, 2 anal or 4 oral"
 	EndIf
-	If !q.SetHole(Target(), hole, afAmount)
+	If !q.SetHole(Target(), hole, afAmount / Unit())
 		return "not changed: a fill or an expulsion is running, or Fill Her Up is switched off"
 	EndIf
 	return Pools()
@@ -154,12 +171,12 @@ String Function Expel(float afAmount, int aiHoles) Global
 		return "the Fill Her Up quest is not running"
 	EndIf
 	Actor a = Target()
-	int id = q.QueueActor(a, false, aiHoles, afAmount, 3.0)
+	int id = q.QueueActor(a, false, aiHoles, afAmount / Unit(), 3.0)
 	If id < 0
 		return "nothing queued (is FillHerUp.dll loaded?)"
 	EndIf
 	q.InflateQueued()
-	return "expel " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+	return "expulsion of " + Ml(afAmount) + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
 EndFunction
 
 ; The same for a mod that uses her cum up (SR_AbsorbEvent): it is gone without an expulsion
@@ -169,12 +186,12 @@ String Function Absorb(float afAmount, int aiHoles) Global
 		return "the Fill Her Up quest is not running"
 	EndIf
 	Actor a = Target()
-	int id = q.QueueAbsorbActor(a, false, aiHoles, afAmount, 1.0)
+	int id = q.QueueAbsorbActor(a, false, aiHoles, afAmount / Unit(), 1.0)
 	If id < 0
 		return "nothing queued (is FillHerUp.dll loaded?)"
 	EndIf
 	q.AbsorptionQueued()
-	return "absorb " + afAmount + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
+	return "absorption of " + Ml(afAmount) + " queued for " + a.GetLeveledActorBase().GetName() + " as job " + id
 EndFunction
 
 String Function LeakText(int aiCheck) Global
@@ -354,12 +371,13 @@ String Function Spill(float afAmount, int aiHole) Global
 	If a.IsInFaction(q.inflaterAnimatingFaction)
 		return who + "busy, try again in a moment"
 	EndIf
+	float steps = afAmount / Unit()
 	q.StartSpill(a, hole)
-	q.PourLeak(a, hole, afAmount)
-	q.PourOut(a, hole, afAmount / 3.0)
+	q.PourLeak(a, hole, steps)
+	q.PourOut(a, hole, steps / 3.0)
 	Utility.Wait(3.0)
 	q.StopSpill(a)
-	return who + "let out " + afAmount + " from hole " + aiHole
+	return who + "let out " + Ml(afAmount) + " from hole " + aiHole
 EndFunction
 
 ; A leaking sound on the actor selected in the console. hole: 1 vaginal, 2 anal, 4 oral.

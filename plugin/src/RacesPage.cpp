@@ -55,8 +55,8 @@ namespace RacesPage
 			a_slot.generation = Settings::Generation();
 		}
 
-		// One race: a slider from nothing to a_max. a_unlisted is what the race
-		// gets while it has no line of its own.
+		// One race: a slider from nothing to a_max, in millilitres. a_unlisted is what
+		// the race gets while it has no line of its own.
 		void Row(int a_id, const std::string& a_key, const std::string& a_label, double a_unlisted, float a_max)
 		{
 			auto&      slot = g_slots[a_key];
@@ -72,8 +72,8 @@ namespace RacesPage
 			Ui::PushID(a_id);
 			Ui::SetNextItemWidth(Ui::GetFontSize() * 11.0f);
 			const float top = std::max(a_max, slot.value);
-			if (Ui::SliderFloat(a_label.c_str(), &slot.value, 0.0f, top, "%.2f", Ui::ImGuiSliderFlags_AlwaysClamp)) {
-				slot.value = std::clamp(slot.value, 0.0f, top);
+			if (Ui::SliderFloat(a_label.c_str(), &slot.value, 0.0f, top, "%.1f ml", Ui::ImGuiSliderFlags_AlwaysClamp)) {
+				slot.value = std::round(std::clamp(slot.value, 0.0f, top) * 10.0f) / 10.0f;  // as it is shown
 				slot.refused = false;
 			}
 			slot.active = Ui::IsItemActive();
@@ -96,18 +96,18 @@ namespace RacesPage
 
 	void Draw()
 	{
-		const double unlistedRace = Settings::GetFloat("inflation.unlisted_race", 0.75);
-		const double unlistedCreature = Settings::GetFloat("inflation.unlisted_creature", 0.75);
+		const double unlistedRace = Settings::GetFloat("inflation.unlisted_race_ml", 22.5);
+		const double unlistedCreature = Settings::GetFloat("inflation.unlisted_creature_ml", 22.5);
 		const double mult = Settings::GetFloat("inflation.cum_mult", 1.0);
-		// a race can give as much as a hole holds, whatever that is set to
-		const float top = static_cast<float>(std::max(1.0, Settings::GetFloat("inflation.max_inflation", 6.0)));
+		// a race can give as much as the belly holds, whatever that is set to
+		const float top = static_cast<float>(std::max(30.0, Settings::GetFloat("inflation.capacity_ml", 180.0)));
 
 		Ui::PushTextWrapPos(0.0f);
-		Ui::TextUnformatted(std::format("How much one orgasm of a partner adds, by the partner's race. It is multiplied by the cum amount multiplier (now {:.2f}). "
-										"The sliders go up to what one hole holds (now {:.1f}); raise that on the Cum and capacity page for more.",
+		Ui::TextUnformatted(std::format("How many millilitres one orgasm of a partner adds, by the partner's race. It is multiplied by the cum amount multiplier (now {:.2f}). "
+										"The sliders go up to what the belly holds (now {:.0f} ml); raise that on the Cum and capacity page for more.",
 			mult, top)
 				.c_str());
-		Colored(kHint, std::format("Every race of your load order is listed, nothing has to be registered. A race marked (not set) uses {:.2f}, a creature {:.2f}, until you move its slider.",
+		Colored(kHint, std::format("Every race of your load order is listed, nothing has to be registered. A race marked (not set) uses {:.1f} ml, a creature {:.1f} ml, until you move its slider.",
 						   unlistedRace, unlistedCreature));
 		if (!Settings::Ok()) {
 			Colored(kWarn, "FillHerUp.toml cannot be used: " + Settings::Error() + ". Nothing set here is saved until it is fixed.");
@@ -130,12 +130,12 @@ namespace RacesPage
 				if (!Shown(filter, race.name, race.editorID)) {
 					continue;
 				}
-				Row(id, "races." + race.key, race.name == race.editorID ? race.name : race.name + "  (" + race.editorID + ")", unlistedRace, top);
+				Row(id, "races_ml." + race.key, race.name == race.editorID ? race.name : race.name + "  (" + race.editorID + ")", unlistedRace, top);
 			}
 			Ui::Spacing();
 		}
 
-		const auto creatures = Settings::Section("creatures");
+		const auto creatures = Settings::Section("creatures_ml");
 		id = 100000;
 		if (Ui::CollapsingHeader(std::format("Creatures ({})###creatures", creatures.size()).c_str(), Ui::ImGuiTreeNodeFlags_DefaultOpen)) {
 			Ui::PushTextWrapPos(0.0f);
@@ -146,7 +146,7 @@ namespace RacesPage
 				if (!Shown(filter, name)) {
 					continue;
 				}
-				Row(id, "creatures." + name, name, unlistedCreature, top);
+				Row(id, "creatures_ml." + name, name, unlistedCreature, top);
 			}
 		}
 	}

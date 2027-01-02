@@ -115,22 +115,22 @@ namespace Races
 
 	double HumanoidAmount(const RE::TESRace* a_race)
 	{
-		const double unlisted = Settings::GetFloat("inflation.unlisted_race", 0.75);
+		const double unlisted = Settings::GetFloat("inflation.unlisted_race_ml", 22.5);
 		const auto   key = HumanoidKey(a_race);
-		return key.empty() ? unlisted : Settings::GetFloat("races." + key, unlisted);
+		return key.empty() ? unlisted : Settings::GetFloat("races_ml." + key, unlisted);
 	}
 
 	double CreatureAmount(std::string_view a_raceKey)
 	{
-		const double unlisted = Settings::GetFloat("inflation.unlisted_creature", 0.75);
+		const double unlisted = Settings::GetFloat("inflation.unlisted_creature_ml", 22.5);
 		const auto   key = CreatureKey(a_raceKey);
 		if (key.empty()) {
 			return unlisted;
 		}
-		const std::string full = "creatures." + key;
+		const std::string full = "creatures_ml." + key;
 		if (!Settings::Get(full)) {
 			Settings::AddIfMissing(full, unlisted);
-			logger::info("Creature \"{}\" seen for the first time: added to FillHerUp.toml at {}", key, unlisted);
+			logger::info("Creature \"{}\" seen for the first time: added to FillHerUp.toml at {} ml", key, unlisted);
 			return unlisted;
 		}
 		return Settings::GetFloat(full, unlisted);

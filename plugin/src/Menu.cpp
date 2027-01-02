@@ -105,7 +105,20 @@ namespace Menu
 				Ui::TextUnformatted(a_row.tip.c_str());
 			}
 			if (a_row.shipped) {
-				const std::string line = "Default: " + (a_row.control == Core::Control::Key ? KeyCapture::KeyName(ToInt(*a_row.shipped)) : Core::Display(*a_row.shipped));
+				// as the row shows it: a key by name, a switch as on / off, a number with its unit
+				std::string line = "Default: ";
+				if (a_row.control == Core::Control::Key) {
+					line += KeyCapture::KeyName(ToInt(*a_row.shipped));
+				} else if (a_row.control == Core::Control::Flag) {
+					line += ToInt(*a_row.shipped) != 0 ? "on" : "off";
+				} else {
+					line += Core::Display(*a_row.shipped);
+					if (a_row.control == Core::Control::Percent) {
+						line += "%";
+					} else if (!a_row.unit.empty()) {
+						line += " " + a_row.unit;
+					}
+				}
 				Ui::TextUnformatted(line.c_str());
 			}
 			if (a_row.failed) {
@@ -228,9 +241,13 @@ namespace Menu
 			} else if (kind == Core::Kind::Int) {
 				int value = ToInt(shown);
 				bool changed = false;
+				// a row with a step is a field with - and + buttons, whatever limits it has:
+				// a slider over a wide range cannot be set to an exact number
 				if (row.control == Core::Control::Percent) {
-					changed = Ui::SliderInt(label.c_str(), &value, 0, 100, "%d%%", Ui::ImGuiSliderFlags_AlwaysClamp);
-				} else if (row.min && row.max) {
+					const int low = row.min ? static_cast<int>(*row.min) : 0;
+					const int high = row.max ? static_cast<int>(*row.max) : 100;
+					changed = Ui::SliderInt(label.c_str(), &value, low, high, "%d%%", Ui::ImGuiSliderFlags_AlwaysClamp);
+				} else if (row.min && row.max && !row.step) {
 					changed = Ui::SliderInt(label.c_str(), &value, static_cast<int>(*row.min), static_cast<int>(*row.max), "%d", Ui::ImGuiSliderFlags_AlwaysClamp);
 				} else {
 					const int step = row.step ? std::max(1, static_cast<int>(*row.step)) : 1;
@@ -248,11 +265,12 @@ namespace Menu
 			} else if (kind == Core::Kind::Float) {
 				float value = static_cast<float>(std::get<double>(row.edit));
 				bool  changed = false;
-				if (row.min && row.max) {
-					changed = Ui::SliderFloat(label.c_str(), &value, static_cast<float>(*row.min), static_cast<float>(*row.max), "%.2f", Ui::ImGuiSliderFlags_AlwaysClamp);
+				const char* format = row.unit.starts_with("ml") ? "%.1f" : "%.2f";  // millilitres, or millilitres per time
+				if (row.min && row.max && !row.step) {
+					changed = Ui::SliderFloat(label.c_str(), &value, static_cast<float>(*row.min), static_cast<float>(*row.max), format, Ui::ImGuiSliderFlags_AlwaysClamp);
 				} else {
 					const float step = row.step ? static_cast<float>(*row.step) : 0.1f;
-					changed = Ui::InputFloat(label.c_str(), &value, step, step * 10.0f, "%.2f");
+					changed = Ui::InputFloat(label.c_str(), &value, step, step * 10.0f, format);
 				}
 				if (changed) {
 					if (row.min) {
@@ -482,7 +500,7 @@ namespace Menu
 		// The races are their own page, drawn from Settings and not from the model
 		bool RaceSection(const std::string& a_section)
 		{
-			return a_section == "races" || a_section == "creatures";
+			return a_section == "races_ml" || a_section == "creatures_ml";
 		}
 
 		void RenderPage(std::size_t a_thunk) noexcept

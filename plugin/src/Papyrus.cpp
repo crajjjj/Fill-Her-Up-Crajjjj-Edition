@@ -1,5 +1,6 @@
 #include "Papyrus.h"
 
+#include "EngineState.h"
 #include "Env.h"
 #include "Leaks.h"
 #include "Pour.h"
@@ -77,33 +78,45 @@ namespace Papyrus
 			return Settings::Set(Str(a_key), Str(a_value));
 		}
 
+		// The race tables hold millilitres, the scripts count in steps of belly
+		// (core/Engine.h): these five answer and take steps.
+		float Steps(double a_ml)
+		{
+			return static_cast<float>(a_ml) / EngineState::Unit();
+		}
+
+		double Ml(float a_steps)
+		{
+			return Core::FromFloat(a_steps * EngineState::Unit());
+		}
+
 		// Papyrus hands a text over in whatever casing the game met it in first
 		float GetRaceAmount(Tag*, RE::TESRace* a_race)
 		{
-			return static_cast<float>(Races::HumanoidAmount(a_race));
+			return Steps(Races::HumanoidAmount(a_race));
 		}
 
 		float GetCreatureAmount(Tag*, RE::BSFixedString a_raceKey)
 		{
-			return static_cast<float>(Races::CreatureAmount(Str(a_raceKey)));
+			return Steps(Races::CreatureAmount(Str(a_raceKey)));
 		}
 
 		bool SetRaceAmount(Tag*, RE::TESRace* a_race, float a_amount)
 		{
 			const auto key = Races::HumanoidKey(a_race);
-			return !key.empty() && Settings::Set("races." + key, Core::FromFloat(a_amount));
+			return !key.empty() && Settings::Set("races_ml." + key, Ml(a_amount));
 		}
 
 		float GetLegacyCreatureAmount(Tag*, std::int32_t a_index)
 		{
 			const char* key = Races::LegacyCreatureKey(a_index);
-			return static_cast<float>(key ? Races::CreatureAmount(key) : Settings::GetFloat("inflation.unlisted_creature", 0.75));
+			return Steps(key ? Races::CreatureAmount(key) : Settings::GetFloat("inflation.unlisted_creature_ml", 22.5));
 		}
 
 		bool SetLegacyCreatureAmount(Tag*, std::int32_t a_index, float a_amount)
 		{
 			const char* key = Races::LegacyCreatureKey(a_index);
-			return key && Settings::Set(std::string{ "creatures." } + key, Core::FromFloat(a_amount));
+			return key && Settings::Set(std::string{ "creatures_ml." } + key, Ml(a_amount));
 		}
 
 		// The line of an event under [event_chances]. Events name themselves with a

@@ -52,6 +52,15 @@ float Property silentLeakSecondsDefault = 20.0 autoreadonly hidden
 bool Property ppaLeaks = true auto hidden ; Accurate Penetration draws the leaks where it can
 bool Property pourLeaks = true auto hidden ; and PourFX pours them
 float Property leakStrength = 1.0 auto hidden ; how much both let out
+; FillHerUp.dll keeps every amount in millilitres; these scripts and the mods that call
+; them count in steps of belly. bellyMl is how many millilitres one step is
+; (inflation.belly_ml). maxInflation, OralmaxInflation and SpermRemovalAmount* are steps:
+; what FillHerUp.toml says in millilitres, divided by it (ReadAmounts)
+float Property bellyMl = 30.0 auto hidden
+; what a step was when this save last drew its bellies and wrote the StorageUtil copy of its
+; pools (RedrawForUnit). 30 in a save from before 3.2.0, whose steps were all 30 ml
+float Property drawnMl = 30.0 auto hidden
+float Property pushRate = 0.1667 auto hidden ; steps a second the expel key lets out (deflation.push_ml_per_second)
 bool Property overflowLeak = true auto hidden ; in a scene, what a full pool cannot hold leaves by the other end
 bool Property leakSounds = true auto hidden ; the leak is heard under the voice pack's moans
 
@@ -388,6 +397,9 @@ Function Startup()
 	If migratePending
 		MigrateToNative()
 	EndIf
+	If FHUNative.IsLoaded()
+		ReadAmounts() ; before the upkeep takes anybody's pools over: the file may say another step than this save
+	EndIf
 	inflater.maintenance()
 	SyncFromNative()
 	PageReset()
@@ -428,6 +440,70 @@ Function SyncFromNative()
 	syncing = false
 EndFunction
 
+; The amounts of FillHerUp.toml are millilitres; in these scripts they are steps of belly.
+; The DLL says what a step is (AdoptUnit: it takes a changed inflation.belly_ml over
+; unless a fill or an expulsion runs) and turns the pools into steps with the same
+; number. From its answer to the last line nothing is called, so no other stack can read
+; amounts that belong to two different steps.
+Function ReadAmounts()
+	float capacity = FHUNative.GetFloat("inflation.capacity_ml", 180.0)
+	float stomach = FHUNative.GetFloat("inflation.stomach_ml", 60.0)
+	float leaveVag = FHUNative.GetFloat("deflation.vaginal_ml_per_hour", 6.0)
+	float leaveAnal = FHUNative.GetFloat("deflation.anal_ml_per_hour", 18.0)
+	float leaveOral = FHUNative.GetFloat("deflation.oral_ml_per_hour", 12.0)
+	float push = FHUNative.GetFloat("deflation.push_ml_per_second", 5.0)
+	If capacity <= 0.0
+		capacity = 180.0 ; a pool of no size: she would be full of nothing
+	EndIf
+	If stomach <= 0.0
+		stomach = 60.0
+	EndIf
+	If push <= 0.0
+		push = 5.0
+	EndIf
+	float ml = FHUNative.AdoptUnit()
+	If ml <= 0.0
+		ml = 30.0
+	EndIf
+	bellyMl = ml
+	maxInflation = capacity / ml
+	OralmaxInflation = stomach / ml
+	SpermRemovalAmountVag = leaveVag / ml
+	SpermRemovalAmountAnal = leaveAnal / ml
+	SpermRemovalAmountOral = leaveOral / ml
+	pushRate = push / ml
+EndFunction
+
+; A step is another number of millilitres than the bellies of this save were drawn for:
+; everybody holds the same millilitres, so her belly, and the numbers other mods read,
+; are others now
+Function RedrawForUnit()
+	float was = drawnMl
+	If was <= 0.0
+		was = 30.0
+	EndIf
+	float now = bellyMl
+	If now == was
+		return
+	EndIf
+	If !inflater.UnitChanged()
+		return ; FillHerUp.dll is not ready yet: the next read of the settings comes here again
+	EndIf
+	drawnMl = now
+	inflater.log("One step of belly is " + now + " ml now (it was " + was + "): every belly was drawn again")
+EndFunction
+
+; An amount of these scripts (steps) as the millilitres it is, for the file: to a tenth
+float Function StepsToMl(float steps, float ml)
+	return Math.Floor(steps * ml * 10.0 + 0.5) / 10.0
+EndFunction
+
+; The same as a text, for the menu
+String Function MlText(float steps)
+	int tenths = (steps * inflater.BellyMl() * 10.0 + 0.5) as int
+	return (tenths / 10) + "." + (tenths % 10) + " ml"
+EndFunction
+
 Function ReadSettings()
 	; ---- general ------------------------------------------------------------------
 	bool wasEnabled = enabled
@@ -447,8 +523,7 @@ Function ReadSettings()
 	bool hadBelly = bellyScale
 	bellyScale = FHUNative.GetBool("inflation.grow_belly", true)
 	inflater.cumMult = FHUNative.GetFloat("inflation.cum_mult", 1.0)
-	maxInflation = FHUNative.GetFloat("inflation.max_inflation", maxInflationDefault)
-	OralmaxInflation = FHUNative.GetFloat("inflation.max_oral", OralmaxInflationDefault)
+	ReadAmounts() ; pool sizes, what leaves per hour and per push, and what a step is
 	minInflationTime = FHUNative.GetInt("inflation.min_time", minInflationTimeDefault)
 	VariousCum = FHUNative.GetBool("inflation.various_cum", false)
 	sr_Cumvariation.SetValueInt(VariousCum as int)
@@ -466,9 +541,6 @@ Function ReadSettings()
 	sr_OnEventAbsorbSpermOral.SetValueInt(FHUNative.GetInt("deflation.digest", 0))
 	digestionRatio = FHUNative.GetInt("deflation.digestion_ratio", 50) / 100.0
 	countSkippedHours = FHUNative.GetBool("deflation.skipped_hours", true)
-	SpermRemovalAmountVag = FHUNative.GetFloat("deflation.removal_vaginal", SpermRemovalAmountVagDefault)
-	SpermRemovalAmountAnal = FHUNative.GetFloat("deflation.removal_anal", SpermRemovalAmountAnalDefault)
-	SpermRemovalAmountOral = FHUNative.GetFloat("deflation.removal_oral", SpermRemovalAmountOralDefault)
 	silentLeakSeconds = FHUNative.GetInt("deflation.silent_leak_seconds", 20) as float
 	ppaLeaks = FHUNative.GetBool("deflation.ppa_leaks", true)
 	pourLeaks = FHUNative.GetBool("deflation.pour_leaks", true)
@@ -523,6 +595,7 @@ Function ReadSettings()
 	If bellyScale != hadBelly
 		inflater.ApplyAllBellies()
 	EndIf
+	RedrawForUnit()
 	If enabled != wasEnabled
 		If !enabled
 			inflater.ResetActors() ; switched off: nobody stays inflated
@@ -568,10 +641,13 @@ Function PushToNative()
 	FHUNative.SetBool("general.logging", logging)
 	FHUNative.SetBool("general.console_print", consolePrint)
 
+	; only settings from before 3.0.0 come this way (an old save, an old UserSettings.json):
+	; their steps are 30 ml each, whatever inflation.belly_ml says now
+	float ml = 30.0
 	FHUNative.SetFloat("inflation.cum_mult", inflater.cumMult)
 	FHUNative.SetBool("inflation.grow_belly", bellyScale)
-	FHUNative.SetFloat("inflation.max_inflation", maxInflation)
-	FHUNative.SetFloat("inflation.max_oral", OralmaxInflation)
+	FHUNative.SetFloat("inflation.capacity_ml", StepsToMl(maxInflation, ml))
+	FHUNative.SetFloat("inflation.stomach_ml", StepsToMl(OralmaxInflation, ml))
 	FHUNative.SetInt("inflation.min_time", minInflationTime)
 	FHUNative.SetBool("inflation.various_cum", sr_Cumvariation.GetValueInt() != 0)
 	FHUNative.SetBool("inflation.cum_ingredients", sr_Cumvariationingredients.GetValueInt() != 0)
@@ -586,9 +662,9 @@ Function PushToNative()
 	FHUNative.SetBool("deflation.absorb", sr_OnEventAbsorbSperm.GetValueInt() != 0)
 	FHUNative.SetBool("deflation.digest", sr_OnEventAbsorbSpermOral.GetValueInt() != 0)
 	FHUNative.SetInt("deflation.digestion_ratio", (digestionRatio * 100.0 + 0.5) as int)
-	FHUNative.SetFloat("deflation.removal_vaginal", SpermRemovalAmountVag)
-	FHUNative.SetFloat("deflation.removal_anal", SpermRemovalAmountAnal)
-	FHUNative.SetFloat("deflation.removal_oral", SpermRemovalAmountOral)
+	FHUNative.SetFloat("deflation.vaginal_ml_per_hour", StepsToMl(SpermRemovalAmountVag, ml))
+	FHUNative.SetFloat("deflation.anal_ml_per_hour", StepsToMl(SpermRemovalAmountAnal, ml))
+	FHUNative.SetFloat("deflation.oral_ml_per_hour", StepsToMl(SpermRemovalAmountOral, ml))
 
 	FHUNative.SetBool("events.enabled", events)
 	FHUNative.SetFloat("events.interval", eventManager.interval)
@@ -613,22 +689,27 @@ Function PushToNative()
 EndFunction
 
 ; The race amounts of the old system: a list of registered races on this quest and
-; an amount stored on each race form. Written to [races] and [creatures].
+; an amount stored on each race form, in steps of 30 ml. Written to [races_ml] and
+; [creatures_ml]: the natives take steps of today.
 Function PushRaceAmounts()
 	Race r
+	float today = 1.0
+	If FHUNative.GetUnit() > 0.0
+		today = 30.0 / FHUNative.GetUnit()
+	EndIf
 	int n = StorageUtil.FormListCount(self, RACE_LIST)
 	while n > 0
 		n -= 1
 		r = StorageUtil.FormListGet(self, RACE_LIST, n) as Race
 		If r && StorageUtil.HasFloatValue(r, inflater.RACE_CUM_AMOUNT)
-			FHUNative.SetRaceAmount(r, StorageUtil.GetFloatValue(r, inflater.RACE_CUM_AMOUNT, 0.75))
+			FHUNative.SetRaceAmount(r, StorageUtil.GetFloatValue(r, inflater.RACE_CUM_AMOUNT, 0.75) * today)
 		EndIf
 	endWhile
 	int i = 0
 	while i < 48
 		r = inflater.sr_CreatureRaceList.GetAt(i) as Race
 		If r && StorageUtil.HasFloatValue(r, inflater.CREATURERACE_CUM_AMOUNT)
-			FHUNative.SetLegacyCreatureAmount(i, StorageUtil.GetFloatValue(r, inflater.CREATURERACE_CUM_AMOUNT, 0.75))
+			FHUNative.SetLegacyCreatureAmount(i, StorageUtil.GetFloatValue(r, inflater.CREATURERACE_CUM_AMOUNT, 0.75) * today)
 		EndIf
 		i += 1
 	endWhile
@@ -881,11 +962,11 @@ Function UpdateActorInfo(Form akForm)
 	If isMale
 		AddTextOption("$FHU_VAG_AMOUNT", "-", OPTION_FLAG_DISABLED)
 	Else
-		AddTextOption("$FHU_VAG_AMOUNT", StringUtil.SubString(inflater.GetVaginalCum(akActor), 0, 5))
+		AddTextOption("$FHU_VAG_AMOUNT", MlText(inflater.GetVaginalCum(akActor)))
 	EndIf
-	AddTextOption("$FHU_AN_AMOUNT", StringUtil.SubString(inflater.GetAnalCum(akActor),   0, 5))
-	AddTextOption("$FHU_OR_AMOUNT", StringUtil.SubString(inflater.GetOralCum(akActor),   0, 5))
-	AddTextOption("$FHU_TOTAL_INF", StringUtil.SubString(inflater.GetInflation(akActor), 0, 5))
+	AddTextOption("$FHU_AN_AMOUNT", MlText(inflater.GetAnalCum(akActor)))
+	AddTextOption("$FHU_OR_AMOUNT", MlText(inflater.GetOralCum(akActor)))
+	AddTextOption("$FHU_TOTAL_INF", MlText(inflater.GetInflation(akActor)))
 
 	AddHeaderOption("$FHU_SPERM_LIST")
 	If akActor == inflater.player ;Player
@@ -926,11 +1007,11 @@ Function UpdateActorInfo(Form akForm)
 	EndIf
 
 	AddHeaderOption("Debug Actions")
-	debugAmount = 1
+	debugAmount = 30 ; millilitres
 	debugVaginalPool = false
 	debugAnalPool = false
 	debugOralPool = false
-	debugAmountOID = AddSliderOption("Fill amount", debugAmount, "{2}")
+	debugAmountOID = AddSliderOption("Fill amount", debugAmount, "{0} ml")
 	debugVaginalPoolOID = AddToggleOption("Vaginal pool", debugVaginalPool)
 	debugAnalPoolOID = AddToggleOption("Anal pool", debugAnalPool)
 	debugOralPoolOID = AddToggleOption("Oral pool", debugOralPool)
@@ -1048,17 +1129,17 @@ EndEvent
 State actors
 	Event OnOptionSliderOpen(int opt)
 		If opt == debugAmountOID
-			SetSliderDialogStartValue(1)
-			SetSliderDialogDefaultValue(1)
-			SetSliderDialogRange(0.1, 20.0)
-			SetSliderDialogInterval(0.05)
+			SetSliderDialogStartValue(debugAmount)
+			SetSliderDialogDefaultValue(30)
+			SetSliderDialogRange(5.0, 600.0)
+			SetSliderDialogInterval(5.0)
 		EndIf
 	EndEvent
 
 	Event OnOptionSliderAccept(int opt, float val)
 		If opt == debugAmountOID
 			debugAmount = val
-			SetSliderOptionValue(opt, debugAmount, "{2}")
+			SetSliderOptionValue(opt, debugAmount, "{0} ml")
 		EndIf
 	EndEvent
 
@@ -1120,8 +1201,8 @@ State actors
 
 	Event OnOptionDefault(int opt)
 		If opt == debugAmountOID
-			debugAmount = 1
-			SetSliderOptionValue(opt, debugAmount, "{2}")
+			debugAmount = 30
+			SetSliderOptionValue(opt, debugAmount, "{0} ml")
 		ElseIf opt == debugVaginalPoolOID
 			debugVaginalPool = false
 			SetToggleOptionValue(debugVaginalPoolOID, debugVaginalPool)
@@ -1245,7 +1326,7 @@ Function InitCumMagicEffects()
 EndFunction
 
 Function DebugDeflate(Actor akActor)
-	float amount = debugAmount
+	float amount = debugAmount / inflater.BellyMl() ; the slider is millilitres
 	int pool = 0
 	If debugVaginalPool
 		pool = inflater.VAGINAL
@@ -1261,7 +1342,7 @@ Function DebugDeflate(Actor akActor)
 		return
 	EndIf
 
-	inflater.log("DebugDeflate actor: " + akActor + "; amount: " + amount + "; pool: " + pool)
+	inflater.log("DebugDeflate actor: " + akActor + "; amount: " + debugAmount + " ml; pool: " + pool)
 
 	String callback = ""
 
@@ -1272,7 +1353,7 @@ Function DebugDeflate(Actor akActor)
 EndFunction
 
 Function DebugInflate(Actor akActor)
-	float amount = debugAmount
+	float amount = debugAmount / inflater.BellyMl() ; the slider is millilitres
 	int pool = 0
 	If debugVaginalPool
 		pool = Math.LogicalOr(pool, inflater.VAGINAL)
@@ -1288,7 +1369,7 @@ Function DebugInflate(Actor akActor)
 		return
 	EndIf
 
-	inflater.log("DebugInflate actor: " + akActor + "; amount: " + amount + "; pool: " + pool)
+	inflater.log("DebugInflate actor: " + akActor + "; amount: " + debugAmount + " ml; pool: " + pool)
 
 	String callback = ""
 
@@ -1322,6 +1403,14 @@ bool Function ImportUserConfig()
 	int i = 0
 	int n = 0
 	Race raze
+	; the file holds steps of 30 ml: so do the values it has no line for, until
+	; SyncFromNative below reads them all again
+	float old = inflater.BellyMl() / 30.0
+	maxInflation = maxInflation * old
+	OralmaxInflation = OralmaxInflation * old
+	SpermRemovalAmountVag = SpermRemovalAmountVag * old
+	SpermRemovalAmountAnal = SpermRemovalAmountAnal * old
+	SpermRemovalAmountOral = SpermRemovalAmountOral * old
 	; Settings
 	enabled = JsonUtil.GetIntValue(userSettingsFile, "enabled", enabled as int) as bool
 	femaleEnabled = JsonUtil.GetIntValue(userSettingsFile, "femaleEnabled", femaleEnabled as int) as bool

@@ -448,7 +448,7 @@ Function Inflate()
 	if inflater.config.bellyScale
 		inflater.SlifBelly(akActor, inflationTarget + oralCum, tme) ; SLIF NG takes it there in that time
 	endif
-	if spilled > 0.02
+	if spilled * inflater.BellyMl() > 0.6 ; millilitres
 		log("No room for " + spilled + ": it leaves by hole " + spillHole)
 		float spillTime = tme
 		if spillTime < SPILL_SECONDS

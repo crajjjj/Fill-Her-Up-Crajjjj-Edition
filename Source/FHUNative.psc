@@ -2,18 +2,21 @@ Scriptname FHUNative Hidden
 {FillHerUp.dll: the settings in SKSE\Plugins\FillHerUp\FillHerUp.toml, the race tables,
  and the engine's books: what every actor holds and the queue of fill and expel jobs,
  saved in the SKSE co-save.
- Setting keys are "section.name" as in the file (general.enabled, inflation.max_inflation,
+ Setting keys are "section.name" as in the file (general.enabled, inflation.capacity_ml,
  ...); a key missing from the user's file reads as its shipped default from
- FillHerUp.defaults.toml, and only then as the fallback passed in.}
+ FillHerUp.defaults.toml, and only then as the fallback passed in.
+ Amounts: the DLL keeps millilitres, in the pools, the jobs and the file. The natives
+ take and answer STEPS of belly, as these scripts and other mods count (see GetUnit).
+ GetFloat and SetFloat are the exception: they hand on what the file holds.}
 
 ; ---- the mod version: the one place the scripts name it ----------------------------
 ; major*10000 + minor*100 + patch. FillHerUp.dll must answer the same number.
 int Function GetVersion() Global
-	return 30100
+	return 30200
 EndFunction
 
 String Function GetVersionString() Global
-	return "3.1.0"
+	return "3.2.0"
 EndFunction
 
 ; FillHerUp.dll is loaded and is the build these scripts were compiled for. When it is
@@ -44,6 +47,20 @@ bool Function Reload() Global Native
 
 ; Ask for the FHU_SettingsChanged mod event (what the menu sends after a change)
 Function NotifyChanged() Global Native
+
+; ---- millilitres -------------------------------------------------------------------
+; One step of belly is the cum that grows the belly by a tenth of its slider on a 3BA
+; body: what 1.0 always meant to these scripts and to the mods that call them. How many
+; millilitres that is is the setting inflation.belly_ml (30 unless changed).
+
+; What the DLL counts a step at right now, in millilitres
+float Function GetUnit() Global Native
+
+; Take the inflation.belly_ml of the file over and answer what a step is now. While a
+; fill or an expulsion runs its scripts hold amounts in steps, so the DLL keeps the old
+; number until they are done, and then sends FHU_SettingsChanged for the scripts to come
+; back. Only sr_inflateConfig.ReadAmounts calls it.
+float Function AdoptUnit() Global Native
 
 ; ---- settings ----------------------------------------------------------------------
 int Function GetInt(String asKey, int aiFallback = 0) Global Native
@@ -130,14 +147,14 @@ int Function WeaponState(Actor akActor) Global Native
 Function WeaponWatch(Actor akActor) Global Native
 
 ; ---- races -------------------------------------------------------------------------
-; How much one orgasm of a partner of this race adds, before the cum multiplier.
-; A humanoid race is looked up by editor ID under [races]; a race without a line
-; answers inflation.unlisted_race.
+; How much one orgasm of a partner of this race adds, before the cum multiplier, in
+; steps. A humanoid race is looked up by editor ID under [races_ml]; a race without a
+; line answers inflation.unlisted_race_ml.
 float Function GetRaceAmount(Race akRace) Global Native
 bool Function SetRaceAmount(Race akRace, float afAmount) Global Native
 
-; The same for a creature, by SexLab race key ("Wolves") under [creatures]. A key
-; seen for the first time is added to the user's file at inflation.unlisted_creature.
+; The same for a creature, by SexLab race key ("Wolves") under [creatures_ml]. A key
+; seen for the first time is added to the user's file at inflation.unlisted_creature_ml.
 float Function GetCreatureAmount(String asRaceKey) Global Native
 
 ; One of the 48 creatures of the old race list, by its index there
@@ -160,7 +177,7 @@ bool Function SetEventChance(String asEventName, int aiChance) Global Native
 ; ====================================================================================
 
 ; ---- pools -------------------------------------------------------------------------
-; What an actor holds, always 8 values:
+; What an actor holds, in steps, always 8 values:
 ; [0] vaginal  [1] anal  [2] oral
 ; [3] the vaginal + anal belly as last drawn (behind [0] + [1] while a fill ramps)
 ; [4] [5] [6] game days of the last vaginal / anal / oral fill, 0 = no timer running

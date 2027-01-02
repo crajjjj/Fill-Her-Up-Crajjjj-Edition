@@ -7,9 +7,41 @@
 
 namespace Core
 {
+	Pools Scaled(const Pools& a_pools, float a_factor)
+	{
+		Pools out = a_pools;
+		for (float* value : { &out.vag, &out.anal, &out.oral, &out.shown, &out.overflow }) {
+			*value *= a_factor;
+		}
+		return out;
+	}
+
+	Pools Divided(const Pools& a_pools, float a_divisor)
+	{
+		Pools out = a_pools;
+		for (float* value : { &out.vag, &out.anal, &out.oral, &out.shown, &out.overflow }) {
+			*value /= a_divisor;
+		}
+		return out;
+	}
+
+	Pools ScaledBack(const Pools& a_kept, const Pools& a_before, const Pools& a_after, float a_factor)
+	{
+		Pools out = a_after;  // the times as the change left them
+		const auto amount = [&](float Pools::* a_field) {
+			out.*a_field = a_after.*a_field == a_before.*a_field ? a_kept.*a_field : a_after.*a_field * a_factor;
+		};
+		amount(&Pools::vag);
+		amount(&Pools::anal);
+		amount(&Pools::oral);
+		amount(&Pools::shown);
+		amount(&Pools::overflow);
+		return out;
+	}
+
 	// ---- pool math ------------------------------------------------------------------
 	// Kept in float on purpose: these are the formulas the scripts ran in Papyrus
-	// floats, and saves made by them hold the results.
+	// floats, and saves made by them hold the results. All of it counts in steps.
 
 	FillResult Fill(Pools& a_pools, int a_mask, float a_amount, int a_belted, float a_now, float a_poolMax, float a_oralMax, int a_exits)
 	{
@@ -92,13 +124,13 @@ namespace Core
 		return a_pools.shown > a_drawn + 0.001f || a_pools.shown < a_drawn - 0.001f;
 	}
 
-	bool Drain(Pools& a_pools, int a_hole, float a_amount)
+	bool Drain(Pools& a_pools, int a_hole, float a_amount, float a_empty)
 	{
 		float& pool = a_hole == 1 ? a_pools.vag : (a_hole == 2 ? a_pools.anal : a_pools.oral);
 		float& last = a_hole == 1 ? a_pools.lastVag : (a_hole == 2 ? a_pools.lastAnal : a_pools.lastOral);
 		pool -= a_amount;
 		bool emptied = false;
-		if (pool < kEmptyBelow) {
+		if (pool < a_empty) {
 			pool = 0.0f;
 			last = 0.0f;
 			emptied = true;
@@ -125,7 +157,7 @@ namespace Core
 		return meter;
 	}
 
-	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax)
+	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax, float a_empty)
 	{
 		const bool  hadCum = a_pools.HasCum();
 		const float cap = a_poolMax * kBurstMult;
@@ -134,7 +166,7 @@ namespace Core
 		const float room = a_hole == 1 ? cap - a_pools.anal : (a_hole == 2 ? cap - a_pools.vag : a_oralMax);
 		const float before = pool;
 		pool = std::min(a_amount, room);
-		if (pool < kEmptyBelow) {
+		if (pool < a_empty) {
 			pool = 0.0f;
 			last = 0.0f;
 		} else if (pool > before || last <= 0.0f) {
@@ -168,7 +200,7 @@ namespace Core
 		return result;
 	}
 
-	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax)
+	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, float a_empty)
 	{
 		DigestResult result;
 		if (a_pools.oral <= 0.0f) {
@@ -194,7 +226,7 @@ namespace Core
 		const float removed = absorbed + toAnal;
 		if (removed > 0.0f) {
 			const float left = a_pools.oral - removed;
-			if (left < kEmptyBelow) {
+			if (left < a_empty) {
 				a_pools.oral = 0.0f;
 				a_pools.lastOral = 0.0f;
 			} else {
@@ -205,11 +237,11 @@ namespace Core
 		return result;
 	}
 
-	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps)
+	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps, float a_empty)
 	{
 		DigestResult sum;
 		for (int step = 0; step < a_steps; ++step) {
-			const auto one = Digest(a_pools, a_rate, a_ratio, a_now, a_poolMax);
+			const auto one = Digest(a_pools, a_rate, a_ratio, a_now, a_poolMax, a_empty);
 			sum.done = sum.done || one.done;
 			sum.toAnal += one.toAnal;
 			sum.removed += one.removed;
@@ -344,7 +376,7 @@ namespace Core
 		// of it from what digestion brings in later
 		const auto take = [&](int a_hole, const float& a_pool, float a_share, float& a_sum) {
 			const float held = a_pool;
-			Drain(left, a_hole, a_share);
+			Drain(left, a_hole, a_share, a_rules.emptyBelow);
 			a_sum += held - a_pool;
 		};
 		for (int back = plan.hours - 1; back >= 0 && left.HasCum(); --back) {
@@ -355,7 +387,7 @@ namespace Core
 				if (plan.digestSteps++ == 0) {
 					plan.digestAt = hour;
 				}
-				Digest(left, a_rules.leaveOral, a_rules.digestRatio, hour, a_rules.poolMax);
+				Digest(left, a_rules.leaveOral, a_rules.digestRatio, hour, a_rules.poolMax, a_rules.emptyBelow);
 			}
 			if (bits & (kTickExpelVag | kTickAbsorbVag)) {
 				take(1, left.vag, a_rules.leaveVag, plan.vag);
@@ -602,6 +634,9 @@ namespace Core
 			if (!in.Ok()) {
 				Clear();
 				return false;
+			}
+			if (a_version < 3) {
+				p = Scaled(p, kLegacyMl);
 			}
 			const ActorId actor = a_resolve ? a_resolve(saved) : saved;
 			if (actor != 0) {
@@ -879,6 +914,13 @@ namespace Core
 		});
 	}
 
+	bool JobQueue::AnyBusy() const
+	{
+		return std::any_of(m_jobs.begin(), m_jobs.end(), [](const auto& a_entry) {
+			return a_entry.second.state == JobState::kAssigned || a_entry.second.state == JobState::kRunning;
+		});
+	}
+
 	std::vector<Job> JobQueue::Jobs() const
 	{
 		std::vector<Job> jobs;
@@ -954,7 +996,7 @@ namespace Core
 		}
 	}
 
-	bool JobQueue::Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint64_t a_now)
+	bool JobQueue::Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint64_t a_now, std::uint32_t a_version)
 	{
 		Clear();
 		Reader        in{ a_bytes };
@@ -1001,6 +1043,12 @@ namespace Core
 			job.slot = slot;
 			job.animate = animate;
 			job.hole = hole;
+			if (a_version < 2) {
+				job.amount *= kLegacyMl;
+				if (job.target > 0.0f) {
+					job.target *= kLegacyMl;
+				}
+			}
 			// an assigned job's wake is saved with the scripts, but if it is not,
 			// the first Dispatch sends another (stamp 0 = long overdue)
 			job.stamp = job.state == JobState::kAssigned ? 0 : a_now;

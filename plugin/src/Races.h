@@ -1,9 +1,10 @@
 #pragma once
 
-// How much one orgasm of a partner adds, by race. Humanoid races are keyed by
-// editor ID under [races], creatures by SexLab race key under [creatures]; a race
-// without a line uses inflation.unlisted_race / unlisted_creature. Nothing has
-// to be registered: the menu lists every humanoid race of the load order.
+// How much one orgasm of a partner adds, by race, in millilitres. Humanoid races are
+// keyed by editor ID under [races_ml], creatures by SexLab race key under
+// [creatures_ml]; a race without a line uses inflation.unlisted_race_ml /
+// unlisted_creature_ml. Nothing has to be registered: the menu lists every humanoid
+// race of the load order.
 
 namespace Races
 {
@@ -11,7 +12,7 @@ namespace Races
 	{
 		std::string editorID;  // "NordRaceVampire"
 		std::string name;      // "Nord"
-		std::string key;       // the name of its line under [races]
+		std::string key;       // the name of its line under [races_ml]
 		bool        playable = false;
 	};
 

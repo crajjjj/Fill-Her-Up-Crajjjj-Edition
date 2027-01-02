@@ -1,3 +1,21 @@
+V3.2.0 (crajjj edition)
+- Cum is measured in millilitres. The menu, the Races page, the Debug page, the settings
+  file and the fhu console commands all show and take ml. With the shipped settings the
+  playable races add 6 to 12 ml per orgasm and a dragon 120 ml, the belly holds 180 ml
+  and the stomach 60 ml
+- New setting "Cum that grows the belly by one step" (page Cum and capacity, 30 ml): how
+  much cum it takes to grow the belly by one step. Lower it for a bigger belly from the
+  same cum, raise it for a smaller one. At 30 everything looks as it did before
+- What leaks out by itself, is absorbed or is digested is set in ml per hour, for each
+  hole. New setting for the expel key: the ml per second it pushes out (5, as before)
+- With PourFX, what pours out is the amount that leaves her, whatever a step of belly is
+  set to. "Leak strength" still makes it look like more or less
+- Updating: nothing to do. Saves and settings are carried over at 30 ml for every 1.0 of
+  before, so a game looks the same after the update. FillHerUp.toml gets the new ml lines
+  beside the old ones, which are no longer used
+- Other mods that fill or read Fill Her Up work as before: for them 1.0 is still one step
+  of belly
+
 V3.1.0 (crajjj edition)
 - Widgets of other mods that show how full she is (SL Widgets) now go down while the cum
   is leaving. They stood still until the expulsion was over and dropped in one step

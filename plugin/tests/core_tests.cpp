@@ -6,10 +6,13 @@
 // Check counts failures and main returns non-zero when there are any.
 
 #include "core/ConfigDoc.h"
+#include "core/Engine.h"
+#include "core/MlKeys.h"
 #include "core/Model.h"
 #include "core/Schema.h"
 #include "core/Spurts.h"
 #include "core/Strip.h"
+#include "old_settings.h"
 
 #include <cmath>
 #include <cstring>
@@ -105,7 +108,7 @@ namespace
 		}
 
 		// every default outside the tables that are filled at runtime is laid out
-		const std::unordered_set<std::string> open{ "races", "creatures", "event_chances" };
+		const std::unordered_set<std::string> open{ "races_ml", "creatures_ml", "event_chances" };
 		for (const auto& entry : defaults.Entries()) {
 			if (!open.contains(entry.section)) {
 				Check(schema.Find(entry.key) != nullptr, "default has a menu row", entry.key);
@@ -132,19 +135,19 @@ namespace
 		Check(model.HasDefaults(), "model has defaults");
 		Check(model.SchemaError().empty(), "model has the layout", model.SchemaError());
 
-		auto* row = model.Find("inflation.max_inflation");
-		Check(row != nullptr, "max_inflation has a row");
+		auto* row = model.Find("inflation.capacity_ml");
+		Check(row != nullptr, "capacity_ml has a row");
 		if (!row) {
 			return;
 		}
-		Check(row->control == Control::Float && row->known, "max_inflation is a described float");
+		Check(row->control == Control::Float && row->known, "capacity_ml is a described float");
 		row->edit = 12.5;
 		const auto index = static_cast<std::size_t>(row - model.Rows().data());
 		Check(model.Commit({ index }), "commit writes");
 
 		ConfigDoc after;
 		Check(after.Load(a_work / "FillHerUp.toml"), "edited file loads", after.Error());
-		const auto* edited = after.Find("inflation.max_inflation");
+		const auto* edited = after.Find("inflation.capacity_ml");
 		Check(edited && SameValue(edited->value, Scalar{ 12.5 }), "the value is on disk");
 
 		// nothing else moved, comments included
@@ -152,7 +155,7 @@ namespace
 		before.LoadText(shipped);
 		Check(before.Entries().size() == after.Entries().size(), "same number of keys");
 		for (const auto& entry : before.Entries()) {
-			if (entry.key == "inflation.max_inflation") {
+			if (entry.key == "inflation.capacity_ml") {
 				continue;
 			}
 			const auto* now = after.Find(entry.key);
@@ -164,11 +167,11 @@ namespace
 		// a key that only exists at runtime: a new creature, a new event
 		ConfigDoc            doc;
 		std::vector<Outcome> outcomes;
-		Check(doc.Rewrite(a_work / "FillHerUp.toml", { Edit{ "creatures.Tentacles", Scalar{ 0.9 }, true }, Edit{ "event_chances.Plugged", Scalar{ std::int64_t{ 25 } }, true } }, outcomes),
+		Check(doc.Rewrite(a_work / "FillHerUp.toml", { Edit{ "creatures_ml.Tentacles", Scalar{ 27.0 }, true }, Edit{ "event_chances.Plugged", Scalar{ std::int64_t{ 25 } }, true } }, outcomes),
 			"runtime keys are added", doc.Error());
 		Check(outcomes.size() == 2 && outcomes[0] == Outcome::Written && outcomes[1] == Outcome::Written, "both written");
-		Check(doc.Find("creatures.Tentacles") != nullptr && doc.Find("event_chances.Plugged") != nullptr, "both readable");
-		Check(doc.Find("creatures.Wolves") != nullptr, "the table kept its other keys");
+		Check(doc.Find("creatures_ml.Tentacles") != nullptr && doc.Find("event_chances.Plugged") != nullptr, "both readable");
+		Check(doc.Find("creatures_ml.Wolves") != nullptr, "the table kept its other keys");
 
 		// an event chance is drawn as a percent slider without being laid out
 		Model again;
@@ -220,6 +223,116 @@ namespace
 			Check(moved && moved->known && !moved->inFile && moved->control == Control::Flag && moved->section == "deflation" && std::get<std::int64_t>(moved->saved) == 1,
 				"and are on, on the page Expelling", key);
 		}
+	}
+
+	// A settings file of 3.1.0, where every amount was a number of belly steps: the
+	// millilitre keys are added from what the old ones say, once.
+	void MlCarry(const fs::path& a_dir, const fs::path& a_work)
+	{
+		Check(kLegacyMlPerStep == static_cast<double>(kLegacyMl), "a step in an old file and in an old save is the same amount");
+		Check(MlKeyFor("inflation.max_inflation") == "inflation.capacity_ml" && MlKeyFor("Inflation.Max_Oral") == "inflation.stomach_ml" &&
+				  MlKeyFor("deflation.removal_anal") == "deflation.anal_ml_per_hour",
+			"an old amount has a key in millilitres");
+		Check(MlKeyFor("races.NordRace") == "races_ml.NordRace" && MlKeyFor("Creatures.Wolves") == "creatures_ml.Wolves", "and so has every race, under its own spelling");
+		Check(MlKeyFor("inflation.cum_mult").empty() && MlKeyFor("inflation.capacity_ml").empty() && MlKeyFor("races_ml.NordRace").empty() && MlKeyFor("races").empty() &&
+				  MlKeyFor("deflation.removal_chance").empty(),
+			"nothing else is carried over");
+
+		const fs::path dir = a_work / "carry";
+		fs::create_directories(dir);
+		const fs::path file = dir / "FillHerUp.toml";
+		WriteAll(file, kSettings310);
+		ConfigDoc old;
+		old.LoadText(std::string{ kSettings310 });
+		ConfigDoc user;
+		Check(user.Load(file), "the file of 3.1.0 loads", user.Error());
+		const auto           edits = MlCarryOver(user);
+		std::vector<Outcome> outcomes;
+		Check(!edits.empty() && user.Rewrite(file, edits, outcomes, MlCarryNote()), "its amounts are carried over", user.Error());
+		bool written = outcomes.size() == edits.size();
+		for (const auto outcome : outcomes) {
+			written = written && outcome == Outcome::Written;
+		}
+		Check(written, "every one of them is written");
+
+		// what 3.1.0 shipped, carried over, is what this version ships
+		ConfigDoc defaults;
+		defaults.Load(a_dir / "FillHerUp.defaults.toml");
+		std::size_t carried = 0;
+		for (const auto& entry : old.Entries()) {
+			const auto* kept = user.Find(entry.key);
+			Check(kept && Identical(kept->value, entry.value), "an old line stays as it was", entry.key);
+			const std::string to = MlKeyFor(entry.key);
+			if (to.empty()) {
+				continue;
+			}
+			++carried;
+			const auto* now = user.Find(to);
+			const auto* shipped = defaults.Find(to);
+			Check(now && shipped && SameValue(now->value, shipped->value), "a default of 3.1.0 carried over is the default of today", to);
+		}
+		Check(carried == edits.size() && carried > 60, "every amount of the old file was carried", std::to_string(carried));
+		for (const auto& entry : defaults.Entries()) {
+			if (entry.section == "races_ml" || entry.section == "creatures_ml") {
+				Check(user.Find(entry.key) != nullptr, "every race of today is in the carried file", entry.key);
+			}
+		}
+		Check(user.Text().find("# master switch") != std::string::npos, "comments survive");
+		Check(user.Text().starts_with("# Since 3.2.0 an amount of cum is a number of millilitres") && user.Text().find("or older.\n\n") != std::string::npos,
+			"and the file says at its top what happened");
+
+		ConfigDoc again;
+		Check(again.Load(file) && MlCarryOver(again).empty(), "a second start has nothing left to carry");
+
+		// in the menu the millilitre settings have their rows, and the old lines none
+		for (const char* name : { "FillHerUp.defaults.toml", "FillHerUp_Menu.toml" }) {
+			WriteAll(dir / name, ReadAll(a_dir / name));
+		}
+		Model model;
+		Check(model.Load(dir), "the carried file loads in the menu", model.Error());
+		for (const char* key : { "inflation.belly_ml", "inflation.capacity_ml", "inflation.stomach_ml", "deflation.oral_ml_per_hour", "deflation.push_ml_per_second" }) {
+			const auto* row = model.Find(key);
+			Check(row && row->known && row->control == Control::Float, "a millilitre setting has its row", key);
+		}
+		for (const char* key : { "inflation.max_inflation", "inflation.max_oral", "inflation.unlisted_race", "deflation.removal_oral", "races.NordRace", "creatures.Wolves" }) {
+			Check(model.Find(key) == nullptr, "a line of before has none", key);
+		}
+		bool oldPage = false;
+		for (const auto& page : model.Pages()) {
+			oldPage = oldPage || page.section == "races" || page.section == "creatures";
+		}
+		Check(!oldPage, "and the old tables have no page");
+		Check(again.Rewrite(file, { Edit{ "inflation.capacity_ml", Scalar{ 1.0 }, true } }, outcomes, MlCarryNote()) && again.Text() == user.Text(),
+			"and a rewrite that writes nothing adds no note");
+
+		// a file with Windows line ends and a byte order mark keeps both
+		const fs::path win = dir / "win.toml";
+		WriteAll(win, "\xEF\xBB\xBF# mine\r\n[inflation]\r\nmax_oral = 2.0\r\n");
+		ConfigDoc marked;
+		Check(marked.Load(win) && marked.Rewrite(win, MlCarryOver(marked), outcomes, MlCarryNote()), "a file with a byte order mark is carried over", marked.Error());
+		const std::string raw = ReadAll(win);
+		Check(raw.starts_with("\xEF\xBB\xBF# Since 3.2.0") && raw.find("stomach_ml = 60.0\r\n") != std::string::npos && raw.find("older.\r\n\r\n# mine\r\n[inflation]") != std::string::npos,
+			"the note under the mark, every line ending as the file has them");
+		bool bare = false;
+		for (std::size_t i = 0; i < raw.size(); ++i) {
+			bare = bare || (raw[i] == '\n' && (i == 0 || raw[i - 1] != '\r'));
+		}
+		Check(!bare, "no line of it ends another way");
+
+		// what she set is what is carried; a millilitre key she has already is hers
+		const fs::path own = dir / "own.toml";
+		WriteAll(own, "[inflation]\nmax_inflation = 10.0\ncapacity_ml = 77.0\nmax_oral = 2\n\n[deflation]\nremoval_vaginal = 0.2\n\n[races]\nMyRace = 0.25\nOdd = \"x\"\nLess = -1.0\n");
+		ConfigDoc mine;
+		Check(mine.Load(own), "a file of her own loads", mine.Error());
+		Check(mine.Rewrite(own, MlCarryOver(mine), outcomes), "and is carried over", mine.Error());
+		const auto value = [&](std::string_view a_key) {
+			const auto* entry = mine.Find(a_key);
+			const auto* number = entry ? std::get_if<double>(&entry->value) : nullptr;
+			return number ? *number : -1.0;
+		};
+		Check(value("inflation.capacity_ml") == 77.0 && value("inflation.stomach_ml") == 60.0 && value("deflation.vaginal_ml_per_hour") == 6.0 && value("races_ml.MyRace") == 7.5,
+			"30 millilitres for every step, and her own millilitres left alone");
+		Check(!mine.Find("races_ml.Odd") && !mine.Find("races_ml.Less") && !mine.Find("inflation.belly_ml"), "what is no amount is not carried, and nothing is made up");
 	}
 
 	// ---- undressing (core/Strip.h) --------------------------------------------------
@@ -544,6 +657,7 @@ int main(int argc, char** argv)
 	ShippedFiles(dir);
 	Edits(dir, work);
 	Retired(dir, work);
+	MlCarry(dir, work);
 	TestStrip();
 	TestSpurts();
 	EngineTests([](bool a_ok, std::string_view a_what, std::string_view a_detail) { Check(a_ok, a_what, a_detail); });

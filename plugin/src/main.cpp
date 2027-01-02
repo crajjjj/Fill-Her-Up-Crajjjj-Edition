@@ -26,6 +26,7 @@ namespace
 				Leaks::Detect();
 				Pour::Detect();
 				Settings::Init(Env::Get().configDir);
+				EngineState::LatchUnit();
 				Menu::Register();
 				break;
 			case SKSE::MessagingInterface::kDataLoaded:
@@ -36,6 +37,7 @@ namespace
 				// a hand edit made since the file was last read; the scripts read
 				// every setting again on each game load
 				Settings::Reload();
+				EngineState::LatchUnit();  // what one step of belly is, before a script counts with it
 				break;
 			default:
 				break;

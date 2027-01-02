@@ -6,11 +6,21 @@
 #              control = how to draw keys of the section that are not listed here
 # [[setting]]  key, group, label, tip, control (flag / int / percent / float /
 #              text / key), min, max, step, unit
+#              A number with min and max is a slider. With step it is a field
+#              with - and + buttons, which min and max still limit. A percent
+#              is a slider from 0 to 100, or from min to max.
 #              The group "Troubleshooting" is drawn on the Debug page.
 # retired      sections and keys of older versions that nothing reads any more. A
 #              user's file may still hold them; the menu leaves them out.
 
-retired = ["strip_slots", "general.strip", "general.puddles"]
+retired = [
+    "strip_slots", "general.strip", "general.puddles",
+    # 3.1.0 and older: amounts in steps of belly. They are millilitres now, under
+    # keys of their own, and a file from then has both (core/MlKeys.h)
+    "races", "creatures",
+    "inflation.max_inflation", "inflation.max_oral", "inflation.unlisted_race", "inflation.unlisted_creature",
+    "deflation.removal_vaginal", "deflation.removal_anal", "deflation.removal_oral",
+]
 
 [[page]]
 section = "general"
@@ -19,11 +29,12 @@ title = "General"
 [[page]]
 section = "inflation"
 title = "Cum and capacity"
-note = "How much goes in and how much fits. The amount per race is on the Races page."
+note = "How much goes in and how much fits, in millilitres. The amount per race is on the Races page."
 
 [[page]]
 section = "deflation"
 title = "Expelling"
+note = "How the cum gets out again: pushed out with the expel key, or by itself, hour by hour. Amounts are millilitres."
 
 [[page]]
 section = "events"
@@ -87,7 +98,7 @@ key = "general.expel_key"
 group = "Controls"
 label = "Expel key"
 control = "key"
-tip = "Hold it to push the cum out. It costs stamina and stops when you let go, run out of stamina or are empty."
+tip = "Hold it to push the cum out. It costs stamina and stops when you let go, run out of stamina or are empty. How fast it goes is set on the Expelling page."
 
 [[setting]]
 key = "general.logging"
@@ -114,56 +125,72 @@ max = 3.0
 tip = "Every race amount is multiplied by this, so one slider makes all fills bigger or smaller."
 
 [[setting]]
-key = "inflation.unlisted_race"
+key = "inflation.unlisted_race_ml"
 group = "Amount"
 label = "Amount for a humanoid race you have not set"
 control = "float"
+unit = "ml"
 min = 0.0
-max = 20.0
+step = 1.0
 tip = "What one orgasm adds when the partner's race has no amount of its own on the Races page."
 
 [[setting]]
-key = "inflation.unlisted_creature"
+key = "inflation.unlisted_creature_ml"
 group = "Amount"
 label = "Amount for a creature you have not set"
 control = "float"
+unit = "ml"
 min = 0.0
-max = 20.0
+step = 1.0
 tip = "What one orgasm adds when the creature has no amount of its own on the Races page."
 
 [[setting]]
-key = "inflation.max_inflation"
+key = "inflation.capacity_ml"
 group = "Capacity"
-label = "Most one hole holds"
+label = "Most the belly holds"
 control = "float"
-min = 0.1
-max = 20.0
-tip = "The limit for vaginal or anal cum. With both holes filled the total limit is 1.2 times this. Past the limit the actor bursts."
+unit = "ml"
+min = 3.0
+step = 10.0
+tip = "Vaginal, anal and swallowed cum count together. With more than this inside she is bursting: it forces its way out until she is back under it. Vaginal and anal cum together can go 20% over it, and more than that does not fit."
 
 [[setting]]
-key = "inflation.max_oral"
+key = "inflation.stomach_ml"
 group = "Capacity"
 label = "Most the stomach holds"
 control = "float"
-min = 0.1
-max = 5.0
-
-[[setting]]
-key = "inflation.grow_belly"
-group = "Capacity"
-label = "Grow the belly"
-control = "flag"
-tip = "SLIF NG shapes it, with the sliders that fit each actor's body. Off: Fill Her Up tracks the cum but never touches the body. A change is applied to everyone who is inflated right now."
+unit = "ml"
+min = 3.0
+step = 5.0
+tip = "What she swallows past this does not stay down: see Overflow leaks out of the other end, on the Expelling page."
 
 [[setting]]
 key = "inflation.min_time"
 group = "Capacity"
-label = "Hours before cum starts to leave"
+label = "Wait before cum starts to leave"
 control = "int"
 min = 1
 max = 250
 unit = "game hours"
 tip = "Time from the last fill until the actor starts leaking. Vaginal and anal run separate timers. Absorbing does not wait for it."
+
+[[setting]]
+key = "inflation.grow_belly"
+group = "Belly"
+label = "Grow the belly"
+control = "flag"
+tip = "SLIF NG shapes it, with the sliders that fit each actor's body. Off: Fill Her Up tracks the cum but never touches the body. A change is applied to everyone who is inflated right now."
+
+[[setting]]
+key = "inflation.belly_ml"
+group = "Belly"
+label = "Cum that grows the belly by one step"
+control = "float"
+unit = "ml"
+min = 5.0
+max = 500.0
+step = 5.0
+tip = "How big the belly gets for what is inside. Ten steps are the whole belly slider of a 3BA body, so at 30 ml a belly holding 180 ml fills six tenths of it, and at 60 ml three tenths. How much she holds, takes in and loses stays the same. A change is applied to everyone who is inflated, once no fill or expulsion is running."
 
 [[setting]]
 key = "inflation.various_cum"
@@ -178,6 +205,95 @@ label = "Expelling yields cum ingredients"
 control = "flag"
 
 # ---- Expelling --------------------------------------------------------------
+
+[[setting]]
+key = "deflation.push_ml_per_second"
+group = "Expel key"
+label = "Pushed out while the key is held"
+control = "float"
+unit = "ml per second"
+min = 0.5
+step = 0.5
+tip = "How fast the cum leaves while you hold the expel key, for as long as stamina lasts. A longer animation (Animation length) slows it down by the same factor. The key itself is set on the General page."
+
+[[setting]]
+key = "deflation.fail_chance"
+group = "Expel key"
+label = "Chance that pushing fails"
+control = "percent"
+tip = "Rolled each time you press the key. On a fail she strains and nothing comes out."
+
+[[setting]]
+key = "deflation.vaginal_ml_per_hour"
+group = "Leaking by itself"
+label = "Vaginal"
+control = "float"
+unit = "ml per hour"
+min = 1.0
+step = 1.0
+tip = "What leaves in a game hour in which she leaks. Leaking starts once the wait set on the Cum and capacity page has passed since the last fill. From then on the chance each hour is 33% plus how full the belly is, 90% at most, and vaginal and anal never leak in the same hour. With Absorb cum this much is absorbed instead, every hour, one hole at a time."
+
+[[setting]]
+key = "deflation.anal_ml_per_hour"
+group = "Leaking by itself"
+label = "Anal"
+control = "float"
+unit = "ml per hour"
+min = 1.0
+step = 1.0
+tip = "What leaves in a game hour in which she leaks, by the same rules as vaginal."
+
+[[setting]]
+key = "deflation.oral_ml_per_hour"
+group = "Leaking by itself"
+label = "Oral"
+control = "float"
+unit = "ml per hour"
+min = 1.0
+step = 1.0
+tip = "What she throws up in a game hour in which she does, a chance of one in three. Vaginal and anal cum go first: while either is due to leak, swallowed cum stays down. With Digest swallowed cum this much is digested instead, and does not wait for them."
+
+[[setting]]
+key = "deflation.no_auto"
+group = "Rules"
+label = "No automatic expelling"
+control = "flag"
+tip = "No Auto Deflation in older versions. Nobody loses cum by themselves: it stays until it is pushed out or absorbed. Only somebody filled past the limit still leaks the excess."
+
+[[setting]]
+key = "deflation.absorb"
+group = "Rules"
+label = "Absorb cum"
+control = "flag"
+tip = "Only with No automatic expelling. Every game hour one hole absorbs what is set for it under Leaking by itself, and arousal rises. Plugs prevent it."
+
+[[setting]]
+key = "deflation.digest"
+group = "Rules"
+label = "Digest swallowed cum"
+control = "flag"
+tip = "Swallowed cum moves on into the anal pool, starting once the wait set on the Cum and capacity page is over."
+
+[[setting]]
+key = "deflation.digestion_ratio"
+group = "Rules"
+label = "Share of digested cum that reaches the anal pool"
+control = "percent"
+tip = "The rest is absorbed."
+
+[[setting]]
+key = "deflation.skipped_hours"
+group = "Rules"
+label = "Count hours you wait, sleep or travel"
+control = "flag"
+tip = "Every hour that goes by takes its share, also for somebody you left behind: it leaves them when you are back. Off: a wait counts as one hour, however long it was."
+
+[[setting]]
+key = "deflation.overflow_leaks"
+group = "Rules"
+label = "Overflow leaks out of the other end"
+control = "flag"
+tip = "In a scene: once the stomach is full, more oral cum leaks from the anus, and once the belly is full, more anal cum leaks from the mouth. An anal plug, a belt or a gag stops it. Off: it moves into the other pool, if there is room."
 
 [[setting]]
 key = "deflation.animate"
@@ -196,59 +312,6 @@ max = 20.0
 tip = "At 1.0 an expel animation lasts 4 to 8 seconds; 10.0 makes that 40 to 80."
 
 [[setting]]
-key = "deflation.silent_leak_seconds"
-group = "Animation"
-label = "Seconds a leak stays visible without the animation"
-control = "int"
-min = 5
-max = 120
-tip = "For Fill Her Up's own leak effects. PourFX and Accurate Penetration have their own time."
-
-[[setting]]
-key = "deflation.ppa_leaks"
-group = "Animation"
-label = "Accurate Penetration draws the leaks"
-control = "flag"
-tip = "Cum runs out of the hole and down the skin. Needs Accurate Penetration with its cum system switched on (its own menu, page Cum). It cannot do that under clothes, on male bodies or with draugr and spriggan cum."
-
-[[setting]]
-key = "deflation.pour_leaks"
-group = "Animation"
-label = "PourFX pours the leaks"
-control = "flag"
-tip = "Cum falls from the hole in spurts and leaves a puddle. Needs PourFX. It works together with Accurate Penetration. Fill Her Up shows its own leak effects only when neither can draw the leak."
-
-[[setting]]
-key = "deflation.leak_strength"
-group = "Animation"
-label = "Leak strength"
-control = "float"
-min = 0.1
-max = 5.0
-tip = "How much cum PourFX and Accurate Penetration let out. 2.0 is twice as much."
-
-[[setting]]
-key = "deflation.overflow_leaks"
-group = "Animation"
-label = "Overflow leaks out of the other end"
-control = "flag"
-tip = "In a scene: once the stomach is full, more oral cum leaks from the anus, and once the belly is full, more anal cum leaks from the mouth. An anal plug, a belt or a gag stops it. Off: it moves into the other pool, if there is room."
-
-[[setting]]
-key = "deflation.leak_morphs"
-group = "Animation"
-label = "Body morphs while leaking"
-control = "flag"
-tip = "BodySlide morphs open a female body while it leaks and close it when the leak ends: Labiaspread, VaginaHole and AnalLoose_v2 on 3BA, Vagina_spread and AnusSpread on UBE races. The body has to be built with Build Morphs. Every change rebuilds the body. Other bodies may have none of these and show nothing: switch it off there."
-
-[[setting]]
-key = "deflation.puddles"
-group = "Animation"
-label = "Leave puddles"
-control = "flag"
-tip = "The cum PourFX pours leaves a puddle on the floor, which dries up after a while. Needs PourFX."
-
-[[setting]]
 key = "deflation.tongue"
 group = "Animation"
 label = "Tongue out while expelling"
@@ -256,75 +319,56 @@ control = "flag"
 
 [[setting]]
 key = "deflation.strip"
-group = "Undressing"
+group = "Animation"
 label = "Undress while expelling"
 control = "flag"
 tip = "Takes off only what covers the opening the cum runs out of, and puts it back on afterwards. If Accurate Penetration draws the leak, that is when the cum has run out, up to a minute later. Devious Devices, pubic hair and items with a NoStrip keyword stay on."
 
 [[setting]]
-key = "deflation.fail_chance"
-group = "Pushing it out"
-label = "Chance that pushing fails"
-control = "percent"
-
-[[setting]]
-key = "deflation.no_auto"
-group = "Over time"
-label = "No automatic expelling"
+key = "deflation.ppa_leaks"
+group = "Leak effects"
+label = "Accurate Penetration draws the leaks"
 control = "flag"
-tip = "No Auto Deflation in older versions. Nobody loses cum by themselves: it stays until it is pushed out or absorbed. Only somebody filled past the limit still leaks the excess."
+tip = "Cum runs out of the hole and down the skin. Needs Accurate Penetration with its cum system switched on (its own menu, page Cum). It cannot do that under clothes, on male bodies or with draugr and spriggan cum."
 
 [[setting]]
-key = "deflation.absorb"
-group = "Over time"
-label = "Absorb cum"
+key = "deflation.pour_leaks"
+group = "Leak effects"
+label = "PourFX pours the leaks"
 control = "flag"
-tip = "Only with No automatic expelling. Every game hour one hole absorbs its amount below and arousal rises. Plugs prevent it."
+tip = "Cum falls from the hole in spurts and leaves a puddle. Needs PourFX. It works together with Accurate Penetration. Fill Her Up shows its own leak effects only when neither can draw the leak."
 
 [[setting]]
-key = "deflation.digest"
-group = "Over time"
-label = "Digest swallowed cum"
-control = "flag"
-tip = "Swallowed cum moves on into the anal pool, starting after the hours set under Cum and capacity."
-
-[[setting]]
-key = "deflation.digestion_ratio"
-group = "Over time"
-label = "Share of digested cum that reaches the anal pool"
-control = "percent"
-tip = "The rest is absorbed."
-
-[[setting]]
-key = "deflation.skipped_hours"
-group = "Over time"
-label = "Count hours you wait, sleep or travel"
-control = "flag"
-tip = "Every hour that goes by takes its share, also for somebody you left behind: it leaves them when you are back. Off: a wait counts as one hour, however long it was."
-
-[[setting]]
-key = "deflation.removal_vaginal"
-group = "Amount leaving per pass"
-label = "Vaginal"
+key = "deflation.leak_strength"
+group = "Leak effects"
+label = "Leak strength"
 control = "float"
 min = 0.1
-max = 10.0
+max = 5.0
+tip = "How thick the leak looks: 2.0 makes PourFX and Accurate Penetration draw twice as much cum. Looks only. How much really leaves is set under Expel key and Leaking by itself."
 
 [[setting]]
-key = "deflation.removal_anal"
-group = "Amount leaving per pass"
-label = "Anal"
-control = "float"
-min = 0.1
-max = 10.0
+key = "deflation.puddles"
+group = "Leak effects"
+label = "Leave puddles"
+control = "flag"
+tip = "The cum PourFX pours leaves a puddle on the floor, which dries up after a while. Needs PourFX."
 
 [[setting]]
-key = "deflation.removal_oral"
-group = "Amount leaving per pass"
-label = "Oral"
-control = "float"
-min = 0.1
-max = 10.0
+key = "deflation.leak_morphs"
+group = "Leak effects"
+label = "Body morphs while leaking"
+control = "flag"
+tip = "BodySlide morphs open a female body while it leaks and close it when the leak ends: Labiaspread, VaginaHole and AnalLoose_v2 on 3BA, Vagina_spread and AnusSpread on UBE races. The body has to be built with Build Morphs. Every change rebuilds the body. Other bodies may have none of these and show nothing: switch it off there."
+
+[[setting]]
+key = "deflation.silent_leak_seconds"
+group = "Leak effects"
+label = "Seconds a leak stays visible without the animation"
+control = "int"
+min = 5
+max = 120
+tip = "For Fill Her Up's own leak effects. PourFX and Accurate Penetration have their own time."
 
 # ---- Events -----------------------------------------------------------------
 
@@ -338,7 +382,7 @@ tip = "Periodic events such as status lines and plug effects. Each event has its
 [[setting]]
 key = "events.interval"
 group = "Events"
-label = "Hours between event passes"
+label = "Time between event passes"
 control = "float"
 min = 0.25
 max = 12.0
@@ -353,7 +397,7 @@ control = "flag"
 [[setting]]
 key = "events.impregnation"
 group = "Events"
-label = "Events that can impregnate"
+label = "Allow events that can impregnate"
 control = "flag"
 
 [[setting]]
@@ -380,10 +424,8 @@ control = "percent"
 key = "events.send_criterion"
 group = "Pregnancy mods"
 label = "How full before anything is reported"
-control = "int"
+control = "percent"
 min = 1
-max = 100
-unit = "%"
 
 # ---- Messages and sound -----------------------------------------------------
 
@@ -398,10 +440,8 @@ tip = "Lines about the player's state while inflated."
 key = "messages.status_chance"
 group = "Messages"
 label = "Chance of a status message each hour"
-control = "int"
+control = "percent"
 min = 10
-max = 100
-unit = "%"
 
 [[setting]]
 key = "messages.npc_comments"
@@ -440,18 +480,12 @@ tip = "The sound of the cum leaving, under the moans, or alone with the moans of
 key = "messages.voice_volume"
 group = "Sound"
 label = "Voice volume"
-control = "int"
-min = 0
-max = 100
-unit = "%"
+control = "percent"
 tip = "The moans, and Fill Her Up's own recordings. Moans of a voice pack also follow the volume its mod sets, so 100% is as loud as in scenes."
 
 [[setting]]
 key = "messages.leak_volume"
 group = "Sound"
 label = "Leaking sounds volume"
-control = "int"
-min = 0
-max = 100
-unit = "%"
+control = "percent"
 tip = "The leaking sounds under the moans."

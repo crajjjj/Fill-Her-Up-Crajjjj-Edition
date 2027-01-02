@@ -1,5 +1,7 @@
 #include "Settings.h"
 
+#include "core/MlKeys.h"
+
 #include <cmath>
 
 namespace Settings
@@ -39,11 +41,33 @@ namespace Settings
 			return it != a_index.end() && it->second < a_doc.Entries().size() ? &a_doc.Entries()[it->second] : nullptr;
 		}
 
+		// A file of 3.1.0 or older has its amounts in steps of belly, under keys nothing
+		// reads any more: they get their millilitre keys (core/MlKeys.h). The old lines
+		// stay, so going back to an older version finds them.
+		void CarryOver()
+		{
+			const auto edits = Core::MlCarryOver(g_user);
+			if (edits.empty()) {
+				return;
+			}
+			Core::ConfigDoc            fresh;
+			std::vector<Core::Outcome> outcomes;
+			if (!fresh.Rewrite(g_userFile, edits, outcomes, Core::MlCarryNote())) {
+				logger::warn("FillHerUp.toml holds amounts as 3.1.0 wrote them and they could not be carried over to millilitres{}: those settings run at their defaults",
+					fresh.Error().empty() ? "" : " (" + fresh.Error() + ")");
+				return;
+			}
+			g_user = std::move(fresh);
+			logger::info("FillHerUp.toml: {} amounts of an older version were carried over to millilitres (1.0 is 30 ml). Their old lines stay in the file and are not read any more",
+				std::count(outcomes.begin(), outcomes.end(), Core::Outcome::Written));
+		}
+
 		bool LoadUser()
 		{
 			const std::string before = g_user.Ok() ? g_user.Text() : std::string{};
 			const bool        wasOk = g_user.Ok();
 			g_user.Load(g_userFile);
+			CarryOver();
 			Index(g_user, g_userIndex);
 			if (!g_user.Ok()) {
 				if (!g_loggedBroken) {

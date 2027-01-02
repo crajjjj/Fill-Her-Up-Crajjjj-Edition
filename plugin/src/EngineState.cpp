@@ -1,5 +1,9 @@
 #include "EngineState.h"
 
+#include "Notify.h"
+#include "Settings.h"
+
+#include <cmath>
 #include <random>
 
 namespace EngineState
@@ -9,11 +13,19 @@ namespace EngineState
 		constexpr std::uint32_t kPluginId = 'FHUE';
 		constexpr std::uint32_t kPoolRecord = 'POOL';
 		constexpr std::uint32_t kJobRecord = 'JOBS';
-		constexpr std::uint32_t kJobVersion = 1;
 
 		std::mutex      g_lock;
 		Core::PoolStore g_pools;
 		Core::JobQueue  g_jobs;
+
+		std::atomic<float> g_unit{ Core::kLegacyMl };
+		std::atomic<bool>  g_unitPending{ false };
+
+		float WantedUnit()
+		{
+			const double value = Settings::GetFloat("inflation.belly_ml", Core::kLegacyMl);
+			return std::isfinite(value) ? static_cast<float>(std::clamp(value, static_cast<double>(kMinUnit), static_cast<double>(kMaxUnit))) : Core::kLegacyMl;
+		}
 
 		void Write(SKSE::SerializationInterface* a_intfc, std::uint32_t a_type, std::uint32_t a_version, const std::vector<std::uint8_t>& a_bytes)
 		{
@@ -37,7 +49,7 @@ namespace EngineState
 					jobCount = g_jobs.Size();
 				}
 				Write(a_intfc, kPoolRecord, Core::PoolStore::kVersion, pools);
-				Write(a_intfc, kJobRecord, kJobVersion, jobs);
+				Write(a_intfc, kJobRecord, Core::JobQueue::kVersion, jobs);
 				logger::info("saved: {} actors, {} jobs", actorCount, jobCount);
 			} catch (...) {
 				logger::error("co-save: saving failed");
@@ -63,12 +75,12 @@ namespace EngineState
 					const std::scoped_lock lock{ g_lock };
 					if (type == kPoolRecord && version >= 1 && version <= Core::PoolStore::kVersion) {
 						if (g_pools.Load(bytes, resolve, version)) {
-							logger::info("loaded: {} actors", g_pools.Size());
+							logger::info("loaded: {} actors{}", g_pools.Size(), version < 3 ? ", saved before 3.2.0: every 1.0 of cum is 30 ml now" : "");
 						} else {
 							logger::error("co-save: the pool record is damaged, the pools are taken from their StorageUtil copy again");
 						}
-					} else if (type == kJobRecord && version == kJobVersion) {
-						if (g_jobs.Load(bytes, resolve, NowMs())) {
+					} else if (type == kJobRecord && version >= 1 && version <= Core::JobQueue::kVersion) {
+						if (g_jobs.Load(bytes, resolve, NowMs(), version)) {
 							logger::info("loaded: {} jobs", g_jobs.Size());
 						} else {
 							logger::error("co-save: the job record is damaged, jobs that were waiting are lost");
@@ -119,6 +131,59 @@ namespace EngineState
 	Core::JobQueue& JobsUnlocked()
 	{
 		return g_jobs;
+	}
+
+	float Unit()
+	{
+		return g_unit.load();
+	}
+
+	float AdoptUnit()
+	{
+		const float            wanted = WantedUnit();  // before the lock: the settings have their own
+		const std::scoped_lock lock{ g_lock };
+		const float            now = g_unit.load();
+		if (wanted == now) {
+			g_unitPending.store(false);
+			return now;
+		}
+		if (g_jobs.AnyBusy() || g_pools.AnyLeaving()) {
+			if (!g_unitPending.exchange(true)) {
+				logger::info("one step of belly becomes {} ml (now {}) once the fill or expulsion that is running is over", wanted, now);
+			}
+			return now;
+		}
+		g_unit.store(wanted);
+		g_unitPending.store(false);
+		logger::info("one step of belly is {} ml now (was {})", wanted, now);
+		return wanted;
+	}
+
+	void LatchUnit()
+	{
+		const float            wanted = WantedUnit();
+		const std::scoped_lock lock{ g_lock };
+		if (g_unit.exchange(wanted) != wanted) {
+			logger::info("one step of belly is {} ml", wanted);
+		}
+		g_unitPending.store(false);
+	}
+
+	void UnitIdleCheck()
+	{
+		if (!g_unitPending.load()) {
+			return;
+		}
+		bool idle = false;
+		{
+			const std::scoped_lock lock{ g_lock };
+			idle = !g_jobs.AnyBusy() && !g_pools.AnyLeaving();
+		}
+		// once: the scripts read their settings again and adopt it. Should something have
+		// started by then, AdoptUnit leaves it pending again
+		if (idle && g_unitPending.exchange(false)) {
+			Notify::SettingsChanged();
+		}
 	}
 
 	std::uint64_t NowMs()

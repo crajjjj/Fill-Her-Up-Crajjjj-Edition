@@ -185,8 +185,10 @@ String Property LEAK_UNEQUIP_LIST = "sr.inflater.leak.unequip.list" autoreadonly
 String Property LEAK_UNEQUIP_AT = "sr.inflater.leak.unequip.at" autoreadonly hidden
 ; Leaks drawn by Accurate Penetration: the hole one runs from now (1, 2 or 3; 0 = none)
 String Property PPA_LEAK = "sr.inflater.ppa.leak" autoreadonly hidden
-; its volume for one unit of a pool: 0.75, what most races add, is one ejaculation there
+; its volume for PPA_ML millilitres of a pool: 22.5 ml, what most races add, is one
+; ejaculation there
 float Property PPA_VOLUME = 3.0 autoreadonly hidden
+float Property PPA_ML = 30.0 autoreadonly hidden
 float Property PPA_MAX_VOLUME = 5.0 autoreadonly hidden ; the most in one go, a burst included
 float Property PPA_GUSH = 0.3 autoreadonly hidden ; what every leak starts with
 ; still undressed for one that runs on after the animation: its hole (1, 2 or 3; 0 = no)
@@ -202,7 +204,6 @@ float Property PPA_EMPTY = 0.1 autoreadonly hidden ; a hole with this little in 
 int Property WEAPON_TRIES = 15 autoreadonly hidden
 ; Leaks poured by PourFX: the hole one runs from now (1, 2 or 3; 0 = none)
 String Property POUR_LEAK = "sr.inflater.pour.leak" autoreadonly hidden
-float Property POUR_ML = 30.0 autoreadonly hidden ; millilitres for 1 of a pool
 ; It comes in spurts. The first is the strongest, more so the fuller she is: millilitres a
 ; second when nearly empty, and what is added to that at a full belly
 float Property POUR_SPURT = 20.0 autoreadonly hidden
@@ -1181,7 +1182,7 @@ EndFunction
 Float Function VerifyRace(Actor CreatureActor)
 String RaceName = GetCreatureRaceKey(CreatureActor)
 	If hasNative
-		; every SexLab creature type has an amount under [creatures] of FillHerUp.toml;
+		; every SexLab creature type has an amount under [creatures_ml] of FillHerUp.toml;
 		; one that is met for the first time is added there at the unlisted amount
 		return FHUNative.GetCreatureAmount(RaceName) * cumMult
 	EndIf
@@ -1195,7 +1196,8 @@ EndFunction
 
 ; ---- race amounts ----------------------------------------------------------------
 ; How much one orgasm of a partner adds, before cumMult. Since 3.0.0 the amounts are
-; in FillHerUp.toml ([races] by editor ID, [creatures] by SexLab race key) and no race
+; in FillHerUp.toml ([races_ml] by editor ID, [creatures_ml] by SexLab race key, in
+; millilitres there and in steps of belly here, like every amount) and no race
 ; has to be registered; the amounts stored on the race forms are only read when
 ; FillHerUp.dll is missing.
 float Function RaceAmount(Race r)
@@ -1595,7 +1597,7 @@ Function PourLeak(Actor akActor, int CumType, float amount)
 	If GetIntValue(akActor, PPA_LEAK) != CumType
 		return
 	EndIf
-	float volume = amount * PPA_VOLUME * config.leakStrength
+	float volume = amount * BellyMl() / PPA_ML * PPA_VOLUME * config.leakStrength
 	If sr_Cumvariation.GetValue() == 1 && GetIntValue(akActor, ANIMATING_SPERMTYPE) == 1
 		volume *= 1.5 ; beasts: there is more of it
 	EndIf
@@ -1641,13 +1643,13 @@ bool Function StartPour(Actor akActor, int CumType, int spermtype)
 	return true
 EndFunction
 
-; perSecond of the pool runs out from now on
+; perSecond of the pool runs out from now on: PourFX pours the millilitres that leave her
 Function PourOut(Actor akActor, int CumType, float perSecond)
 	If GetIntValue(akActor, POUR_LEAK) != CumType
 		return
 	EndIf
 	int spermtype = GetIntValue(akActor, ANIMATING_SPERMTYPE)
-	float flow = perSecond * POUR_ML * config.leakStrength
+	float flow = perSecond * BellyMl() * config.leakStrength
 	If sr_Cumvariation.GetValue() == 1 && spermtype == 1
 		flow *= 1.5 ; beasts: there is more of it
 	EndIf
@@ -2751,6 +2753,41 @@ bool Function EngineReady()
 	return hasNative
 EndFunction
 
+; How many millilitres one step of belly is (inflation.belly_ml). Everything in these
+; scripts counts in steps, as it always did: FillHerUp.dll keeps millilitres, and its
+; natives turn one into the other.
+float Function BellyMl()
+	float ml = config.bellyMl
+	If ml <= 0.0
+		return 30.0 ; a save from before there was such a setting, not read yet
+	EndIf
+	return ml
+EndFunction
+
+; A step is another number of millilitres than before. Everybody holds the millilitres she
+; held, which is another number of steps: her belly follows, and so do the copy other mods
+; read and the meters of the player. False: FillHerUp.dll is not ready, nothing was done.
+bool Function UnitChanged()
+	If !UseNative()
+		return false
+	EndIf
+	Actor a
+	int n = FormListCount(self, INFLATED_ACTORS)
+	While n > 0
+		n -= 1
+		a = FormListGet(self, INFLATED_ACTORS, n) as Actor
+		If a && TakeOver(a)
+			Mirror(a)
+			ApplyBellyMorphs(a)
+		EndIf
+	EndWhile
+	If FormListFind(self, INFLATED_ACTORS, player) >= 0
+		SendPlayerCumUpdate(GetVaginalCum(player), false)
+		SendPlayerCumUpdate(GetAnalCum(player), true)
+	EndIf
+	return true
+EndFunction
+
 ; Every load: the DLL learns how many executors there are, actors who are gone are
 ; forgotten, and jobs that were waiting when the game was saved go on
 Function StartEngine()
@@ -2795,7 +2832,12 @@ bool Function TakeOver(Actor a, bool mine = false)
 	If !mine && a.IsInFaction(inflaterAnimatingFaction)
 		return false
 	EndIf
-	If FHUNative.ImportPools(a, vag, an, ora, GetFloatValue(a, INFLATION_AMOUNT), GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW))
+	; the copy counts in the steps it was written in, the native takes steps of today
+	float today = 1.0
+	If config.drawnMl > 0.0
+		today = config.drawnMl / BellyMl()
+	EndIf
+	If FHUNative.ImportPools(a, vag * today, an * today, ora * today, GetFloatValue(a, INFLATION_AMOUNT) * today, GetFloatValue(a, LAST_TIME_VAG), GetFloatValue(a, LAST_TIME_ANAL), GetFloatValue(a, LAST_TIME_ORAL), GetFloatValue(a, ORAL_OVERFLOW) * today)
 		DropOldBelly(a)
 		; an actor who is out of memory at an hourly tick is taken off the list with her cum
 		; still in her: put her back, or it would never leave
@@ -2820,6 +2862,9 @@ bool Function RelistActors()
 		If FormListFind(self, INFLATED_ACTORS, a) < 0
 			log(a.GetLeveledActorBase().GetName() + " is here again, and still filled")
 			FormListAdd(self, INFLATED_ACTORS, a, false)
+			; a step may be another amount than when she left (UnitChanged only reaches who is listed)
+			Mirror(a)
+			ApplyBellyMorphs(a)
 			DelistIfEmpty(a) ; emptied just now, by somebody who took her off before this put her on
 		EndIf
 		a = FHUNative.NextFilled(a)
@@ -2964,9 +3009,10 @@ Function SendDroppedCallback(Actor a, String callback, bool isFill)
 	ModEvent.Send(eid)
 EndFunction
 
-; A slider on the Debug page of the SKSE menu. strArg: the hole, numArg: what it holds now
+; A slider on the Debug page of the SKSE menu. strArg: the hole, numArg: what it holds now,
+; in millilitres
 Event OnDebugSetPool(string eventName, string strArg, float numArg, Form sender)
-	SetHole(sender as Actor, strArg as int, numArg)
+	SetHole(sender as Actor, strArg as int, numArg / BellyMl())
 EndEvent
 
 ; For testing (the Debug page, "fhu set"): hole 1 (vaginal), 2 (anal) or 3 (oral) holds amount

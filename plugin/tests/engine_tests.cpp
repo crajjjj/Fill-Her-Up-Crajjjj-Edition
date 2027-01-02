@@ -780,8 +780,110 @@ namespace
 		put(std::uint32_t{ 0x99 });
 		const bool  read = loaded.Load(old, nullptr, 1);
 		const Pools before = loaded.Get(0x14);
-		Check(read && before.vag == 4.0f && before.lastOral == 0.57f && before.overflow == 0.25f && before.checked == 0.0f && loaded.Emptied() == (std::vector<ActorId>{ 0x99 }),
-			"a save from the build before still loads, with no time to make up for", "");
+		Check(read && before.vag == 120.0f && before.lastOral == 0.57f && before.overflow == 7.5f && before.checked == 0.0f && loaded.Emptied() == (std::vector<ActorId>{ 0x99 }),
+			"a save from the first build still loads, in millilitres, with no time to make up for", Show(before));
+	}
+
+	// the store holds millilitres, the math counts in steps of belly
+	void Units(const CheckFn& Check)
+	{
+		Pools p;
+		p.vag = 60.0f;
+		p.anal = 45.0f;
+		p.oral = 15.0f;
+		p.shown = 105.0f;
+		p.overflow = 3.0f;
+		p.lastVag = 2.5f;
+		p.lastAnal = 2.25f;
+		p.lastOral = 2.125f;
+		p.checked = 3.0f;
+		const Pools steps = Divided(p, 30.0f);
+		Check(steps.vag == 2.0f && steps.anal == 1.5f && steps.oral == 0.5f && steps.shown == 3.5f && steps.overflow == 0.1f, "millilitres count as steps of belly", Show(steps));
+		Check(steps.lastVag == 2.5f && steps.lastAnal == 2.25f && steps.lastOral == 2.125f && steps.checked == 3.0f, "a time is no amount", "");
+		const Pools back = Scaled(steps, 30.0f);
+		Check(back.vag == 60.0f && back.anal == 45.0f && back.oral == 15.0f && back.shown == 105.0f && back.overflow == 3.0f && back.lastOral == 2.125f, "and steps as millilitres again",
+			Show(back));
+
+		// a change made in steps: what it did not touch keeps its millilitres to the bit
+		Pools odd;
+		odd.vag = 7.3f;
+		odd.anal = 11.1f;
+		odd.oral = 0.7f;
+		odd.shown = 18.4f;
+		for (const float unit : { 30.0f, 7.0f, 45.5f, 500.0f }) {
+			const Pools before = Divided(odd, unit);
+			Pools       after = before;
+			after.anal += 1.0f;
+			after.lastAnal = 4.0f;
+			const Pools out = ScaledBack(odd, before, after, unit);
+			Check(out.vag == odd.vag && out.oral == odd.oral && out.shown == odd.shown && out.overflow == odd.overflow, "a pool the change left alone is the same to the bit",
+				std::to_string(unit));
+			Check(Near(out.anal, odd.anal + unit, 0.001f * unit) && out.lastAnal == 4.0f, "the one it changed holds the new amount, and its time", std::to_string(unit));
+		}
+
+		// what counts as empty is 3 ml, whatever a step is
+		Check(EmptyBelow(kLegacyMl) == kEmptyBelow, "at the default step nothing changed", "");
+		for (const float unit : { 5.0f, 30.0f, 60.0f, 500.0f }) {
+			const float empty = EmptyBelow(unit);
+			const auto  held = [&](float a_ml) {
+				Pools one;
+				one.vag = one.oral = a_ml / unit;
+				one.lastVag = one.lastOral = 1.0f;
+				return one;
+			};
+			Pools some = held(20.0f);
+			Check(!Drain(some, 1, 6.0f / unit, empty) && Near(some.vag * unit, 14.0f, 0.01f), "20 ml less 6 are 14", std::to_string(unit));
+			Check(Drain(some, 1, 12.0f / unit, empty) && some.vag == 0.0f, "2 ml are nothing", std::to_string(unit));
+			Digest(some, 12.0f / unit, 0.0f, 1.0f, 180.0f / unit, empty);
+			Check(Near(some.oral * unit, 8.0f, 0.01f), "digestion leaves the rest in her too", std::to_string(unit));
+			SetPool(some, 2, 4.0f / unit, 1.0f, 180.0f / unit, 60.0f / unit, empty);
+			Check(Near(some.anal * unit, 4.0f, 0.01f), "4 ml can be set", std::to_string(unit));
+			TickRules rules;
+			rules.leaveVag = 6.0f / unit;
+			rules.poolMax = 180.0f / unit;
+			rules.oralMax = 60.0f / unit;
+			rules.emptyBelow = empty;
+			Pools start = held(20.0f);
+			start.oral = 0.0f;
+			Check(Near(PlanHours(start, 0, 9.0f, rules, [] { return 0; }).vag * unit, 6.0f, 0.01f), "an hour takes its 6 ml and no more", std::to_string(unit));
+		}
+
+		// one fill, counted the way the natives do: 20 ml a step, 45 ml into the anal pool
+		PoolStore store;
+		const float unit = 20.0f;
+		store.Change(7, [&](Pools& a_ml) {
+			const Pools before = Divided(a_ml, unit);
+			Pools       now = before;
+			Fill(now, kAnal, 45.0f / unit, 0, 1.0f, 6.0f, 2.0f);
+			a_ml = ScaledBack(a_ml, before, now, unit);
+		});
+		Check(Near(store.Get(7).anal, 45.0f, 0.0001f) && store.Get(7).vag == 0.0f && store.Get(7).lastAnal == 1.0f, "a fill of 45 ml is 45 ml in the store", Show(store.Get(7)));
+		Check(!store.AnyLeaving(), "no expulsion is under way", "");
+		store.SetLeaving(7, 2, 10.0f);
+		Check(store.AnyLeaving() && Near(store.Meter(7).anal, 35.0f, 0.0001f), "one that is shows in the meter, in millilitres too", "");
+		store.Change(7, [](Pools& a_ml) { a_ml = Pools{}; });
+		Check(!store.AnyLeaving(), "and ends with her last drop", "");
+
+		// a record of 3.1.0 (version 2) holds steps: every step loads as 30 ml
+		PoolStore saved;
+		saved.Change(0x14, [](Pools& q) {
+			q.vag = 2.0f;
+			q.anal = 0.5f;
+			q.oral = 0.25f;
+			q.shown = 2.5f;
+			q.overflow = 0.125f;
+			q.lastVag = 7.5f;
+			q.checked = 8.0f;
+		});
+		std::vector<std::uint8_t> bytes;
+		saved.Save(bytes);
+		PoolStore loaded;
+		const bool  read = loaded.Load(bytes, nullptr, 2);
+		const Pools q = loaded.Get(0x14);
+		Check(read && q.vag == 60.0f && q.anal == 15.0f && q.oral == 7.5f && q.shown == 75.0f && q.overflow == 3.75f && q.lastVag == 7.5f && q.checked == 8.0f,
+			"a save of 3.1.0 loads with 30 ml for every step, its times untouched", Show(q));
+		const bool  same = loaded.Load(bytes, nullptr);
+		Check(same && loaded.Get(0x14).vag == 2.0f && loaded.Get(0x14).shown == 2.5f, "a save of today loads as it is", Show(loaded.Get(0x14)));
 	}
 
 	void Store(const CheckFn& Check)
@@ -1052,6 +1154,21 @@ namespace
 			q.Reconcile(0, 0, now + 3 + JobQueue::kOrphanMs);
 			Check(q.Find(lost) == nullptr && q.Find(next)->state == JobState::kAssigned, "denied twice, long enough apart: removed, and the next job runs", "");
 		}
+		// somebody has a job in hand: the moment the amount of a step may not change
+		{
+			JobQueue q;
+			q.SetExecutors(1);
+			Check(!q.AnyBusy(), "an empty queue keeps nobody busy", "");
+			const auto waiting = q.Enqueue(Spec(A, JobKind::kFill, true), false, now);
+			Check(waiting != 0 && !q.AnyBusy(), "nor does a job that waits for its start call", "");
+			q.StartQueued(0, now);
+			q.Dispatch(now);
+			Check(q.AnyBusy(), "one an executor was woken for does", "");
+			const auto taken = q.TakeJob(0, now);
+			Check(taken == waiting && q.AnyBusy(), "and one that runs", "");
+			q.FinishJob(0, taken, now);
+			Check(!q.AnyBusy(), "until it is over", "");
+		}
 		// saved and loaded
 		{
 			JobQueue q;
@@ -1095,6 +1212,16 @@ namespace
 			Check(loaded.StartQueued(0, later + 1000) == 1, "a job queued before the save still gets its start call after it", "");
 			const auto fresh = loaded.Enqueue(Spec(0x40, JobKind::kFill, true), false, later);
 			Check(fresh > queued && fresh > gone && fresh > reported, "new ids go on after the saved ones", "");
+
+			// a record of 3.1.0 (version 1): the amounts are steps, 30 ml each
+			JobQueue old;
+			old.SetExecutors(2);
+			Check(old.Load(bytes, nullptr, later, 1), "the queue of an older save loads", "");
+			const Job* was = old.Find(running);
+			Check(was && was->amount == 75.0f && was->target == 105.0f && was->time == 4.0f && was->hole == 2, "a job from it keeps its amount, in millilitres", "");
+			const Job* open = old.Find(ready);
+			Check(open && open->amount == loaded.Find(ready)->amount * 30.0f && open->target == -1.0f, "and a target of \"as far as the belly goes\" stays one", "");
+			Check(loaded.Find(running)->amount == 2.5f && loaded.Find(running)->target == 3.5f, "a record of today loads as it is", "");
 
 			bytes.resize(bytes.size() / 2);
 			Check(!loaded.Load(bytes, nullptr, later) && loaded.Size() == 0, "a cut-off record loads nothing", "");
@@ -1290,6 +1417,7 @@ void EngineTests(const CheckFn& a_check)
 	Tick(a_check);
 	Hours(a_check);
 	Store(a_check);
+	Units(a_check);
 	Queue(a_check);
 	QueueInvariants(a_check);
 }

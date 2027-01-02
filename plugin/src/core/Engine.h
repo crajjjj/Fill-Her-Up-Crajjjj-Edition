@@ -6,6 +6,14 @@
 // actor is its form ID and time is passed in, so all of it runs in core-tests.
 //
 // Nothing in here locks. The plugin calls it under one mutex (src/EngineState.cpp).
+//
+// Two ways to count cum. The store (PoolStore, JobQueue) and the co-save hold
+// MILLILITRES. The pool math below counts in STEPS of belly, which is what the
+// scripts count in and what other mods always passed and read: one step grows the
+// belly by a tenth of its slider on a 3BA body. How many millilitres a step is
+// (inflation.belly_ml, 30 by default) is the plugin's business: its natives turn
+// what the store holds into steps, run the math, and turn the result back
+// (src/PapyrusEngine.cpp). Until 3.2.0 the store held steps too.
 
 #include <cstdint>
 #include <functional>
@@ -27,8 +35,13 @@ namespace Core
 	constexpr int kOral = 4;
 
 	constexpr float kBurstMult = 1.2f;   // the two belly pools fill up to max * this
-	constexpr float kEmptyBelow = 0.1f;  // a pool drained below this is empty
+	constexpr float kEmptyBelow = 0.1f;  // a pool drained below this is empty: in steps of kLegacyMl, 3 ml (EmptyBelow)
 	constexpr float kOralKept = 0.75f;   // the share of an oral fill that stays down
+	constexpr float kLegacyMl = 30.0f;   // millilitres for one step in what 3.1.0 and older saved, and the default since
+
+	// kEmptyBelow in steps of a_unit millilitres: always the same 3 ml. Left in steps, a
+	// unit of 500 would call 50 ml nothing.
+	constexpr float EmptyBelow(float a_unit) { return kEmptyBelow * (kLegacyMl / a_unit); }
 
 	struct Pools
 	{
@@ -50,6 +63,15 @@ namespace Core
 		// something the hourly tick can take out of her
 		[[nodiscard]] bool HasCum() const { return vag > 0.0f || anal > 0.0f || oral > 0.0f; }
 	};
+
+	// The same pools counted another way: every amount times a_factor (steps to
+	// millilitres), or divided by a_divisor (millilitres to steps). The times stay as
+	// they are.
+	[[nodiscard]] Pools Scaled(const Pools& a_pools, float a_factor);
+	[[nodiscard]] Pools Divided(const Pools& a_pools, float a_divisor);
+	// a_after, with every amount that is the same as in a_before taken from a_kept. For a
+	// change made on a scaled copy: what it did not touch keeps its exact value.
+	[[nodiscard]] Pools ScaledBack(const Pools& a_kept, const Pools& a_before, const Pools& a_after, float a_factor);
 
 	// ---- pool math ------------------------------------------------------------------
 
@@ -79,8 +101,8 @@ namespace Core
 	bool CommitFill(Pools& a_pools, float a_drawn, float a_poolMax);
 
 	// Take a_amount out of one hole (1 vaginal, 2 anal, 3 oral). True when the pool
-	// ended empty (below kEmptyBelow counts, and stops its timer).
-	bool Drain(Pools& a_pools, int a_hole, float a_amount);
+	// ended empty (below a_empty counts, and stops its timer).
+	bool Drain(Pools& a_pools, int a_hole, float a_amount, float a_empty = kEmptyBelow);
 
 	// What a meter of another mod shows while an expulsion runs. The pools lose what it takes
 	// in one step at its end (Drain), so until then a_left of hole a_hole (1, 2, 3) is on its
@@ -89,10 +111,10 @@ namespace Core
 	[[nodiscard]] Pools Metered(const Pools& a_pools, int a_hole, float a_left);
 
 	// The Debug page: hole a_hole (1, 2, 3) holds a_amount from now on, as far as it fits
-	// (vaginal and anal share the burst zone), and nothing below kEmptyBelow. No share is
+	// (vaginal and anal share the burst zone), and nothing below a_empty. No share is
 	// lost and nothing backs up. The timer of the hole starts when it grows. True: the whole
 	// belly is past the pool size.
-	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax);
+	bool SetPool(Pools& a_pools, int a_hole, float a_amount, float a_now, float a_poolMax, float a_oralMax, float a_empty = kEmptyBelow);
 
 	struct OverflowResult
 	{
@@ -110,9 +132,9 @@ namespace Core
 	// One digestion step: a_rate of the oral pool is processed, a_ratio of that
 	// moves on to the anal pool as far as it has room below the pool size (the
 	// rest backs up), the remainder is absorbed.
-	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax);
+	DigestResult Digest(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, float a_empty = kEmptyBelow);
 	// a_steps of them in a row, the results added up
-	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps);
+	DigestResult DigestSteps(Pools& a_pools, float a_rate, float a_ratio, float a_now, float a_poolMax, int a_steps, float a_empty = kEmptyBelow);
 
 	// How much hole a_hole (1, 2, 3) takes to reach a_target; a_target <= 0 = as far
 	// as the belly goes without bursting. <= 0: it is there already.
@@ -148,6 +170,7 @@ namespace Core
 		float leaveAnal = 0.0f;
 		float leaveOral = 0.0f;      // the digestion rate too
 		float digestRatio = 0.0f;
+		float emptyBelow = kEmptyBelow;
 	};
 
 	// What happens to one actor this hour. a_plugged: 0 none, 1 vaginal, 2 anal,
@@ -235,6 +258,8 @@ namespace Core
 		void                SetLeaving(ActorId a_actor, int a_hole, float a_amount);
 		// Get, as a meter shows it (Metered)
 		[[nodiscard]] Pools Meter(ActorId a_actor) const;
+		// an expulsion is under way on somebody
+		[[nodiscard]] bool  AnyLeaving() const { return !m_leaving.empty(); }
 
 		[[nodiscard]] std::size_t          Size() const { return m_entries.size(); }
 		[[nodiscard]] std::vector<ActorId> Actors() const;   // who holds something
@@ -247,7 +272,9 @@ namespace Core
 
 		// 2: Pools::checked. A record of version 1 loads with none, so nobody is charged
 		// for the time before the first check.
-		static constexpr std::uint32_t kVersion = 2;
+		// 3: the amounts are millilitres. An older record holds steps: each loads as
+		// kLegacyMl millilitres.
+		static constexpr std::uint32_t kVersion = 3;
 
 		void Save(std::vector<std::uint8_t>& a_out) const;
 		// Replaces what the store holds. False: the bytes are not a pool record.
@@ -299,7 +326,7 @@ namespace Core
 		int         animate = 0;
 		bool        canWait = false;  // false: dropped when its actor is busy at its turn
 		int         hole = 0;         // > 0: fill this hole up to target (measured when it starts)
-		float       target = -1.0f;
+		float       target = -1.0f;   // <= 0: as far as the belly goes without bursting
 		std::string callback;
 	};
 
@@ -369,13 +396,18 @@ namespace Core
 
 		[[nodiscard]] const Job*       Find(std::uint32_t a_id) const;
 		[[nodiscard]] bool             IsBusy(ActorId a_actor) const;  // a job is assigned or running on it
+		[[nodiscard]] bool             AnyBusy() const;                // on anybody
 		[[nodiscard]] std::size_t      Size() const { return m_jobs.size(); }
 		[[nodiscard]] std::vector<Job> Jobs() const;
 		void                           Clear();
 
+		// 2: amount and target are millilitres. A record of version 1 holds steps: each
+		// loads as kLegacyMl millilitres.
+		static constexpr std::uint32_t kVersion = 2;
+
 		void Save(std::vector<std::uint8_t>& a_out) const;
 		// Replaces the queue. Stamps start over at a_now. False: not a job record.
-		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint64_t a_now);
+		bool Load(std::span<const std::uint8_t> a_bytes, const Resolver& a_resolve, std::uint64_t a_now, std::uint32_t a_version = kVersion);
 
 	private:
 		void              Drop(Job& a_job, std::uint64_t a_now);

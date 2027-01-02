@@ -37,6 +37,8 @@ namespace DebugPage
 		std::atomic<bool> g_looking{ false };
 		Clock::time_point g_looked{};
 
+		// Everything on this page is in millilitres, as the store holds it. The scripts
+		// count in steps of belly and turn the number of a sent change into them.
 		struct Slot
 		{
 			float             value = 0.0f;  // what the slider holds while it is held, or waits for the scripts
@@ -148,12 +150,12 @@ namespace DebugPage
 		// Less than this counts as empty in the engine, so it does here
 		float Settled(float a_value)
 		{
-			return a_value < Core::kEmptyBelow ? 0.0f : a_value;
+			return a_value < Core::kEmptyBelow * Core::kLegacyMl ? 0.0f : a_value;
 		}
 
 		bool Differs(float a_left, float a_right)
 		{
-			return std::fabs(a_left - a_right) > 0.005f;
+			return std::fabs(a_left - a_right) > 0.005f * EngineState::Unit();
 		}
 
 		void HoleRow(Core::ActorId a_actor, int a_hole, const char* a_label, float a_held, float a_top, std::uint32_t a_seq)
@@ -174,7 +176,7 @@ namespace DebugPage
 			Ui::PushID(a_hole);
 			Ui::SetNextItemWidth(Ui::GetFontSize() * 11.0f);
 			const float top = std::max(a_top, a_held);
-			if (Ui::SliderFloat(a_label, &slot.value, 0.0f, top, "%.2f", Ui::ImGuiSliderFlags_AlwaysClamp)) {
+			if (Ui::SliderFloat(a_label, &slot.value, 0.0f, top, "%.1f ml", Ui::ImGuiSliderFlags_AlwaysClamp)) {
 				slot.refused = false;
 			}
 			const bool held = Ui::IsItemActive();
@@ -208,7 +210,7 @@ namespace DebugPage
 
 			Ui::PushID(a_id);
 			if (busy) {
-				Colored(kHint, std::format("Busy with a fill or an expulsion. Vaginal {:.2f}, anal {:.2f}, oral {:.2f}", pools.vag, pools.anal, pools.oral));
+				Colored(kHint, std::format("Busy with a fill or an expulsion. Vaginal {:.1f} ml, anal {:.1f} ml, oral {:.1f} ml", pools.vag, pools.anal, pools.oral));
 			} else {
 				const float belly = a_poolMax * Core::kBurstMult;
 				if (a_who.female || pools.vag > 0.0f) {
@@ -218,12 +220,12 @@ namespace DebugPage
 				HoleRow(a_who.id, 3, "Oral", pools.oral, a_oralMax, seq);
 			}
 			const float all = pools.vag + pools.anal + pools.oral;
-			std::string line = std::format("All together {:.2f}", all);
+			std::string line = std::format("All together {:.1f} ml", all);
 			if (all > a_poolMax) {
 				line += ", bursting";
 			}
 			if (pools.overflow > 0.0f) {
-				line += std::format(". Waiting for the end of the scene: {:.2f}", pools.overflow);
+				line += std::format(". Waiting for the end of the scene: {:.1f} ml", pools.overflow);
 			}
 			Colored(kHint, line);
 			Ui::PopID();
@@ -240,8 +242,8 @@ namespace DebugPage
 			player = g_player;
 			target = g_target;
 		}
-		const float poolMax = static_cast<float>(Settings::GetFloat("inflation.max_inflation", 6.0));
-		const float oralMax = static_cast<float>(Settings::GetFloat("inflation.max_oral", 2.0));
+		const float poolMax = static_cast<float>(Settings::GetFloat("inflation.capacity_ml", 180.0));
+		const float oralMax = static_cast<float>(Settings::GetFloat("inflation.stomach_ml", 60.0));
 
 		if (!Ui::CollapsingHeader("Fill values###fill", Ui::ImGuiTreeNodeFlags_DefaultOpen)) {
 			return;
@@ -257,8 +259,8 @@ namespace DebugPage
 			Ui::PopTextWrapPos();
 			return;
 		}
-		Colored(kHint, std::format("Sets what an actor holds, at once and without an animation. 0 empties the hole. Vaginal and anal share {:.2f}; "
-								   "an actor with more than {:.2f} in all bursts. The belly may only move once the menu is closed.",
+		Colored(kHint, std::format("Sets what an actor holds, in millilitres, at once and without an animation. 0 empties the hole. Vaginal and anal share {:.0f} ml; "
+								   "an actor with more than {:.0f} ml in all bursts. The belly may only move once the menu is closed.",
 						   poolMax * Core::kBurstMult, poolMax));
 		Ui::Spacing();
 

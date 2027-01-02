@@ -111,7 +111,10 @@ namespace Core
 		// outcome is then Refused, the file is as it was and Error() says why).
 		// True otherwise, with one outcome per edit; this document then holds what
 		// the disk holds.
-		bool Rewrite(const std::filesystem::path& a_file, const std::vector<Edit>& a_edits, std::vector<Outcome>& a_outcomes);
+		//
+		// a_note: lines for whoever opens the file by hand, put at its very top as
+		// comments when at least one edit is written.
+		bool Rewrite(const std::filesystem::path& a_file, const std::vector<Edit>& a_edits, std::vector<Outcome>& a_outcomes, std::string_view a_note = {});
 
 		// Splice every edit into the text in memory, all or nothing: on any failure
 		// the document is left exactly as it was. (ifMissing is not looked at.)

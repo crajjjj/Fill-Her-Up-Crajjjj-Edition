@@ -3,14 +3,14 @@
 #
 # Usage in console:  fhu status
 #                    fhu geti general.enabled
-#                    fhu setf inflation.max_inflation 8
+#                    fhu setf inflation.capacity_ml 240
 #                    fhu pools          (click an actor first, or it is the player)
-#                    fhu fill 2 1       (2 units, vaginal)
+#                    fhu fill 60 1      (60 ml, vaginal)
 #                    fhu jobs
-#                    fhu leak 2 1       (a leak by Accurate Penetration, 2 units, vaginal)
+#                    fhu leak 2 1       (a leak by Accurate Penetration, volume 2 of its own scale, vaginal)
 #                    fhu pour 150 1     (an even stream by PourFX, 150 ml/s, vaginal)
 #                    fhu spurt 50 1     (a leak by PourFX, the first spurt 50 ml/s, vaginal)
-#                    fhu spill 1 2      (an overflow, 1 unit out of the anus)
+#                    fhu spill 30 2     (an overflow, 30 ml out of the anus)
 #                    fhu leaksound 1 0  (a leaking sound, vaginal, mild)
 #                    fhu weapon         (what her weapon is doing)
 version: 1
@@ -40,7 +40,7 @@ subs:
       - name: key
         type: String
         required: true
-        help: Dotted key, e.g. inflation.max_inflation
+        help: Dotted key, e.g. inflation.capacity_ml
   - name: gets
     func: GetS
     help: Read a text setting
@@ -87,10 +87,10 @@ subs:
         help: The new text
   - name: race
     func: RaceOf
-    help: Cum amount of the race of the actor selected in the console (the player when none is)
+    help: Cum of the race of the actor selected in the console (the player when none is), in ml per orgasm
   - name: creature
     func: Creature
-    help: Cum amount of a SexLab creature type
+    help: Cum of a SexLab creature type, in ml per orgasm
     args:
       - name: key
         type: String
@@ -108,8 +108,8 @@ subs:
     args:
       - name: amount
         type: float
-        default: 1.0
-        help: How much
+        default: 30.0
+        help: How much, in ml
       - name: holes
         type: int
         default: 1
@@ -120,8 +120,8 @@ subs:
     args:
       - name: amount
         type: float
-        default: 1.0
-        help: How much
+        default: 30.0
+        help: How much, in ml
       - name: holes
         type: int
         default: 1
@@ -132,8 +132,8 @@ subs:
     args:
       - name: amount
         type: float
-        default: 1.0
-        help: How much
+        default: 30.0
+        help: How much, in ml
       - name: holes
         type: int
         default: 1
@@ -197,7 +197,7 @@ subs:
       - name: amount
         type: float
         default: 0.0
-        help: How much it holds from now on, 0 = empty
+        help: How much it holds from now on, in ml, 0 = empty
       - name: hole
         type: int
         default: 1
@@ -208,8 +208,8 @@ subs:
     args:
       - name: amount
         type: float
-        default: 1.0
-        help: How much, in units of a pool
+        default: 30.0
+        help: How much, in ml
       - name: hole
         type: int
         default: 2
